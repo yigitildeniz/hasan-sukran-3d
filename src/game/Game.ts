@@ -22,6 +22,7 @@ import { Vehicle } from '../entities/Vehicle';
 import { AuthorityNPC } from '../entities/AuthorityNPC';
 import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
+import { Classroom6G } from '../entities/Classroom6G';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
@@ -46,6 +47,7 @@ export class Game {
   private authorities: AuthorityNPC[] = [];
   private friendlies: FriendlyNPC[] = [];
   private marketDuo: MarketDuo;
+  private classroom6G: Classroom6G;
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
@@ -64,7 +66,6 @@ export class Game {
   private schoolBellTimer = 24;
   private schoolBellHeardOnce = false;
   private mathLessonIdx = 0;
-  private lenaIhsanIdx = 0;
 
   constructor(canvasHost: HTMLElement, hudHost: HTMLElement) {
     // Renderer
@@ -175,64 +176,8 @@ export class Game {
     this.friendlies = [
       new FriendlyNPC(
         {
-          id: 'sefa',
-          name: 'Sefa',
-          role: '6-G Öğrencisi (Yoklama)',
-          color: '#57d38c',
-          modelKey: 'sefa',
-          look: LOOKS.sefa,
-          pos: this.schoolSpots.sefaSeat,
-          heading: 0, // facing the blackboard
-          sit: true,
-        },
-        this.scene,
-      ),
-      new FriendlyNPC(
-        {
-          id: 'betul',
-          name: 'Betül',
-          role: '6-G Öğrencisi (Yoklama)',
-          color: '#a78bfa',
-          modelKey: 'betul',
-          look: LOOKS.betul,
-          pos: this.schoolSpots.betulSeat,
-          heading: 0, // facing the blackboard
-          sit: true,
-        },
-        this.scene,
-      ),
-      new FriendlyNPC(
-        {
-          id: 'lena',
-          name: 'Lena',
-          role: '6-G Öğrencisi',
-          color: '#f472b6',
-          modelKey: 'lena',
-          look: LOOKS.lena,
-          pos: this.schoolSpots.lenaSeat,
-          heading: 0, // facing the blackboard beside İhsan
-          sit: true,
-        },
-        this.scene,
-      ),
-      new FriendlyNPC(
-        {
-          id: 'ihsan',
-          name: 'İhsan',
-          role: '6-G Öğrencisi',
-          color: '#60a5fa',
-          modelKey: 'ihsan',
-          look: LOOKS.ihsan,
-          pos: this.schoolSpots.ihsanSeat,
-          heading: 0, // facing the blackboard beside Lena
-          sit: true,
-        },
-        this.scene,
-      ),
-      new FriendlyNPC(
-        {
           id: 'mihrican',
-          name: 'Mihri Can',
+          name: 'Mihrican',
           role: 'Matematik Öğretmeni • 6-G',
           color: '#38bdf8',
           modelKey: 'mihrican',
@@ -269,6 +214,8 @@ export class Game {
         this.scene,
       ),
     ];
+
+    this.classroom6G = new Classroom6G(this.scene);
 
     this.marketDuo = new MarketDuo(this.scene, this.world.collision, {
       onEnesSpotted: () => {
@@ -343,6 +290,7 @@ export class Game {
         { id: 'shops-parking', label: 'Dükkanlar / Otopark' },
         { id: 'ataturk', label: 'Atatürk Köşesi' },
         { id: 'class-6g', label: '6-G Sınıfı' },
+        { id: 'kantin', label: 'Okul Kantini' },
         { id: 'park', label: 'Atakent Parkı' },
       ],
       {
@@ -489,7 +437,8 @@ export class Game {
       'school-front': { pos: new THREE.Vector3(-8, 0, 29.2), yaw: 0, label: 'Okul Önü' },
       'shops-parking': { pos: new THREE.Vector3(73, 0, -4), yaw: -Math.PI / 2, label: 'Dükkanlar / Otopark' },
       ataturk: { pos: new THREE.Vector3(-22.2, 0, -6.2), yaw: 0, label: 'Atatürk Köşesi' },
-      'class-6g': { pos: new THREE.Vector3(2.2, 0.6, -22.2), yaw: 0, label: '6-G Sınıfı' },
+      'class-6g': { pos: new THREE.Vector3(5.5, 0.6, -21.6), yaw: 0, label: '6-G Sınıfı' },
+      kantin: { pos: new THREE.Vector3(23.5, 0.6, -15.5), yaw: -Math.PI / 2, label: 'Okul Kantini' },
       park: { pos: new THREE.Vector3(92, 0, 78), yaw: -Math.PI / 4, label: 'Atakent Parkı' },
     };
     const dest = targets[id];
@@ -558,7 +507,7 @@ export class Game {
           }
         }
 
-        // Mission / shop / Zümra & Nisa / Mihri Can math class interaction
+        // Mission / shop / Zümra & Nisa / 6-G classmates / Mihrican / Indoor Kantin interaction
         if (this.input.wasPressed('KeyE')) {
           const handled = this.missions.tryInteract(this.player.pos, !!this.player.vehicle);
           if (handled) {
@@ -573,51 +522,45 @@ export class Game {
                 'gold',
                 4.8,
               );
-            } else if (
-              !this.player.vehicle &&
-              Math.hypot(
-                this.player.pos.x - (this.schoolSpots.lenaSeat.x + this.schoolSpots.ihsanSeat.x) * 0.5,
-                this.player.pos.z - this.schoolSpots.lenaSeat.z,
-              ) <= 2.9
-            ) {
-              const deskLines = [
-                {
-                  lena: 'İhsan defterini biraz sola çek, dirseğin hep benim tarafa geliyor!',
-                  ihsan: 'Tamam çektim, ama şu kesir sorusunun cevabını fısıldasana!',
-                },
-                {
-                  lena: 'Mihri Can tahtaya bakarken konuşma, ikimizi de kaldıracak!',
-                  ihsan: 'Merak etme, gözlüğünle çok çalışkan duruyorsun, bizi kurtarırsın!',
-                },
-                {
-                  lena: 'Matematik ödevi sayfa 112’ymiş, not aldın mı İhsan?',
-                  ihsan: 'Senin defterden fotoğraf çekerim diye hiç yazmadım...',
-                },
-                {
-                  lena: 'Teneffüste Kardeşler Market’ten sıcak noodle mı alsak?',
-                  ihsan: 'Olur ama Zümra bütün noodle’ları bitirmeden yetişmemiz lazım!',
-                },
-              ];
-              const pair = deskLines[this.lenaIhsanIdx % deskLines.length];
-              this.lenaIhsanIdx += 1;
-              this.audio.interact();
-              this.hud.showToast(`Lena: "${pair.lena}"`, `İhsan: "${pair.ihsan}"`, 'gold', 4.8);
-            } else if (
-              !this.player.vehicle &&
-              Math.hypot(
-                this.player.pos.x - this.schoolSpots.teacherSpot.x,
-                this.player.pos.z - this.schoolSpots.teacherSpot.z,
-              ) <= 3.2
-            ) {
-              const mathLines = [
-                'Çocuklar kesirlerde payda eşitlemeyi unutmayın: 3/4 + 1/8 = 7/8!',
-                'Sefa, Betül tahtadaki 2x + 6 = 14 denklemini kim çözmek ister? x = 4!',
-                '6-G harikasınız! Matematik ödevi sayfa 112, 1–10 arası sorular.',
-              ];
-              const msg = mathLines[this.mathLessonIdx % mathLines.length];
-              this.mathLessonIdx += 1;
-              this.audio.interact();
-              this.hud.showToast('Mihri Can (Matematik Dersi)', msg, 'green', 4.4);
+            } else {
+              const studentReply = this.classroom6G.tryInteract(this.player.pos, !!this.player.vehicle);
+              if (studentReply) {
+                this.audio.interact();
+                this.hud.showToast(`6-G • ${studentReply.name}`, `"${studentReply.line}"`, 'gold', 4.2);
+              } else if (
+                !this.player.vehicle &&
+                Math.hypot(
+                  this.player.pos.x - this.schoolSpots.teacherSpot.x,
+                  this.player.pos.z - this.schoolSpots.teacherSpot.z,
+                ) <= 3.2
+              ) {
+                const mathLines = [
+                  'Çocuklar kesirlerde payda eşitlemeyi unutmayın: 3/4 + 1/8 = 7/8!',
+                  'Sefa, Betül tahtadaki 2x + 6 = 14 denklemini kim çözmek ister? x = 4!',
+                  '6-G harikasınız! Matematik ödevi sayfa 112, 1–10 arası sorular.',
+                ];
+                const msg = mathLines[this.mathLessonIdx % mathLines.length];
+                this.mathLessonIdx += 1;
+                this.audio.interact();
+                this.hud.showToast('Mihrican (Matematik Dersi)', msg, 'green', 4.4);
+              } else if (
+                !this.player.vehicle &&
+                Math.hypot(
+                  this.player.pos.x - this.schoolSpots.kantin.x,
+                  this.player.pos.z - this.schoolSpots.kantin.z,
+                ) <= 3.2
+              ) {
+                if (this.shops.money >= 25) {
+                  this.shops.addMoney(-25);
+                  this.player.stamina = CONFIG.player.staminaMax;
+                  this.missions.score += 35;
+                  this.audio.pickup();
+                  this.hud.showToast('Okul Kantini: Tost & Ayran!', 'Enerjin %100 doldu! (-₺25, +35 Puan)', 'green', 3.4);
+                } else {
+                  this.audio.interact();
+                  this.hud.showToast('Okul Kantini', 'Tost & Ayran için ₺25 harçlık gerekiyor.', 'red', 2.8);
+                }
+              }
             }
           }
         }
@@ -746,6 +689,7 @@ export class Game {
           if (d < 90) f.update(dt, this.player.pos);
         }
         this.marketDuo.update(dt, this.player.pos);
+        this.classroom6G.update(dt, this.player.pos);
         this.missions.update(this.elapsed, this.player.pos);
         if (this.shops.update(dt, this.elapsed)) {
           this.audio.boilBubble();
@@ -772,23 +716,27 @@ export class Game {
     const shopPrompt = missionPrompt ? null : this.shops.getPrompt(this.player.pos, !!this.player.vehicle);
     const duoPrompt =
       missionPrompt || shopPrompt ? null : this.marketDuo.getPrompt(this.player.pos, !!this.player.vehicle);
-    const lenaIhsanPrompt =
-      missionPrompt || shopPrompt || duoPrompt || this.player.vehicle
+    const classroomPrompt =
+      missionPrompt || shopPrompt || duoPrompt
         ? null
-        : Math.hypot(
-              this.player.pos.x - (this.schoolSpots.lenaSeat.x + this.schoolSpots.ihsanSeat.x) * 0.5,
-              this.player.pos.z - this.schoolSpots.lenaSeat.z,
-            ) <= 2.9
-          ? 'Lena & İhsan ile konuş'
-          : null;
+        : this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle);
     const teacherPrompt =
-      missionPrompt || shopPrompt || duoPrompt || lenaIhsanPrompt || this.player.vehicle
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
         ? null
         : Math.hypot(
               this.player.pos.x - this.schoolSpots.teacherSpot.x,
               this.player.pos.z - this.schoolSpots.teacherSpot.z,
             ) <= 3.2
-          ? 'Mihri Can’ın Matematik Dersini Dinle'
+          ? 'Mihrican’ın Matematik Dersini Dinle'
+          : null;
+    const kantinPrompt =
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || teacherPrompt || this.player.vehicle
+        ? null
+        : Math.hypot(
+              this.player.pos.x - this.schoolSpots.kantin.x,
+              this.player.pos.z - this.schoolSpots.kantin.z,
+            ) <= 3.2
+          ? 'Okul Kantini: Tost & Ayran Al (₺25)'
           : null;
     const shopState = this.shops.hudState();
     this.hud.update(dt, {
@@ -802,7 +750,7 @@ export class Game {
       heat: this.heat.snapshot(),
       mission: this.missions.hudState(),
       shop: shopState,
-      interactPrompt: missionPrompt ?? shopPrompt ?? duoPrompt ?? lenaIhsanPrompt ?? teacherPrompt,
+      interactPrompt: missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? teacherPrompt ?? kantinPrompt,
       consumePrompt: shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null,
       vehiclePrompt: this.player.vehicle
         ? `${this.player.vehicle.name} aracından in`
