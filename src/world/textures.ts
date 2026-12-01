@@ -285,27 +285,31 @@ export function signTexture(lines: string[], opts: { bg?: string; fg?: string; w
   const [c, ctx] = canvas(w, h);
   ctx.fillStyle = opts.bg ?? '#f5f1e6';
   ctx.fillRect(0, 0, w, h);
+  const borderW = opts.border ? Math.max(8, Math.round(Math.min(w, h) * 0.026)) : 0;
   if (opts.border) {
     ctx.strokeStyle = opts.border;
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.lineWidth = borderW;
+    const inset = borderW / 2 + 3;
+    ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
   }
   ctx.fillStyle = opts.fg ?? '#1c2a4a';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const padX = opts.border ? 44 : 28;
+  const padX = opts.border ? Math.max(48, Math.round(w * 0.065)) : Math.max(24, Math.round(w * 0.035));
+  const padY = opts.border ? Math.max(20, Math.round(h * 0.11)) : Math.max(12, Math.round(h * 0.07));
   const maxW = Math.max(40, w - padX * 2);
-  const lh = (h - 24) / Math.max(1, lines.length);
+  const innerH = Math.max(24, h - padY * 2);
+  const lh = innerH / Math.max(1, lines.length);
   lines.forEach((l, i) => {
-    const cy = 12 + lh * (i + 0.5);
+    const cy = padY + lh * (i + 0.5);
     if (opts.font) {
       ctx.font = opts.font;
     } else {
-      let size = Math.round(lh * (i === 0 ? 0.58 : 0.44));
+      let size = Math.round(lh * (lines.length === 1 ? 0.62 : i === 0 ? 0.55 : 0.42));
       ctx.font = `bold ${size}px Segoe UI, Arial`;
       const measured = ctx.measureText(l).width;
       if (measured > maxW && measured > 0) {
-        size = Math.max(14, Math.floor((size * maxW) / measured));
+        size = Math.max(13, Math.floor((size * maxW) / measured));
         ctx.font = `bold ${size}px Segoe UI, Arial`;
       }
     }

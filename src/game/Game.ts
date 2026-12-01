@@ -241,6 +241,10 @@ export class Game {
         const muted = this.audio.toggleMute();
         this.hud.showToast(muted ? 'Ses Kapatıldı' : 'Ses Açıldı', '', 'gold', 1.5);
       },
+      () => {
+        const scale = this.schedule.cycleTimeScale();
+        this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
+      },
     );
     this.hud.setMuted(this.audio.muted);
     this.audio.onMuteChange = (muted) => this.hud.setMuted(muted);
@@ -259,6 +263,7 @@ export class Game {
         this.persistProgress();
       },
       onPickup: () => this.audio.pickup(),
+      locateStudent: (name) => this.classroom6G.getStudentPos(name),
     });
 
     this.shops = new ShopSystem(this.atakentSpots.commercial, {
@@ -536,7 +541,7 @@ export class Game {
       }
       if (this.input.wasPressed('KeyR') && this.missions.isCompletedAll) {
         this.missions.restartCampaign();
-        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/8)', 'gold');
+        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/10)', 'gold');
       }
 
       if (this.detentionLockTimer > 0) {
@@ -556,11 +561,27 @@ export class Game {
           }
         }
 
-        // Mission / shop / Zümra & Nisa / 6-G classmates / Mihrican / Indoor Kantin interaction
+        // Mission / shop / Zümra & Nisa / 6-G classmates / Active Teacher / Indoor Kantin interaction
         if (this.input.wasPressed('KeyE')) {
+          const prevMission = this.missions.missionIndex;
+          const prevStep = this.missions.step;
           const handled = this.missions.tryInteract(this.player.pos, !!this.player.vehicle);
           if (handled) {
             this.audio.interact();
+            // Trigger natural companion 3D speech bubbles & inventory state alongside mission step!
+            this.classroom6G.tryInteract(this.player.pos, !!this.player.vehicle);
+            this.marketDuo.tryInteract(this.player.pos, !!this.player.vehicle);
+            if (prevMission === 3) {
+              this.player.stamina = CONFIG.player.staminaMax;
+            } else if (prevMission === 6) {
+              this.shops.stationeryOwned.add(this.atakentSpots.commercial.stationery[0].id);
+            } else if (prevMission === 7 && prevStep === 1 && this.shops.noodleState === 'none') {
+              this.shops.noodleState = 'raw';
+              this.shops.boilProgress = 0;
+            } else if (prevMission === 7 && prevStep === 2) {
+              if (this.shops.noodleState === 'none') this.shops.noodleState = 'raw';
+              this.shops.tryInteract(this.player.pos, !!this.player.vehicle);
+            }
           } else if (!this.shops.tryInteract(this.player.pos, !!this.player.vehicle)) {
             const duoLines = this.marketDuo.tryInteract(this.player.pos, !!this.player.vehicle);
             if (duoLines) {

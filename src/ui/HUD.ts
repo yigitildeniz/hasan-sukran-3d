@@ -92,6 +92,7 @@ export class HUD {
     mapFeatures: MapFeature[],
     onPlayClick: () => void,
     onMuteClick: () => void,
+    onTimeScaleClick?: () => void,
   ) {
     this.minimap = new Minimap(mapFeatures);
 
@@ -279,6 +280,13 @@ export class HUD {
       e.stopPropagation();
       onMuteClick();
     });
+    const scheduleCard = container.querySelector('.schedule-card');
+    if (scheduleCard && onTimeScaleClick) {
+      scheduleCard.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onTimeScaleClick();
+      });
+    }
   }
 
   setMuted(muted: boolean): void {

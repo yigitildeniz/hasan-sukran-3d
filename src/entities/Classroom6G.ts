@@ -277,7 +277,7 @@ export class Classroom6G {
       model.root.rotation.y = Math.PI; // facing class (+Z)
       const tag = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: nameTagTexture(def.name, snap.course.name, def.accent),
+          map: nameTagTexture(def.name, `${snap.course.code} • ${snap.course.name}`, def.accent),
           transparent: true,
           depthTest: false,
         }),
@@ -307,23 +307,50 @@ export class Classroom6G {
         const entOut = new THREE.Vector3(ENTRANCE_OUT.x + ((idx % 5) - 2) * 0.9, 0, ENTRANCE_OUT.z);
         const kDoor = new THREE.Vector3(KANTIN_DOOR.x, FLOOR_Y, laneZ);
 
-        s.exitDelay = (idx % 8) * 0.26;
+        s.exitDelay = (idx % 8) * 0.24;
         if (snap.isRecess) {
           s.seated = false;
-          s.path =
-            s.recessGroup === 'kantin'
-              ? [DOOR_IN, corrG6, kDoor, s.recessHome]
-              : [DOOR_IN, corrG6, corrMain, entOut, s.recessHome];
+          s.recessTarget.copy(s.recessHome);
+          if (s.recessGroup === 'kantin') {
+            if (s.pos.x > 20.5) {
+              s.path = [s.recessHome];
+            } else if (s.pos.z > -20.5) {
+              s.path = [kDoor, s.recessHome];
+            } else {
+              s.path = [DOOR_IN, corrG6, kDoor, s.recessHome];
+            }
+          } else if (s.pos.z > -15.5) {
+            s.path = [s.recessHome];
+          } else if (s.pos.z > -20.5) {
+            s.path = [corrMain, entOut, s.recessHome];
+          } else {
+            s.path = [DOOR_IN, corrG6, corrMain, entOut, s.recessHome];
+          }
           s.pathIdx = 0;
         } else {
-          s.path =
-            s.recessGroup === 'kantin'
-              ? [kDoor, corrG6, DOOR_IN, s.seatPos]
-              : [entOut, corrMain, corrG6, DOOR_IN, s.seatPos];
+          if (s.pos.z < -21.2 && s.pos.x > -4 && s.pos.x < 8) {
+            s.path = [s.seatPos];
+          } else if (s.pos.x > 20.2) {
+            s.path = [kDoor, corrG6, DOOR_IN, s.seatPos];
+          } else if (s.pos.z < -15.8) {
+            s.path = [corrG6, DOOR_IN, s.seatPos];
+          } else {
+            s.path = [entOut, corrMain, corrG6, DOOR_IN, s.seatPos];
+          }
           s.pathIdx = 0;
         }
       });
     }
+  }
+
+  /** Live world position of a named 6-G student (tracks both desk & recess positions). */
+  getStudentPos(name: string): THREE.Vector3 | null {
+    const found = this.students.find((s) => s.name === name);
+    return found ? found.pos : null;
+  }
+
+  get inRecess(): boolean {
+    return this.isRecess;
   }
 
   private nearestStudent(playerPos: THREE.Vector3): StudentEntry | null {
@@ -473,12 +500,14 @@ export class Classroom6G {
           s.roamTimer -= dt;
           if (s.roamTimer <= 0) {
             s.roamTimer = s.recessGroup === 'basketball' ? 1.2 + Math.random() * 1.8 : 2.6 + Math.random() * 3.2;
-            const spread = s.recessGroup === 'basketball' ? 4.2 : s.recessGroup === 'kantin' ? 1.5 : 2.8;
-            s.recessTarget.set(
-              s.recessHome.x + (Math.random() - 0.5) * spread * 2,
-              s.recessHome.y,
-              s.recessHome.z + (Math.random() - 0.5) * spread * 2,
-            );
+            const spread = s.recessGroup === 'basketball' ? 4.2 : s.recessGroup === 'kantin' ? 1.3 : 2.8;
+            let tx = s.recessHome.x + (Math.random() - 0.5) * spread * 2;
+            let tz = s.recessHome.z + (Math.random() - 0.5) * spread * 2;
+            if (s.recessGroup === 'kantin') {
+              tx = THREE.MathUtils.clamp(tx, 21.8, 27.3);
+              tz = THREE.MathUtils.clamp(tz, -19.8, -11.4);
+            }
+            s.recessTarget.set(tx, s.recessHome.y, tz);
           }
         }
       } else if (s.seated) {
