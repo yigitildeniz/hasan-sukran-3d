@@ -152,10 +152,18 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     boxMM(ctx, x, x + 0.95, FLOOR, FLOOR + 1.9, A.z1 - W - 0.5, A.z1 - W, M.locker, { collide: false });
   }
   ctx.collision.addBox(-38, -15.05, FLOOR, FLOOR + 1.9, A.z1 - W - 0.5, A.z1 - W);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.3), new THREE.MeshStandardMaterial({
-    map: signTexture(['DUYURULAR', 'Bilim Fuarı: 2 Aralık', 'Satranç Turnuvası • Kütüphane'], { w: 768, h: 336, bg: '#c49a62', fg: '#2a1d10', border: '#6b4a2a' }),
-  }));
-  board.position.set(12, 2.2, CZ + 0.17);
+  // Notice board centered cleanly on the solid wall between Öğretmenler Odası door (11.3) and Kantin arch (19.7)
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.4, 1.45),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(
+        ['DUYURULAR', 'Bilim Fuarı: 2 Aralık', 'Satranç Turnuvası • Kütüphane', '6-G Ders Programı Güncel'],
+        { w: 1024, h: 436, bg: '#c8a06a', fg: '#24180d', border: '#6b4a2a' },
+      ),
+      roughness: 0.78,
+    }),
+  );
+  board.position.set(15.2, 2.38, CZ + 0.18);
   ctx.root.add(board);
 
   // Mirror in the corridor (you can see your streetwear outfit here)

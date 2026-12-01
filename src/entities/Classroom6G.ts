@@ -18,6 +18,7 @@ interface StudentEntry {
   recessHome: THREE.Vector3;
   recessTarget: THREE.Vector3;
   roamTimer: number;
+  exitDelay: number;
   path: THREE.Vector3[];
   pathIdx: number;
   seated: boolean;
@@ -199,6 +200,7 @@ export class Classroom6G {
         recessHome,
         recessTarget: recessHome.clone(),
         roamTimer: 1.5 + (gIdx % 5) * 0.9,
+        exitDelay: 0,
         path: [],
         pathIdx: 0,
         seated: true,
@@ -227,22 +229,31 @@ export class Classroom6G {
   private computeRecessHome(group: RecessGroup, idx: number): THREE.Vector3 {
     if (group === 'basketball') {
       const a = (idx / 7) * Math.PI * 2;
-      return new THREE.Vector3(-33 + Math.cos(a) * 4.5, 0, 11 + Math.sin(a) * 5.2);
+      return new THREE.Vector3(-33 + Math.cos(a) * 4.8, 0, 11 + Math.sin(a) * 5.6);
     }
     if (group === 'kantin') {
-      return new THREE.Vector3(22.2 + (idx % 3) * 1.8, FLOOR_Y, -17.8 + Math.floor(idx / 3) * 2.2);
+      // Spread cleanly INSIDE the indoor Kantin (away from corridor DUYURULAR board!)
+      const spots: [number, number][] = [
+        [23.2, -18.4],
+        [25.8, -18.2],
+        [23.0, -15.4],
+        [25.6, -14.8],
+        [24.4, -12.8],
+      ];
+      const [kx, kz] = spots[idx % spots.length];
+      return new THREE.Vector3(kx, FLOOR_Y, kz);
     }
-    // Yard friend circles (clear of entrance steps and Atatürk bust)
+    // Yard friend circles (well spaced, clear of entrance steps and Atatürk bust)
     const cluster = idx % 3;
     const sub = Math.floor(idx / 3);
     const centers = [
-      [-6, 4],
-      [6, 8],
-      [-14, 14],
+      [-5, 5],
+      [8, 9],
+      [-15, 15],
     ];
     const [cx, cz] = centers[cluster];
     const a = (sub / 5) * Math.PI * 2;
-    return new THREE.Vector3(cx + Math.cos(a) * 2.6, 0, cz + Math.sin(a) * 2.4);
+    return new THREE.Vector3(cx + Math.cos(a) * 3.0, 0, cz + Math.sin(a) * 2.8);
   }
 
   /** Called whenever the active course or lesson/recess phase changes. */
@@ -287,24 +298,31 @@ export class Classroom6G {
     entry.model.root.visible = !snap.isRecess;
     this.activeTeacherId = nextTeacherId;
 
-    // 2) Dispatch students out to yard/corridor/kantin on recess, or back to seats on lesson bell!
+    // 2) Dispatch students out with staggered delays & corridor lanes so they never bunch up
     if (recessChanged) {
-      for (const s of this.students) {
+      this.students.forEach((s, idx) => {
+        const laneZ = -19.1 + (idx % 4) * 0.45; // spread across corridor width, away from DUYURULAR wall
+        const corrG6 = new THREE.Vector3(CORRIDOR_G6.x + ((idx % 3) - 1) * 0.4, FLOOR_Y, laneZ);
+        const corrMain = new THREE.Vector3(CORRIDOR_MAIN.x + ((idx % 3) - 1) * 0.8, FLOOR_Y, laneZ);
+        const entOut = new THREE.Vector3(ENTRANCE_OUT.x + ((idx % 5) - 2) * 0.9, 0, ENTRANCE_OUT.z);
+        const kDoor = new THREE.Vector3(KANTIN_DOOR.x, FLOOR_Y, laneZ);
+
+        s.exitDelay = (idx % 8) * 0.26;
         if (snap.isRecess) {
           s.seated = false;
           s.path =
             s.recessGroup === 'kantin'
-              ? [DOOR_IN, CORRIDOR_G6, KANTIN_DOOR, s.recessHome]
-              : [DOOR_IN, CORRIDOR_G6, CORRIDOR_MAIN, ENTRANCE_OUT, s.recessHome];
+              ? [DOOR_IN, corrG6, kDoor, s.recessHome]
+              : [DOOR_IN, corrG6, corrMain, entOut, s.recessHome];
           s.pathIdx = 0;
         } else {
           s.path =
             s.recessGroup === 'kantin'
-              ? [KANTIN_DOOR, CORRIDOR_G6, DOOR_IN, s.seatPos]
-              : [ENTRANCE_OUT, CORRIDOR_MAIN, CORRIDOR_G6, DOOR_IN, s.seatPos];
+              ? [kDoor, corrG6, DOOR_IN, s.seatPos]
+              : [entOut, corrMain, corrG6, DOOR_IN, s.seatPos];
           s.pathIdx = 0;
         }
-      }
+      });
     }
   }
 
@@ -382,10 +400,17 @@ export class Classroom6G {
       }
     }
 
-    // Update all 26 students (only show name tag on very close classmates to prevent label clutter)
-    for (const s of this.students) {
+    // Update all 26 students (staggered exits, separation during recess, clean non-overlapping labels)
+    for (let i = 0; i < this.students.length; i++) {
+      const s = this.students[i];
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      s.tag.visible = sd < 3.2 && !(this.speechBubble.visible && sd < 1.6);
+      const nearNoticeBoard = s.pos.x > 12.5 && s.pos.x < 17.8 && s.pos.z < -19.2 && s.pos.z > -21.2;
+      s.tag.visible = sd < 2.9 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);
+
+      if (s.exitDelay > 0) {
+        s.exitDelay -= dt;
+        continue;
+      }
 
       if (s.pathIdx < s.path.length) {
         const target = s.path[s.pathIdx];
@@ -393,7 +418,7 @@ export class Classroom6G {
         const dz = target.z - s.pos.z;
         const d = Math.hypot(dx, dz);
         const walkSpd = this.isRecess ? 3.2 : 3.7;
-        if (d < 0.35) {
+        if (d < 0.38) {
           s.pos.copy(target);
           s.pathIdx += 1;
           if (s.pathIdx >= s.path.length && !this.isRecess) {
@@ -413,6 +438,22 @@ export class Classroom6G {
           if (sd < 55) s.model.update(dt, walkSpd, {});
         }
       } else if (this.isRecess) {
+        // Soft separation from other students so nobody stacks on top of each other
+        for (let j = 0; j < this.students.length; j++) {
+          if (i === j) continue;
+          const o = this.students[j];
+          if (Math.abs(o.pos.y - s.pos.y) > 0.4) continue;
+          const sx = s.pos.x - o.pos.x;
+          const sz = s.pos.z - o.pos.z;
+          const dist2 = sx * sx + sz * sz;
+          if (dist2 > 0.0001 && dist2 < 0.85 * 0.85) {
+            const dist = Math.sqrt(dist2);
+            const push = (0.85 - dist) * 1.4 * dt;
+            s.pos.x += (sx / dist) * push;
+            s.pos.z += (sz / dist) * push;
+          }
+        }
+
         // Playing / strolling around their recess zone!
         const dx = s.recessTarget.x - s.pos.x;
         const dz = s.recessTarget.z - s.pos.z;
@@ -427,11 +468,12 @@ export class Classroom6G {
           s.model.root.rotation.y = s.heading;
           if (sd < 55) s.model.update(dt, playSpd, {});
         } else {
+          s.model.root.position.copy(s.pos);
           if (sd < 45) s.model.update(dt, 0, { wave: sd < 4.5 });
           s.roamTimer -= dt;
           if (s.roamTimer <= 0) {
             s.roamTimer = s.recessGroup === 'basketball' ? 1.2 + Math.random() * 1.8 : 2.6 + Math.random() * 3.2;
-            const spread = s.recessGroup === 'basketball' ? 4.2 : s.recessGroup === 'kantin' ? 1.8 : 2.8;
+            const spread = s.recessGroup === 'basketball' ? 4.2 : s.recessGroup === 'kantin' ? 1.5 : 2.8;
             s.recessTarget.set(
               s.recessHome.x + (Math.random() - 0.5) * spread * 2,
               s.recessHome.y,

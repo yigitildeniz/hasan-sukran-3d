@@ -455,16 +455,19 @@ html, body, #app {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
 }
 
-/* ---------- Bottom-Right Controls Hint ---------- */
+/* ---------- Bottom-Right Controls Hint (cleanly lifted above any corner badge) ---------- */
 .controls-bar {
   position: absolute;
-  bottom: 16px;
+  bottom: 54px;
   right: 18px;
   padding: 7px 12px;
   font-size: 11px;
   color: var(--hud-muted);
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px 10px;
+  max-width: min(560px, calc(100vw - 220px));
 }
 
 .controls-bar b {
