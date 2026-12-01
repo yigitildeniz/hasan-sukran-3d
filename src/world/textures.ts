@@ -301,28 +301,77 @@ export function signTexture(lines: string[], opts: { bg?: string; fg?: string; w
   return toTexture(c, true, false);
 }
 
-export function blackboardTexture(): THREE.Texture {
-  return cached('blackboard', () => {
-    const [c, ctx] = canvas(1024, 384);
+export interface DynamicBlackboard {
+  texture: THREE.CanvasTexture;
+  draw: (
+    header: string,
+    teacher: string,
+    lines: [string, string, string],
+    footer?: string,
+  ) => void;
+}
+
+/** Live-updatable 6-G blackboard texture (reuses one canvas so lesson switches allocate zero GPU memory). */
+export function createDynamicBlackboard(): DynamicBlackboard {
+  const [c, ctx] = canvas(1024, 384);
+  const texture = toTexture(c, true, false);
+
+  const draw = (
+    header: string,
+    teacher: string,
+    lines: [string, string, string],
+    footer = 'Yoklama / Nöbetçi: Sefa & Betül',
+  ) => {
     ctx.fillStyle = '#25382e';
     ctx.fillRect(0, 0, 1024, 384);
-    noise(ctx, 1024, 384, 0.06, 6000);
-    ctx.fillStyle = 'rgba(240,240,230,0.94)';
-    ctx.font = 'bold 58px Segoe UI, Arial';
-    ctx.fillText('6-G  •  MATEMATİK', 36, 78);
-    ctx.font = '34px Segoe UI, Arial';
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let y = 0; y < 384; y += 16) ctx.fillRect(0, y, 1024, 2);
+
+    // Header bar
+    ctx.fillStyle = 'rgba(245,245,235,0.96)';
+    ctx.font = 'bold 46px Segoe UI, Arial';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(header, 32, 68);
+
     ctx.fillStyle = '#fde68a';
-    ctx.fillText('Öğrt. Mihrican', 690, 74);
-    ctx.fillStyle = 'rgba(240,240,230,0.92)';
-    ctx.font = '38px Segoe UI, Arial';
-    ctx.fillText('1) Kesirler: 3/4 + 1/8 = 7/8', 36, 154);
-    ctx.fillText('2) Denklem: 2x + 6 = 14  →  x = 4', 36, 224);
-    ctx.fillText('Ödev: Ders Kitabı s. 112 (1–10)', 36, 294);
-    ctx.font = 'italic 32px Segoe UI, Arial';
+    ctx.font = 'bold 30px Segoe UI, Arial';
+    ctx.textAlign = 'right';
+    ctx.fillText(teacher, 990, 66);
+
+    // Chalk divider
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(32, 86, 960, 3);
+
+    // Lesson lines
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(244,244,234,0.93)';
+    ctx.font = '34px Segoe UI, Arial';
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, 36, 148 + idx * 64);
+    });
+
+    // Footer
     ctx.fillStyle = '#a7f3d0';
-    ctx.fillText('Yoklama / Nöbetçi: Sefa & Betül', 520, 352);
-    return toTexture(c, true, false);
-  });
+    ctx.font = 'italic 28px Segoe UI, Arial';
+    ctx.textAlign = 'right';
+    ctx.fillText(footer, 990, 356);
+    ctx.textAlign = 'left';
+
+    texture.needsUpdate = true;
+  };
+
+  draw(
+    '6-G  •  MAT6 — Matematik',
+    'Öğrt. Mihrican',
+    ['1) Kesirler: 3/4 + 1/8 = 7/8', '2) Denklem: 2x + 6 = 14  →  x = 4', 'Ödev: Ders Kitabı s. 112 (1–10)'],
+  );
+
+  return { texture, draw };
+}
+
+export function blackboardTexture(): THREE.Texture {
+  return createDynamicBlackboard().texture;
 }
 
 export function flagTexture(): THREE.Texture {

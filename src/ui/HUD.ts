@@ -7,6 +7,7 @@ import type { Vehicle } from '../entities/Vehicle';
 import type { HeatSnapshot } from '../systems/HeatSystem';
 import type { MissionHUDState } from '../systems/MissionSystem';
 import type { ShopHUDState } from '../systems/ShopSystem';
+import type { ScheduleSnapshot } from '../systems/SchoolSchedule';
 
 export interface HUDUpdate {
   playerPos: THREE.Vector3;
@@ -19,6 +20,7 @@ export interface HUDUpdate {
   heat: HeatSnapshot;
   mission: MissionHUDState;
   shop: ShopHUDState;
+  schedule: ScheduleSnapshot;
   interactPrompt: string | null;
   vehiclePrompt: string | null;
   consumePrompt: string | null;
@@ -76,6 +78,10 @@ export class HUD {
   private photoCardEl: HTMLElement;
   private photoTitleEl: HTMLElement;
   private photoSubEl: HTMLElement;
+  private schedTimeEl: HTMLElement;
+  private schedScaleEl: HTMLElement;
+  private schedLessonEl: HTMLElement;
+  private schedTeacherEl: HTMLElement;
 
   private toastTimer = 0;
   private photoTimer = 0;
@@ -120,6 +126,14 @@ export class HUD {
             <div class="score-val">0</div>
             <div class="score-sub">Puan</div>
           </div>
+        </div>
+        <div class="hud-panel schedule-card">
+          <div class="schedule-top">
+            <span class="sched-time">Pazartesi 08:30</span>
+            <span class="time-scale-pill">1x [T]</span>
+          </div>
+          <div class="schedule-lesson">MAT6 • Matematik</div>
+          <div class="schedule-teacher">Öğrt. Mihrican</div>
         </div>
         <div class="hud-panel bag-card">
           <div class="bag-row">
@@ -255,6 +269,10 @@ export class HUD {
     this.photoCardEl = container.querySelector('.photo-card')!;
     this.photoTitleEl = container.querySelector('.photo-title')!;
     this.photoSubEl = container.querySelector('.photo-sub')!;
+    this.schedTimeEl = container.querySelector('.sched-time')!;
+    this.schedScaleEl = container.querySelector('.time-scale-pill')!;
+    this.schedLessonEl = container.querySelector('.schedule-lesson')!;
+    this.schedTeacherEl = container.querySelector('.schedule-teacher')!;
 
     this.playBtnEl.addEventListener('click', () => onPlayClick());
     this.muteBtnEl.addEventListener('click', (e) => {
@@ -333,6 +351,19 @@ export class HUD {
           : 'Gözden Kayboldun — Bekle';
 
     this.scoreValEl.textContent = String(state.mission.score);
+
+    // School schedule & clock
+    const sc = state.schedule;
+    this.schedTimeEl.textContent = `${sc.dayName} ${sc.timeText}`;
+    this.schedScaleEl.textContent = `${sc.timeScale}x [T]`;
+    this.schedLessonEl.classList.toggle('recess', sc.isRecess);
+    if (sc.isRecess) {
+      this.schedLessonEl.textContent = `🔔 TENEFFÜS (${sc.minutesLeft} dk)`;
+      this.schedTeacherEl.textContent = `Sonraki: ${sc.nextCourse.code} • ${sc.nextCourse.name}`;
+    } else {
+      this.schedLessonEl.textContent = `${sc.course.code} • ${sc.course.name}`;
+      this.schedTeacherEl.textContent = `Öğrt. ${sc.teacher.name} (${sc.minutesLeft} dk)`;
+    }
 
     // Shop / pocket money / noodle kettle status
     this.moneyTagEl.textContent = `₺${state.shop.money}`;

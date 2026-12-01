@@ -9,6 +9,7 @@ import { CollisionWorld } from '../systems/Collision';
 import { HeatSystem } from '../systems/HeatSystem';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ShopSystem } from '../systems/ShopSystem';
+import { SchoolSchedule, type ScheduleSnapshot } from '../systems/SchoolSchedule';
 import { SoundEngine } from '../systems/Audio';
 import { progressService } from '../services/firebase';
 import { Environment } from '../world/Environment';
@@ -51,6 +52,7 @@ export class Game {
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
+  private schedule = new SchoolSchedule();
   private audio = new SoundEngine();
   private hud: HUD;
   private modMenu: ModMenu;
@@ -63,9 +65,6 @@ export class Game {
   private detentionLockTimer = 0;
   private highScore = 0;
   private rafId = 0;
-  private schoolBellTimer = 24;
-  private schoolBellHeardOnce = false;
-  private mathLessonIdx = 0;
 
   constructor(canvasHost: HTMLElement, hudHost: HTMLElement) {
     // Renderer
@@ -176,19 +175,6 @@ export class Game {
     this.friendlies = [
       new FriendlyNPC(
         {
-          id: 'mihrican',
-          name: 'Mihrican',
-          role: 'Matematik Öğretmeni • 6-G',
-          color: '#38bdf8',
-          modelKey: 'mihrican',
-          look: LOOKS.mihrican,
-          pos: this.schoolSpots.teacherSpot,
-          heading: Math.PI, // facing the class
-        },
-        this.scene,
-      ),
-      new FriendlyNPC(
-        {
           id: 'mert',
           name: 'Mert',
           role: '6-G • Atakent Parkı',
@@ -215,7 +201,8 @@ export class Game {
       ),
     ];
 
-    this.classroom6G = new Classroom6G(this.scene);
+    this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
+    this.syncScheduleVisuals(this.schedule.snapshot());
 
     this.marketDuo = new MarketDuo(this.scene, this.world.collision, {
       onEnesSpotted: () => {
@@ -310,6 +297,14 @@ export class Game {
         onSpeedChange: (mult) => {
           this.speedMultiplier = mult;
           this.player.speedMultiplier = mult;
+        },
+        onTimeScaleChange: (scale) => {
+          this.schedule.setTimeScale(scale);
+          this.hud.showToast('Zaman Hızı', `${scale}x olarak ayarlandı`, 'gold', 1.8);
+        },
+        onSkipNextBell: () => {
+          const tick = this.schedule.skipToNextBell();
+          this.handleScheduleTick(tick);
         },
         onTeleport: (id) => this.teleportToPreset(id),
         onCompleteCurrentMission: () => {
@@ -451,6 +446,50 @@ export class Game {
     this.hud.showToast('Işınlanıldı', dest.label, 'gold', 2.2);
   }
 
+  private syncScheduleVisuals(snap: ScheduleSnapshot): void {
+    this.classroom6G.applySchedule(snap);
+    if (snap.isRecess) {
+      this.schoolSpots.blackboard.draw(
+        '6-G  •  🔔 TENEFFÜS',
+        `${snap.dayName} ${snap.timeText}`,
+        [
+          'Öğrenciler bahçe, koridor ve kantinde teneffüste!',
+          `Sonraki Ders: ${snap.nextCourse.code} — ${snap.nextCourse.name}`,
+          'Zil çalınca herkes 6-G sırasına dönecek.',
+        ],
+      );
+    } else {
+      this.schoolSpots.blackboard.draw(
+        `6-G  •  ${snap.course.code} — ${snap.course.name}`,
+        `Öğrt. ${snap.teacher.name}`,
+        snap.course.boardLines,
+      );
+    }
+  }
+
+  private handleScheduleTick(tick: { bellRang: 'recess' | 'lesson' | null; changed: boolean }): void {
+    if (!tick.changed) return;
+    const snap = this.schedule.snapshot();
+    this.syncScheduleVisuals(snap);
+    if (tick.bellRang === 'recess') {
+      this.audio.schoolBell();
+      this.hud.showToast(
+        '🔔 Teneffüs Zili Çaldı!',
+        `6-G bahçeye ve kantine çıkıyor · Sonraki ders: ${snap.nextCourse.code}`,
+        'green',
+        4.2,
+      );
+    } else if (tick.bellRang === 'lesson') {
+      this.audio.schoolBell();
+      this.hud.showToast(
+        `🔔 Ders Başladı: ${snap.course.code} — ${snap.course.name}`,
+        `Öğretmen: ${snap.teacher.name} · Öğrenciler 6-G’ye dönüyor!`,
+        'gold',
+        4.4,
+      );
+    }
+  }
+
   private persistProgress(): void {
     this.highScore = Math.max(this.highScore, this.missions.score);
     progressService.save({
@@ -484,6 +523,10 @@ export class Game {
           'gold',
           1.4,
         );
+      }
+      if (this.input.wasPressed('KeyT')) {
+        const scale = this.schedule.cycleTimeScale();
+        this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
       }
       if (this.input.wasPressed('KeyR') && this.missions.missionIndex >= 3) {
         this.missions.restartCampaign();
@@ -523,26 +566,15 @@ export class Game {
                 4.8,
               );
             } else {
-              const studentReply = this.classroom6G.tryInteract(this.player.pos, !!this.player.vehicle);
-              if (studentReply) {
+              const classReply = this.classroom6G.tryInteract(this.player.pos, !!this.player.vehicle);
+              if (classReply) {
                 this.audio.interact();
-                this.hud.showToast(`6-G • ${studentReply.name}`, `"${studentReply.line}"`, 'gold', 4.2);
-              } else if (
-                !this.player.vehicle &&
-                Math.hypot(
-                  this.player.pos.x - this.schoolSpots.teacherSpot.x,
-                  this.player.pos.z - this.schoolSpots.teacherSpot.z,
-                ) <= 3.2
-              ) {
-                const mathLines = [
-                  'Çocuklar kesirlerde payda eşitlemeyi unutmayın: 3/4 + 1/8 = 7/8!',
-                  'Sefa, Betül tahtadaki 2x + 6 = 14 denklemini kim çözmek ister? x = 4!',
-                  '6-G harikasınız! Matematik ödevi sayfa 112, 1–10 arası sorular.',
-                ];
-                const msg = mathLines[this.mathLessonIdx % mathLines.length];
-                this.mathLessonIdx += 1;
-                this.audio.interact();
-                this.hud.showToast('Mihrican (Matematik Dersi)', msg, 'green', 4.4);
+                this.hud.showToast(
+                  classReply.speaker,
+                  `"${classReply.line}"`,
+                  classReply.isTeacher ? 'green' : 'gold',
+                  4.4,
+                );
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
@@ -611,20 +643,12 @@ export class Game {
           this.audio.setSkid(0);
         }
 
-        // Zone, ambient school bell & infractions
+        // Advance school clock & bell events (lessons / recess)
+        this.handleScheduleTick(this.schedule.update(dt));
+
+        // Zone & infractions
         const zone = this.currentZone();
         const inSchool = !!zone?.school;
-        if (inSchool && !this.schoolBellHeardOnce) {
-          this.schoolBellHeardOnce = true;
-          this.audio.schoolBell();
-        }
-        this.schoolBellTimer -= dt;
-        if (this.schoolBellTimer <= 0) {
-          this.schoolBellTimer = 85;
-          if (Math.hypot(this.player.pos.x + 8, this.player.pos.z + 6) < 95) {
-            this.audio.schoolBell();
-          }
-        }
         const restricted = !!zone?.restricted;
         const vehicleInSchool = inSchool && !!this.player.vehicle;
         const infiltrating = restricted || vehicleInSchool;
@@ -720,17 +744,8 @@ export class Game {
       missionPrompt || shopPrompt || duoPrompt
         ? null
         : this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle);
-    const teacherPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
-        ? null
-        : Math.hypot(
-              this.player.pos.x - this.schoolSpots.teacherSpot.x,
-              this.player.pos.z - this.schoolSpots.teacherSpot.z,
-            ) <= 3.2
-          ? 'Mihrican’ın Matematik Dersini Dinle'
-          : null;
     const kantinPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || teacherPrompt || this.player.vehicle
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
         ? null
         : Math.hypot(
               this.player.pos.x - this.schoolSpots.kantin.x,
@@ -750,7 +765,8 @@ export class Game {
       heat: this.heat.snapshot(),
       mission: this.missions.hudState(),
       shop: shopState,
-      interactPrompt: missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? teacherPrompt ?? kantinPrompt,
+      schedule: this.schedule.snapshot(),
+      interactPrompt: missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt,
       consumePrompt: shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null,
       vehiclePrompt: this.player.vehicle
         ? `${this.player.vehicle.name} aracından in`

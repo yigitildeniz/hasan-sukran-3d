@@ -1,13 +1,26 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
+import { TEACHERS, type ScheduleSnapshot, type TeacherId } from '../systems/SchoolSchedule';
+
+type RecessGroup = 'basketball' | 'yard' | 'kantin';
 
 interface StudentEntry {
   name: string;
+  seatPos: THREE.Vector3;
   pos: THREE.Vector3;
+  heading: number;
   model: CharacterModel;
   tag: THREE.Sprite;
-  line: string;
+  classLine: string;
+  recessLine: string;
+  recessGroup: RecessGroup;
+  recessHome: THREE.Vector3;
+  recessTarget: THREE.Vector3;
+  roamTimer: number;
+  path: THREE.Vector3[];
+  pathIdx: number;
+  seated: boolean;
 }
 
 interface StudentSpec {
@@ -17,12 +30,21 @@ interface StudentSpec {
   side: 'left' | 'right' | 'center';
   look: CharacterLook;
   line: string;
+  recessLine: string;
+  recessGroup: RecessGroup;
   tagColor: string;
 }
 
 const COL_X = [-2.4, 1.8, 5.8] as const;
 const ROW_Z = [-27.2, -26.05, -24.9, -23.75, -22.6] as const;
 const FLOOR_Y = 0.6;
+
+// Waypoints out of 6-G right-corner door -> corridor -> main entrance stairs -> yard
+const DOOR_IN = new THREE.Vector3(5.6, FLOOR_Y, -21.8);
+const CORRIDOR_G6 = new THREE.Vector3(5.6, FLOOR_Y, -18.6);
+const CORRIDOR_MAIN = new THREE.Vector3(-10.0, FLOOR_Y, -18.6);
+const ENTRANCE_OUT = new THREE.Vector3(-10.0, 0, -11.5);
+const KANTIN_DOOR = new THREE.Vector3(21.5, FLOOR_Y, -18.6);
 
 function boy(top: string, hair: string, bottom = '#2b3445', accent?: string): CharacterLook {
   return {
@@ -52,33 +74,23 @@ function girl(top: string, hair: string, bottom = '#2d3345', opts: Partial<Chara
   };
 }
 
-/**
- * Full 6-G seating chart (teacher desk on left, door on right corner):
- * - Cam Kenarı (Sol):
- *   1) Emir & Ömer, 2) Zümra & Yağmur, 3) Doğa & Zeynep, 4) Yiğit (oyuncu — boş koltuk) & Sefa, 5) İrem & Beril
- * - Orta Sıra:
- *   1) Eymen & Atakan, 2) Deniz & Muhammet Ömer, 3) Lena & Betül, 4) Beren & Esila, 5) Alperen
- * - Duvar Kenarı (Sağ / kapı tarafı):
- *   1) Yiğithan, 2) Miraç & Ertuğrul, 3) Aysima & Miray, 4) İhsan & Çınar, 5) Nisa (İhsan ve Çınar'ın arkasında)
- */
 const STUDENTS: StudentSpec[] = [
   // ---- CAM KENARI (SOL, col 0)
-  { name: 'Emir', col: 0, row: 0, side: 'left', look: boy('#2b6cb0', '#241914', '#263042', '#f5c542'), tagColor: '#60a5fa', line: 'Ömer, Mihrican hoca tahtaya yazdı, hemen deftere geçelim!' },
-  { name: 'Ömer', col: 0, row: 0, side: 'right', look: boy('#2f855a', '#1b1715'), tagColor: '#34d399', line: 'En önde oturunca dersten kaçış yok Emir!' },
-  { name: 'Zümra', col: 0, row: 1, side: 'left', look: girl('#f2846b', '#e5c678', '#3b4d70', { scale: 0.76 }), tagColor: '#ff8f5c', line: 'Teneffüs zili çalsa da Kardeşler Market’te sıcak noodle yesem!' },
-  { name: 'Yağmur', col: 0, row: 1, side: 'right', look: girl('#38a169', '#4a2e1e'), tagColor: '#4ade80', line: 'Zümra bütün ders noodle sayıklıyorsun, az kaldı zil çalacak!' },
-  { name: 'Doğa', col: 0, row: 2, side: 'left', look: girl('#d69e2e', '#523420'), tagColor: '#fbbf24', line: 'Cam kenarından bahçe çok net görünüyor, Müdür dolaşıyor!' },
-  { name: 'Zeynep', col: 0, row: 2, side: 'right', look: girl('#805ad5', '#2a1b14'), tagColor: '#a78bfa', line: 'Doğa sessiz ol, Mihrican hoca bizi tahtaya kaldıracak!' },
-  // Row 3 left = Yiğit (player's own seat — left empty with desk nameplate!), right = Sefa
-  { name: 'Sefa', col: 0, row: 3, side: 'right', look: boy('#c62f2f', '#3b2414', '#2e4a7a', '#ffffff'), tagColor: '#57d38c', line: 'Hoş geldin Yiğit! Yanındaki yerini boş tuttum, yoklamada varsın!' },
-  { name: 'İrem', col: 0, row: 4, side: 'left', look: girl('#dd6b8b', '#3a2216'), tagColor: '#f472b6', line: 'Arka cam sırası en iyisi, tahtayı da rahat görüyoruz.' },
-  { name: 'Beril', col: 0, row: 4, side: 'right', look: girl('#319795', '#5b3922'), tagColor: '#2dd4bf', line: 'İrem silgini uzatsana, 2x + 6 = 14’ü yanlış yazmışım!' },
+  { name: 'Emir', col: 0, row: 0, side: 'left', look: boy('#2b6cb0', '#241914', '#263042', '#f5c542'), tagColor: '#60a5fa', line: 'Ömer, hoca tahtaya yazdı, hemen deftere geçelim!', recessLine: 'Basketbol sahasında 3’e 3 maç yapıyoruz, gelsene!', recessGroup: 'basketball' },
+  { name: 'Ömer', col: 0, row: 0, side: 'right', look: boy('#2f855a', '#1b1715'), tagColor: '#34d399', line: 'En önde oturunca dersten kaçış yok Emir!', recessLine: 'Emir pas ver! Bu turnikeyi kaçırmam!', recessGroup: 'basketball' },
+  { name: 'Zümra', col: 0, row: 1, side: 'left', look: girl('#f2846b', '#e5c678', '#3b4d70', { scale: 0.76 }), tagColor: '#ff8f5c', line: 'Teneffüs zili çalsa da kantinde veya markette bir şeyler yesem!', recessLine: 'Yağmur gel kantine bakalım, çıkınca da sıcak noodle yeriz!', recessGroup: 'kantin' },
+  { name: 'Yağmur', col: 0, row: 1, side: 'right', look: girl('#38a169', '#4a2e1e'), tagColor: '#4ade80', line: 'Zümra bütün ders yemek sayıklıyorsun, az kaldı zil çalacak!', recessLine: 'Teneffüste kantin sırası hep uzun ama tost çok güzel!', recessGroup: 'kantin' },
+  { name: 'Doğa', col: 0, row: 2, side: 'left', look: girl('#d69e2e', '#523420'), tagColor: '#fbbf24', line: 'Cam kenarından bahçe çok net görünüyor, Müdür dolaşıyor!', recessLine: 'Bahçede hava çok güzel, güneşli Etimesgut sabahı!', recessGroup: 'yard' },
+  { name: 'Zeynep', col: 0, row: 2, side: 'right', look: girl('#805ad5', '#2a1b14'), tagColor: '#a78bfa', line: 'Doğa sessiz ol, hoca bizi tahtaya kaldıracak!', recessLine: 'Zil çalmadan biraz yürüyüş yapalım Doğa!', recessGroup: 'yard' },
+  { name: 'Sefa', col: 0, row: 3, side: 'right', look: boy('#c62f2f', '#3b2414', '#2e4a7a', '#ffffff'), tagColor: '#57d38c', line: 'Hoş geldin Yiğit! Yanındaki yerini boş tuttum, yoklamada varsın!', recessLine: 'Yiğit teneffüsteyiz! Müdür Mehmet Sait’e yakalanmadan bahçede turlayalım!', recessGroup: 'yard' },
+  { name: 'İrem', col: 0, row: 4, side: 'left', look: girl('#dd6b8b', '#3a2216'), tagColor: '#f472b6', line: 'Arka cam sırası en iyisi, tahtayı da rahat görüyoruz.', recessLine: 'Beril gel bahçede sohbet edelim, 10 dakika çabuk bitiyor!', recessGroup: 'yard' },
+  { name: 'Beril', col: 0, row: 4, side: 'right', look: girl('#319795', '#5b3922'), tagColor: '#2dd4bf', line: 'İrem silgini uzatsana, soruyu yanlış yazmışım!', recessLine: 'Bir sonraki derse defterler hazır, şimdi oyun vakti!', recessGroup: 'yard' },
 
   // ---- ORTA SIRA (col 1)
-  { name: 'Eymen', col: 1, row: 0, side: 'left', look: boy('#3182ce', '#1d1916', '#252c38', '#ffffff'), tagColor: '#38bdf8', line: 'Atakan kesirlerde payda eşitlemeyi kaptım galiba!' },
-  { name: 'Atakan', col: 1, row: 0, side: 'right', look: boy('#c05621', '#2e1f16'), tagColor: '#fb923c', line: 'Helal Eymen, ben de 3/4 + 1/8 = 7/8 buldum!' },
-  { name: 'Deniz', col: 1, row: 1, side: 'left', look: boy('#4c51bf', '#3b281c'), tagColor: '#818cf8', line: 'Muhammet Ömer, teneffüste okul kantininden tost alalım mı?' },
-  { name: 'Muhammet Ömer', col: 1, row: 1, side: 'right', look: boy('#2c7a7b', '#1b1815', '#2a303c', '#f5c542'), tagColor: '#2dd4bf', line: 'Olur Deniz, koridorun sonundan hemen kantine geçeriz!' },
+  { name: 'Eymen', col: 1, row: 0, side: 'left', look: boy('#3182ce', '#1d1916', '#252c38', '#ffffff'), tagColor: '#38bdf8', line: 'Atakan bu konuyu kaptım galiba, çok iyi gidiyor!', recessLine: 'Basket sahasında takım kurduk, koş Yiğit!', recessGroup: 'basketball' },
+  { name: 'Atakan', col: 1, row: 0, side: 'right', look: boy('#c05621', '#2e1f16'), tagColor: '#fb923c', line: 'Helal Eymen, ben de notları tamamladım!', recessLine: 'Eymen şut atıyorum, ribaund sende!', recessGroup: 'basketball' },
+  { name: 'Deniz', col: 1, row: 1, side: 'left', look: boy('#4c51bf', '#3b281c'), tagColor: '#818cf8', line: 'Muhammet Ömer, teneffüste okul kantininden tost alalım mı?', recessLine: 'Koridordan hemen kantine girdik, sıcak tost kokusu geliyor!', recessGroup: 'kantin' },
+  { name: 'Muhammet Ömer', col: 1, row: 1, side: 'right', look: boy('#2c7a7b', '#1b1815', '#2a303c', '#f5c542'), tagColor: '#2dd4bf', line: 'Olur Deniz, koridorun sonundan hemen kantine geçeriz!', recessLine: 'Ayran + kaşarlı tost ikilisi efsane Deniz!', recessGroup: 'kantin' },
   {
     name: 'Lena',
     col: 1,
@@ -97,45 +109,59 @@ const STUDENTS: StudentSpec[] = [
       scale: 0.8,
     },
     tagColor: '#f472b6',
-    line: 'Betül notları düzenli tutalım, Mihrican hoca ödev sayfa 112 dedi!',
+    line: 'Betül notları düzenli tutalım, sınavda hepsi lazım olacak!',
+    recessLine: 'Betül biraz temiz hava alalım, bahçe çok canlı!',
+    recessGroup: 'yard',
   },
-  { name: 'Betül', col: 1, row: 2, side: 'right', look: girl('#6a4c9c', '#5a3220', '#2b2b3a', { topStyle: 'jacket', shirt: '#ffffff' }), tagColor: '#c084fc', line: 'Aynen Lena, hepsini yazdım; ders bitince tekrar bakarız!' },
-  { name: 'Beren', col: 1, row: 3, side: 'left', look: girl('#e53e6d', '#482a1c'), tagColor: '#fb7185', line: 'Esila tahtadaki ikinci soruyu çözebildin mi?' },
-  { name: 'Esila', col: 1, row: 3, side: 'right', look: girl('#5a67d8', '#241a15'), tagColor: '#818cf8', line: 'Evet Beren, x = 4 çıkıyor, çok kolaymış!' },
-  { name: 'Alperen', col: 1, row: 4, side: 'center', look: boy('#38a169', '#201a16', '#262b36', '#e2e8f0'), tagColor: '#4ade80', line: 'Arka sırada tek başına oturmak gibisi yok, kafa rahat!' },
+  { name: 'Betül', col: 1, row: 2, side: 'right', look: girl('#6a4c9c', '#5a3220', '#2b2b3a', { topStyle: 'jacket', shirt: '#ffffff' }), tagColor: '#c084fc', line: 'Aynen Lena, hepsini yazdım; ders bitince tekrar bakarız!', recessLine: 'Lena ders çok iyiydi, teneffüste biraz dinlenelim!', recessGroup: 'yard' },
+  { name: 'Beren', col: 1, row: 3, side: 'left', look: girl('#e53e6d', '#482a1c'), tagColor: '#fb7185', line: 'Esila tahtadaki soruyu çözebildin mi?', recessLine: 'Esila seksek oynayalım mı, bahçede çizgiler boş!', recessGroup: 'yard' },
+  { name: 'Esila', col: 1, row: 3, side: 'right', look: girl('#5a67d8', '#241a15'), tagColor: '#818cf8', line: 'Evet Beren, cevabı buldum bile!', recessLine: 'Olur Beren, zil çalmadan iki tur atalım!', recessGroup: 'yard' },
+  { name: 'Alperen', col: 1, row: 4, side: 'center', look: boy('#38a169', '#201a16', '#262b36', '#e2e8f0'), tagColor: '#4ade80', line: 'Arka sırada tek başına oturmak gibisi yok, kafa rahat!', recessLine: 'Bahçede gezip arkadaşları izlemek en keyiflisi.', recessGroup: 'yard' },
 
   // ---- DUVAR KENARI (SAĞ / KAPI TARAFI, col 2)
-  { name: 'Yiğithan', col: 2, row: 0, side: 'center', look: boy('#d97706', '#211914', '#262f40', '#ffffff'), tagColor: '#fbbf24', line: 'Kapı tarafı ön sıra bende, koridordan geçeni anında görürüm!' },
-  { name: 'Miraç', col: 2, row: 1, side: 'left', look: boy('#2563eb', '#1a1715'), tagColor: '#60a5fa', line: 'Ertuğrul, teneffüste bahçede basketbol maçı var unutma!' },
-  { name: 'Ertuğrul', col: 2, row: 1, side: 'right', look: boy('#b91c1c', '#2c1e16', '#252b36', '#f5c542'), tagColor: '#f87171', line: 'Hazırım Miraç, ilk üçlüğü ben atacağım!' },
-  { name: 'Aysima', col: 2, row: 2, side: 'left', look: girl('#ec4899', '#3d2418'), tagColor: '#f472b6', line: 'Miray, kalemim bitti Aktaş Kırtasiye’ye uğramam lazım.' },
-  { name: 'Miray', col: 2, row: 2, side: 'right', look: girl('#0d9488', '#231814'), tagColor: '#2dd4bf', line: 'Bende yedek kalem var Aysima, alabilirsin!' },
-  { name: 'İhsan', col: 2, row: 3, side: 'left', look: boy('#24587a', '#1e1b18', '#2b303a', '#f5c542'), tagColor: '#60a5fa', line: 'Çınar, arkada Nisa yine Enes Batur hayalleri kuruyor!' },
-  { name: 'Çınar', col: 2, row: 3, side: 'right', look: boy('#475569', '#2b1e16', '#1f2937', '#38bdf8'), tagColor: '#38bdf8', line: 'Bırak İhsan, Enes Batur tişörtüyle çok mutlu görünüyor!' },
-  { name: 'Nisa', col: 2, row: 4, side: 'center', look: girl('#1b1d24', '#141418', '#272a33', { scale: 0.88 }), tagColor: '#e11d48', line: 'İhsan, Çınar beni duydunuz! Çıkışta Kardeşler Market önüne gidiyoruz!' },
+  { name: 'Yiğithan', col: 2, row: 0, side: 'center', look: boy('#d97706', '#211914', '#262f40', '#ffffff'), tagColor: '#fbbf24', line: 'Kapı tarafı ön sıra bende, koridordan geçeni anında görürüm!', recessLine: 'Basket sahasında kimse beni tutamaz!', recessGroup: 'basketball' },
+  { name: 'Miraç', col: 2, row: 1, side: 'left', look: boy('#2563eb', '#1a1715'), tagColor: '#60a5fa', line: 'Ertuğrul, teneffüste bahçede basketbol maçı var unutma!', recessLine: 'Ertuğrul top bende, potaya koş!', recessGroup: 'basketball' },
+  { name: 'Ertuğrul', col: 2, row: 1, side: 'right', look: boy('#b91c1c', '#2c1e16', '#252b36', '#f5c542'), tagColor: '#f87171', line: 'Hazırım Miraç, ilk üçlüğü ben atacağım!', recessLine: 'Üçlük geliyor Miraç, izle!', recessGroup: 'basketball' },
+  { name: 'Aysima', col: 2, row: 2, side: 'left', look: girl('#ec4899', '#3d2418'), tagColor: '#f472b6', line: 'Miray, kalemim bitti Aktaş Kırtasiye’ye uğramam lazım.', recessLine: 'Miray bahçede biraz dolaşalım, rüzgâr çok tatlı!', recessGroup: 'yard' },
+  { name: 'Miray', col: 2, row: 2, side: 'right', look: girl('#0d9488', '#231814'), tagColor: '#2dd4bf', line: 'Bende yedek kalem var Aysima, alabilirsin!', recessLine: 'Teneffüs zili çalınca herkes bahçeye döküldü!', recessGroup: 'yard' },
+  { name: 'İhsan', col: 2, row: 3, side: 'left', look: boy('#24587a', '#1e1b18', '#2b303a', '#f5c542'), tagColor: '#60a5fa', line: 'Çınar, arkada Nisa yine Enes Batur hayalleri kuruyor!', recessLine: 'Çınar hadi bahçede ebelemece oynayalım!', recessGroup: 'yard' },
+  { name: 'Çınar', col: 2, row: 3, side: 'right', look: boy('#475569', '#2b1e16', '#1f2937', '#38bdf8'), tagColor: '#38bdf8', line: 'Bırak İhsan, Enes Batur tişörtüyle çok mutlu görünüyor!', recessLine: 'Koşma İhsan, Bülent Hoca koridorda!', recessGroup: 'yard' },
+  { name: 'Nisa', col: 2, row: 4, side: 'center', look: girl('#1b1d24', '#141418', '#272a33', { scale: 0.88 }), tagColor: '#e11d48', line: 'İhsan, Çınar beni duydunuz! Çıkışta Kardeşler Market önüne gidiyoruz!', recessLine: 'Kantin tarafında biraz takılalım, belki Enes Batur yine geçer!', recessGroup: 'kantin' },
 ];
 
 /**
- * Manages the full 6-G classroom roster (26 classmates + Yiğit's empty desk nameplate).
- * Distance-culled so it costs zero GPU draw calls when the player is outside the school.
+ * Manages the full 6-G roster (26 classmates), the active gender-accurate teacher for the
+ * current period, and the bell-driven recess behaviour (students leave class, play/stroll
+ * across the basketball court, yard & corridor/kantin, then return to their desks).
  */
 export class Classroom6G {
   readonly root = new THREE.Group();
-  readonly center = new THREE.Vector3(2.0, FLOOR_Y, -25.0);
+  readonly teacherSpot: THREE.Vector3;
+
   private students: StudentEntry[] = [];
+  private teacherModels = new Map<TeacherId, { model: CharacterModel; tag: THREE.Sprite }>();
+  private activeTeacherId: TeacherId | null = null;
+  private activeSnap: ScheduleSnapshot | null = null;
+  private teacherLineIdx = 0;
+
   private speechBubble: THREE.Sprite;
   private bubbleTimer = 0;
+  private isRecess = false;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, teacherSpot: THREE.Vector3) {
+    this.teacherSpot = teacherSpot.clone();
+
+    // Assign neat spaced recess hangout spots for each group
+    const groupCounts: Record<RecessGroup, number> = { basketball: 0, yard: 0, kantin: 0 };
+
     for (const s of STUDENTS) {
       const dx = s.side === 'left' ? -0.28 : s.side === 'right' ? 0.28 : 0;
-      const pos = new THREE.Vector3(COL_X[s.col] + dx, FLOOR_Y, ROW_Z[s.row] + 0.52);
+      const seatPos = new THREE.Vector3(COL_X[s.col] + dx, FLOOR_Y, ROW_Z[s.row] + 0.52);
 
       const model = new CharacterModel(s.look);
-      model.root.position.copy(pos);
-      model.root.rotation.y = 0; // facing the blackboard (-Z)
+      model.root.position.copy(seatPos);
+      model.root.rotation.y = 0;
       model.update(0.016, 0, { sit: true });
-      // Disable per-mesh shadow casting on indoor classroom students to keep FPS high
       model.root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
@@ -152,15 +178,34 @@ export class Classroom6G {
         }),
       );
       tag.scale.set(1.15, 0.28, 1);
-      tag.position.set(0, 1.52, 0);
+      tag.position.set(0, 1.56, 0);
       tag.visible = false;
       model.root.add(tag);
 
+      const gIdx = groupCounts[s.recessGroup]++;
+      const recessHome = this.computeRecessHome(s.recessGroup, gIdx);
+
       this.root.add(model.root);
-      this.students.push({ name: s.name, pos, model, tag, line: s.line });
+      this.students.push({
+        name: s.name,
+        seatPos,
+        pos: seatPos.clone(),
+        heading: 0,
+        model,
+        tag,
+        classLine: s.line,
+        recessLine: s.recessLine,
+        recessGroup: s.recessGroup,
+        recessHome,
+        recessTarget: recessHome.clone(),
+        roamTimer: 1.5 + (gIdx % 5) * 0.9,
+        path: [],
+        pathIdx: 0,
+        seated: true,
+      });
     }
 
-    // Small nameplate on Yiğit's (player's) desk spot next to Sefa
+    // Yiğit (player) desk nameplate
     const yigitTag = new THREE.Mesh(
       new THREE.PlaneGeometry(0.46, 0.14),
       new THREE.MeshStandardMaterial({
@@ -171,22 +216,104 @@ export class Classroom6G {
     yigitTag.position.set(COL_X[0] - 0.28, FLOOR_Y + 0.775, ROW_Z[3]);
     this.root.add(yigitTag);
 
-    // Floating speech bubble shown above whichever student the player interacts with
     this.speechBubble = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
-    this.speechBubble.scale.set(2.35, 0.66, 1);
+    this.speechBubble.scale.set(2.45, 0.68, 1);
     this.speechBubble.visible = false;
     this.root.add(this.speechBubble);
 
     scene.add(this.root);
   }
 
+  private computeRecessHome(group: RecessGroup, idx: number): THREE.Vector3 {
+    if (group === 'basketball') {
+      const a = (idx / 7) * Math.PI * 2;
+      return new THREE.Vector3(-33 + Math.cos(a) * 4.5, 0, 11 + Math.sin(a) * 5.2);
+    }
+    if (group === 'kantin') {
+      return new THREE.Vector3(22.2 + (idx % 3) * 1.8, FLOOR_Y, -17.8 + Math.floor(idx / 3) * 2.2);
+    }
+    // Yard friend circles (clear of entrance steps and Atatürk bust)
+    const cluster = idx % 3;
+    const sub = Math.floor(idx / 3);
+    const centers = [
+      [-6, 4],
+      [6, 8],
+      [-14, 14],
+    ];
+    const [cx, cz] = centers[cluster];
+    const a = (sub / 5) * Math.PI * 2;
+    return new THREE.Vector3(cx + Math.cos(a) * 2.6, 0, cz + Math.sin(a) * 2.4);
+  }
+
+  /** Called whenever the active course or lesson/recess phase changes. */
+  applySchedule(snap: ScheduleSnapshot): void {
+    const recessChanged = snap.isRecess !== this.isRecess;
+    this.activeSnap = snap;
+    this.isRecess = snap.isRecess;
+
+    // 1) Swap active teacher model (lazy-created, gender-accurate!)
+    const nextTeacherId = snap.teacher.id;
+    if (this.activeTeacherId && this.activeTeacherId !== nextTeacherId) {
+      const prev = this.teacherModels.get(this.activeTeacherId);
+      if (prev) prev.model.root.visible = false;
+    }
+
+    let entry = this.teacherModels.get(nextTeacherId);
+    if (!entry) {
+      const def = TEACHERS[nextTeacherId];
+      const model = new CharacterModel(def.look);
+      model.root.position.copy(this.teacherSpot);
+      model.root.rotation.y = Math.PI; // facing class (+Z)
+      const tag = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: nameTagTexture(def.name, snap.course.name, def.accent),
+          transparent: true,
+          depthTest: false,
+        }),
+      );
+      tag.scale.set(1.75, 0.42, 1);
+      tag.position.set(0, 2.15, 0);
+      model.root.add(tag);
+      this.root.add(model.root);
+      entry = { model, tag };
+      this.teacherModels.set(nextTeacherId, entry);
+    } else {
+      const def = TEACHERS[nextTeacherId];
+      const mat = entry.tag.material as THREE.SpriteMaterial;
+      mat.map?.dispose();
+      mat.map = nameTagTexture(def.name, `${snap.course.code} • ${snap.course.name}`, def.accent);
+      mat.needsUpdate = true;
+    }
+    entry.model.root.visible = !snap.isRecess;
+    this.activeTeacherId = nextTeacherId;
+
+    // 2) Dispatch students out to yard/corridor/kantin on recess, or back to seats on lesson bell!
+    if (recessChanged) {
+      for (const s of this.students) {
+        if (snap.isRecess) {
+          s.seated = false;
+          s.path =
+            s.recessGroup === 'kantin'
+              ? [DOOR_IN, CORRIDOR_G6, KANTIN_DOOR, s.recessHome]
+              : [DOOR_IN, CORRIDOR_G6, CORRIDOR_MAIN, ENTRANCE_OUT, s.recessHome];
+          s.pathIdx = 0;
+        } else {
+          s.path =
+            s.recessGroup === 'kantin'
+              ? [KANTIN_DOOR, CORRIDOR_G6, DOOR_IN, s.seatPos]
+              : [ENTRANCE_OUT, CORRIDOR_MAIN, CORRIDOR_G6, DOOR_IN, s.seatPos];
+          s.pathIdx = 0;
+        }
+      }
+    }
+  }
+
   private nearestStudent(playerPos: THREE.Vector3): StudentEntry | null {
-    if (playerPos.x < -4.5 || playerPos.x > 8.5 || playerPos.z < -30.5 || playerPos.z > -20.5) return null;
     let best: StudentEntry | null = null;
-    let bestD = 2.05;
+    let bestD = 2.2;
     for (const s of this.students) {
       const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      if (d < bestD) {
+      if (d < bestD && Math.abs(playerPos.y - s.pos.y) < 1.3) {
         bestD = d;
         best = s;
       }
@@ -194,37 +321,128 @@ export class Classroom6G {
     return best;
   }
 
+  private nearActiveTeacher(playerPos: THREE.Vector3): boolean {
+    if (this.isRecess || !this.activeSnap) return false;
+    return Math.hypot(playerPos.x - this.teacherSpot.x, playerPos.z - this.teacherSpot.z) <= 3.2;
+  }
+
   getPrompt(playerPos: THREE.Vector3, inVehicle: boolean): string | null {
     if (inVehicle) return null;
+    if (this.nearActiveTeacher(playerPos) && this.activeSnap) {
+      return `${this.activeSnap.teacher.name} (${this.activeSnap.course.code} — Dersi Dinle)`;
+    }
     const s = this.nearestStudent(playerPos);
     return s ? `${s.name} ile konuş` : null;
   }
 
-  tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): { name: string; line: string } | null {
+  tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): { speaker: string; line: string; isTeacher: boolean } | null {
     if (inVehicle) return null;
+
+    if (this.nearActiveTeacher(playerPos) && this.activeSnap) {
+      const { teacher, course } = this.activeSnap;
+      const line = course.teacherLines[this.teacherLineIdx % course.teacherLines.length];
+      this.teacherLineIdx += 1;
+      this.showBubble(teacher.name, line, teacher.accent, new THREE.Vector3(this.teacherSpot.x, this.teacherSpot.y + 2.4, this.teacherSpot.z));
+      return { speaker: `${teacher.name} (${course.code} • ${course.name})`, line, isTeacher: true };
+    }
+
     const s = this.nearestStudent(playerPos);
     if (!s) return null;
+    const line = this.isRecess
+      ? s.recessLine
+      : Math.random() < 0.45 && this.activeSnap
+        ? this.activeSnap.course.studentReaction
+        : s.classLine;
+    this.showBubble(s.name, line, '#57d38c', new THREE.Vector3(s.pos.x, s.pos.y + 1.92, s.pos.z));
+    return { speaker: `6-G • ${s.name}`, line, isTeacher: false };
+  }
 
+  private showBubble(speaker: string, text: string, accent: string, pos: THREE.Vector3): void {
     const mat = this.speechBubble.material as THREE.SpriteMaterial;
     mat.map?.dispose();
-    mat.map = bubbleTexture(s.name, s.line);
+    mat.map = bubbleTexture(speaker, text, accent);
     mat.needsUpdate = true;
-    this.speechBubble.position.set(s.pos.x, s.pos.y + 1.92, s.pos.z);
+    this.speechBubble.position.copy(pos);
     this.speechBubble.visible = true;
     this.bubbleTimer = 4.5;
-
-    return { name: s.name, line: s.line };
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    const dist = Math.hypot(playerPos.x - this.center.x, playerPos.z - this.center.z);
-    this.root.visible = dist < 30;
+    // Distance culling: when far away in Atakent streets, skip student updates for max FPS
+    const schoolDist = Math.hypot(playerPos.x + 6, playerPos.z + 10);
+    this.root.visible = schoolDist < 105;
     if (!this.root.visible) return;
 
-    // Show name tags only for nearby classmates so labels stay clean and legible
+    // Active teacher subtle idle animation
+    if (this.activeTeacherId && !this.isRecess) {
+      const entry = this.teacherModels.get(this.activeTeacherId);
+      if (entry) {
+        const td = Math.hypot(playerPos.x - this.teacherSpot.x, playerPos.z - this.teacherSpot.z);
+        entry.model.update(dt, 0, { wave: td < 5.5 && td > 1.8 });
+      }
+    }
+
+    // Update all 26 students (walking out on recess, playing/roaming, or sitting in 6-G)
     for (const s of this.students) {
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      s.tag.visible = sd < 5.5;
+      s.tag.visible = sd < 6.0;
+
+      if (s.pathIdx < s.path.length) {
+        const target = s.path[s.pathIdx];
+        const dx = target.x - s.pos.x;
+        const dz = target.z - s.pos.z;
+        const d = Math.hypot(dx, dz);
+        const walkSpd = this.isRecess ? 3.2 : 3.7;
+        if (d < 0.35) {
+          s.pos.copy(target);
+          s.pathIdx += 1;
+          if (s.pathIdx >= s.path.length && !this.isRecess) {
+            s.seated = true;
+            s.heading = 0;
+            s.model.root.rotation.y = 0;
+            s.model.update(dt, 0, { sit: true });
+          }
+        } else {
+          const step = Math.min(d, walkSpd * dt);
+          s.pos.x += (dx / d) * step;
+          s.pos.z += (dz / d) * step;
+          s.pos.y += (target.y - s.pos.y) * Math.min(1, dt * 8);
+          s.heading = Math.atan2(-dx, -dz);
+          s.model.root.position.copy(s.pos);
+          s.model.root.rotation.y = s.heading;
+          if (sd < 55) s.model.update(dt, walkSpd, {});
+        }
+      } else if (this.isRecess) {
+        // Playing / strolling around their recess zone!
+        const dx = s.recessTarget.x - s.pos.x;
+        const dz = s.recessTarget.z - s.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.3) {
+          const playSpd = s.recessGroup === 'basketball' ? 3.4 : 1.55;
+          const step = Math.min(d, playSpd * dt);
+          s.pos.x += (dx / d) * step;
+          s.pos.z += (dz / d) * step;
+          s.heading = Math.atan2(-dx, -dz);
+          s.model.root.position.copy(s.pos);
+          s.model.root.rotation.y = s.heading;
+          if (sd < 55) s.model.update(dt, playSpd, {});
+        } else {
+          if (sd < 45) s.model.update(dt, 0, { wave: sd < 4.5 });
+          s.roamTimer -= dt;
+          if (s.roamTimer <= 0) {
+            s.roamTimer = s.recessGroup === 'basketball' ? 1.2 + Math.random() * 1.8 : 2.6 + Math.random() * 3.2;
+            const spread = s.recessGroup === 'basketball' ? 4.2 : s.recessGroup === 'kantin' ? 1.8 : 2.8;
+            s.recessTarget.set(
+              s.recessHome.x + (Math.random() - 0.5) * spread * 2,
+              s.recessHome.y,
+              s.recessHome.z + (Math.random() - 0.5) * spread * 2,
+            );
+          }
+        }
+      } else if (s.seated) {
+        s.model.root.position.copy(s.seatPos);
+        s.model.root.rotation.y = 0;
+      }
     }
 
     if (this.bubbleTimer > 0) {
@@ -234,22 +452,22 @@ export class Classroom6G {
   }
 }
 
-function bubbleTexture(speaker: string, text: string): THREE.Texture {
+function bubbleTexture(speaker: string, text: string, accent: string): THREE.Texture {
   const c = document.createElement('canvas');
-  c.width = 720;
+  c.width = 740;
   c.height = 200;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = 'rgba(13, 17, 25, 0.9)';
-  roundRect(ctx, 8, 8, 704, 172, 24);
+  ctx.fillStyle = 'rgba(13, 17, 25, 0.92)';
+  roundRect(ctx, 8, 8, 724, 174, 24);
   ctx.fill();
-  ctx.strokeStyle = '#57d38c';
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  ctx.fillStyle = '#57d38c';
+  ctx.fillStyle = accent;
   ctx.font = 'bold 32px Segoe UI, Arial';
   ctx.textBaseline = 'top';
-  ctx.fillText(speaker, 30, 24);
+  ctx.fillText(speaker, 30, 22);
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = '30px Segoe UI, Arial';
@@ -258,7 +476,7 @@ function bubbleTexture(speaker: string, text: string): THREE.Texture {
   let cur = '';
   for (const w of words) {
     const test = cur ? `${cur} ${w}` : w;
-    if (ctx.measureText(test).width > 650 && cur) {
+    if (ctx.measureText(test).width > 670 && cur) {
       lines.push(cur);
       cur = w;
     } else {
@@ -266,7 +484,7 @@ function bubbleTexture(speaker: string, text: string): THREE.Texture {
     }
   }
   if (cur) lines.push(cur);
-  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, 30, 72 + i * 42));
+  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, 30, 70 + i * 42));
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

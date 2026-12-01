@@ -6,6 +6,8 @@ export interface ModTeleportTarget {
 export interface ModMenuActions {
   onToggleOpen: (open: boolean) => void;
   onSpeedChange: (multiplier: number) => void;
+  onTimeScaleChange: (scale: number) => void;
+  onSkipNextBell: () => void;
   onTeleport: (targetId: string) => void;
   onCompleteCurrentMission: () => void;
   onCompleteAllMissions: () => void;
@@ -69,6 +71,19 @@ export class ModMenu {
       </div>
 
       <div class="mod-section">
+        <div class="mod-section-title">Zaman Akışı & Ders Zili</div>
+        <div class="mod-chips" style="margin-bottom:7px">
+          <button type="button" class="mod-chip" data-tscale="0.5">0.5x</button>
+          <button type="button" class="mod-chip active" data-tscale="1">1x</button>
+          <button type="button" class="mod-chip" data-tscale="4">4x</button>
+          <button type="button" class="mod-chip" data-tscale="8">8x</button>
+        </div>
+        <div class="mod-grid">
+          <button type="button" class="mod-btn accent-gold full" data-act="skip-bell">🔔 Sonraki Zile / Derse Geç</button>
+        </div>
+      </div>
+
+      <div class="mod-section">
         <div class="mod-section-title">Işınlanma (Teleport)</div>
         <div class="mod-grid">${tpButtonsHtml}</div>
       </div>
@@ -112,8 +127,16 @@ export class ModMenu {
     });
     for (const btn of this.presetBtns) {
       btn.addEventListener('click', () => {
-        const val = parseFloat(btn.dataset.speed ?? '1');
-        this.applySpeed(val);
+        if (btn.dataset.speed) {
+          const val = parseFloat(btn.dataset.speed);
+          this.applySpeed(val);
+        } else if (btn.dataset.tscale) {
+          const ts = parseFloat(btn.dataset.tscale);
+          this.root.querySelectorAll<HTMLButtonElement>('[data-tscale]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          this.actions.onTimeScaleChange(ts);
+        }
       });
     }
 
@@ -128,6 +151,9 @@ export class ModMenu {
     this.root.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
       btn.addEventListener('click', () => {
         switch (btn.dataset.act) {
+          case 'skip-bell':
+            this.actions.onSkipNextBell();
+            break;
           case 'mission-next':
             this.actions.onCompleteCurrentMission();
             break;
@@ -185,7 +211,8 @@ export class ModMenu {
     this.speedSlider.value = String(clamped);
     this.speedValueEl.textContent = `${clamped.toFixed(2).replace(/\.00$/, '.0')}x`;
     for (const btn of this.presetBtns) {
-      btn.classList.toggle('active', Math.abs(parseFloat(btn.dataset.speed ?? '0') - clamped) < 0.01);
+      if (!btn.dataset.speed) continue;
+      btn.classList.toggle('active', Math.abs(parseFloat(btn.dataset.speed) - clamped) < 0.01);
     }
     this.actions.onSpeedChange(clamped);
   }

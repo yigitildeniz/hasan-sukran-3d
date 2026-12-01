@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { materials } from './materials';
-import { blackboardTexture, flagTexture, signTexture, worldUVBox, yardTexture } from './textures';
+import { createDynamicBlackboard, flagTexture, signTexture, worldUVBox, yardTexture, type DynamicBlackboard } from './textures';
 import { boxMM, groundPlane, type WorldContext } from './types';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -16,6 +16,7 @@ export interface SchoolSpots {
   lenaSeat: THREE.Vector3;
   ihsanSeat: THREE.Vector3;
   teacherSpot: THREE.Vector3;
+  blackboard: DynamicBlackboard;
   kantin: THREE.Vector3;
   detention: THREE.Vector3;
   pages: THREE.Vector3[];
@@ -215,8 +216,9 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   buildInst(backGeo, M.chairBlue, chairPts, (p, out) => out.set(p.x, FLOOR + 0.66, p.z + 0.18));
   buildInst(legGeo, M.metalDark, chairPts, (p, out) => out.set(p.x, FLOOR + 0.21, p.z));
 
-  // Blackboard + teacher desk on the LEFT side (Cam Kenarı önü) + Atatürk portrait
-  const bb = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.5), new THREE.MeshStandardMaterial({ map: blackboardTexture(), roughness: 0.9 }));
+  // Blackboard (dynamic per active course) + teacher desk on the LEFT side + Atatürk portrait
+  const dynamicBoard = createDynamicBlackboard();
+  const bb = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.5), new THREE.MeshStandardMaterial({ map: dynamicBoard.texture, roughness: 0.9 }));
   bb.position.set(g6.x0 + 6, 2.1, A.z0 + W + 0.02);
   ctx.root.add(bb);
   boxMM(ctx, g6.x0 + 3.7, g6.x0 + 8.3, 1.3, 1.35, A.z0 + W, A.z0 + W + 0.1, M.wood, { collide: false });
@@ -543,7 +545,8 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     betulSeat: V(1.8 + 0.28, FLOOR, -24.9 + 0.52), // Betül beside Lena
     lenaSeat: V(1.8 - 0.28, FLOOR, -24.9 + 0.52), // Lena (Orta Sıra 3. sıra)
     ihsanSeat: V(5.8 - 0.28, FLOOR, -23.75 + 0.52), // İhsan (Duvar Kenarı 4. sıra)
-    teacherSpot: V(g6.x0 + 2.9, FLOOR, -28.5), // Mihrican beside left teacher desk & blackboard
+    teacherSpot: V(g6.x0 + 2.9, FLOOR, -28.5), // Active teacher beside left teacher desk & blackboard
+    blackboard: dynamicBoard,
     kantin: V(27.4, FLOOR, -15.5), // Inside the walkable indoor Kantin counter!
     detention: V(-10, FLOOR, -18.8),
     pages: [V(-22, 0, -35.5), V(39.5, 0, -18), V(-40.5, 0, 21.5)],
