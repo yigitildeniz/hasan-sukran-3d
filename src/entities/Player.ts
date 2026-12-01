@@ -270,7 +270,9 @@ export class Player {
     camera.rotation.x = this.smoothPitch;
     camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, -sideInput * 0.018, 1 - Math.exp(-dt * 10));
 
-    const targetFov = this.sprinting ? 80 : this.crouching ? 68 : 72;
+    // Portrait / narrow screen FOV compensation so vertical phones keep comfortable horizontal sight
+    const portraitBoost = camera.aspect < 0.92 ? Math.min(14, (0.92 - camera.aspect) * 30) : 0;
+    const targetFov = (this.sprinting ? 80 : this.crouching ? 68 : 72) + portraitBoost;
     if (Math.abs(this.currentFov - targetFov) > 0.05) {
       this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-dt * 8));
       camera.fov = this.currentFov;
@@ -333,9 +335,11 @@ export class Player {
       const cfg = v.getChaseCameraConfig();
       const camYaw = this.smoothYaw;
       const clampedPitch = THREE.MathUtils.clamp(this.smoothPitch, -0.35, 0.35);
+      // On portrait/narrow screens, step chase camera slightly back & higher so the vehicle fits nicely
+      const portraitExtra = camera.aspect < 0.92 ? Math.min(1, (0.92 - camera.aspect) * 2.2) : 0;
       // Pull the chase camera back & up a little as speed builds
-      const dist = cfg.dist + speedK * 1.8;
-      const height = cfg.height + speedK * 0.35;
+      const dist = cfg.dist + speedK * 1.8 + portraitExtra * 1.35;
+      const height = cfg.height + speedK * 0.35 + portraitExtra * 0.45;
 
       const pivot = new THREE.Vector3(v.pos.x, v.pos.y + 1.45, v.pos.z);
       const desired = new THREE.Vector3(
@@ -397,7 +401,8 @@ export class Player {
       camera.rotation.z = -v.steer * Math.min(1, Math.abs(v.speed) / 14) * (v.kind === 'car' ? 0.025 : 0.09) + jroll;
     }
 
-    const targetFov = 74 + Math.min(13, Math.abs(v.speed) * 0.65);
+    const portraitBoost = camera.aspect < 0.92 ? Math.min(12, (0.92 - camera.aspect) * 26) : 0;
+    const targetFov = 74 + Math.min(13, Math.abs(v.speed) * 0.65) + portraitBoost;
     if (Math.abs(this.currentFov - targetFov) > 0.05) {
       this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-dt * 6));
       camera.fov = this.currentFov;

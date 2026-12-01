@@ -27,6 +27,7 @@ import { Classroom6G } from '../entities/Classroom6G';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
+import { TouchControls } from '../ui/TouchControls';
 
 /**
  * Main game coordinator tying together the Three.js renderer, GTA 6-inspired
@@ -56,6 +57,7 @@ export class Game {
   private audio = new SoundEngine();
   private hud: HUD;
   private modMenu: ModMenu;
+  private touchControls: TouchControls;
   private speedMultiplier = 1;
 
   private clock = new THREE.Clock();
@@ -243,6 +245,10 @@ export class Game {
     this.hud.setMuted(this.audio.muted);
     this.audio.onMuteChange = (muted) => this.hud.setMuted(muted);
     window.addEventListener('blur', () => this.audio.silenceLoops());
+
+    this.touchControls = new TouchControls(hudHost, this.input, () => {
+      this.input.setTouchLocked(false);
+    });
 
     this.missions = new MissionSystem(this.scene, this.schoolSpots, this.atakentSpots, {
       onToast: (title, detail, tone) => this.hud.showToast(title, detail, tone),
@@ -754,6 +760,15 @@ export class Game {
           ? 'Okul Kantini: Tost & Ayran Al (₺25)'
           : null;
     const shopState = this.shops.hudState();
+    const interactPrompt = missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt;
+    const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
+    this.touchControls.update({
+      active: this.input.locked && !this.modMenu.open,
+      inVehicle: !!this.player.vehicle,
+      hasInteract: !!interactPrompt,
+      hasVehicle: !!nearV,
+      hasConsume: !!consumePrompt,
+    });
     this.hud.update(dt, {
       playerPos: this.player.pos,
       playerYaw: this.player.yaw,
@@ -766,8 +781,8 @@ export class Game {
       mission: this.missions.hudState(),
       shop: shopState,
       schedule: this.schedule.snapshot(),
-      interactPrompt: missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt,
-      consumePrompt: shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null,
+      interactPrompt,
+      consumePrompt,
       vehiclePrompt: this.player.vehicle
         ? `${this.player.vehicle.name} aracından in`
         : nearV
