@@ -51,6 +51,7 @@ function create() {
     brickWindows: std({ map: brickMap, roughnessMap: brickRough, roughness: 1, metalness: 0.03 }),
     brick: std({ map: brickPlainMap, roughness: 0.9 }),
     interior: std({ map: interiorTexture(), roughness: 0.85 }),
+    interiorUpper: std({ color: '#eee8da', roughness: 0.85 }),
     ceiling: std({ color: '#f3f1ea', roughness: 0.95 }),
     roof: std({ color: '#8d8a85', roughness: 0.95 }),
     parapet: std({ color: '#d9cbb5', roughness: 0.8 }),

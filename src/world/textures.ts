@@ -293,10 +293,23 @@ export function signTexture(lines: string[], opts: { bg?: string; fg?: string; w
   ctx.fillStyle = opts.fg ?? '#1c2a4a';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const lh = h / (lines.length + 0.4);
+  const padX = opts.border ? 44 : 28;
+  const maxW = Math.max(40, w - padX * 2);
+  const lh = (h - 24) / Math.max(1, lines.length);
   lines.forEach((l, i) => {
-    ctx.font = opts.font ?? `bold ${Math.round(lh * (i === 0 ? 0.62 : 0.45))}px Segoe UI, Arial`;
-    ctx.fillText(l, w / 2, lh * (i + 0.7));
+    const cy = 12 + lh * (i + 0.5);
+    if (opts.font) {
+      ctx.font = opts.font;
+    } else {
+      let size = Math.round(lh * (i === 0 ? 0.58 : 0.44));
+      ctx.font = `bold ${size}px Segoe UI, Arial`;
+      const measured = ctx.measureText(l).width;
+      if (measured > maxW && measured > 0) {
+        size = Math.max(14, Math.floor((size * maxW) / measured));
+        ctx.font = `bold ${size}px Segoe UI, Arial`;
+      }
+    }
+    ctx.fillText(l, w / 2, cy, maxW);
   });
   return toTexture(c, true, false);
 }

@@ -84,7 +84,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   // East end of Wing A opens directly into the indoor Kantin (z: -20.2..-17.0 is a 3.2 m open doorway!)
   wall(A.x1 - W, A.x1, A.z0, -20.2, -1);
   wall(A.x1 - W, A.x1, -17.0, A.z1, -1);
-  boxMM(ctx, A.x1 - W, A.x1, 3.0, GF_TOP, -20.2, -17.0, int, { collide: false });
+  boxMM(ctx, A.x1 - W + 0.005, A.x1 - 0.005, 3.0, GF_TOP, -20.2, -17.0, M.interiorUpper, { collide: false });
   const kantinArchSign = new THREE.Mesh(
     new THREE.PlaneGeometry(2.6, 0.52),
     new THREE.MeshStandardMaterial({
@@ -122,11 +122,11 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     sign.position.set((d0 + d1) / 2, 3.45, CZ + 0.17);
     ctx.root.add(sign);
     // door frame
-    boxMM(ctx, d0 - 0.08, d0, FLOOR, 3.0, CZ - 0.2, CZ + 0.2, M.wood, { collide: false });
-    boxMM(ctx, d1, d1 + 0.08, FLOOR, 3.0, CZ - 0.2, CZ + 0.2, M.wood, { collide: false });
-    boxMM(ctx, d0, d1, 2.92, 3.0, CZ - 0.2, CZ + 0.2, M.wood, { collide: false });
-    // overhead door fill
-    boxMM(ctx, d0, d1, 3.0, GF_TOP, CZ - 0.15, CZ + 0.15, int, { collide: false });
+    boxMM(ctx, d0 - 0.08, d0, FLOOR, 3.0, CZ - 0.19, CZ + 0.19, M.wood, { collide: false });
+    boxMM(ctx, d1, d1 + 0.08, FLOOR, 3.0, CZ - 0.19, CZ + 0.19, M.wood, { collide: false });
+    boxMM(ctx, d0 - 0.08, d1 + 0.08, 2.92, 3.0, CZ - 0.19, CZ + 0.19, M.wood, { collide: false });
+    // overhead door fill (matches cream upper wall seamlessly, zero teal stripe / z-fighting)
+    boxMM(ctx, d0, d1, 3.0, GF_TOP, CZ - 0.145, CZ + 0.145, M.interiorUpper, { collide: false });
   }
   wall(cursor, A.x1 - W, CZ - 0.15, CZ + 0.15, -1);
   for (const x of [-28, -16, -4, 8]) wall(x - 0.15, x + 0.15, A.z0 + W, CZ - 0.15, -1);
@@ -496,16 +496,16 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     fpos.needsUpdate = true;
   });
 
-  // Indoor Atatürk Köşesi cleanly mounted on the lobby wall (zero floor obstruction)
+  // Indoor Atatürk Köşesi cleanly mounted on the lobby wall (clear of doorways & NPC name tags)
   const indoorAtaturk = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 1.35),
+    new THREE.PlaneGeometry(2.8, 1.3),
     new THREE.MeshStandardMaterial({
       map: signTexture(['ATATÜRK KÖŞESİ', 'İstiklâl Marşı • Gençliğe Hitabe'], {
-        w: 768, h: 400, bg: '#5a1e22', fg: '#f4e8ce', border: '#d4af37',
+        w: 840, h: 380, bg: '#5a1e22', fg: '#f4e8ce', border: '#d4af37',
       }),
     }),
   );
-  indoorAtaturk.position.set(-10, 2.25, CZ + 0.17);
+  indoorAtaturk.position.set(-8.6, 2.42, CZ + 0.17);
   ctx.root.add(indoorAtaturk);
 
   // trees, bushes, benches

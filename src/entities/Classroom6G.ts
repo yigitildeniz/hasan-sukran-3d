@@ -105,7 +105,7 @@ const STUDENTS: StudentSpec[] = [
       shirt: '#ffffff',
       bottom: '#2c364a',
       shoes: '#e9ecf0',
-      glasses: true,
+      glasses: false,
       scale: 0.8,
     },
     tagColor: '#f472b6',
@@ -177,8 +177,8 @@ export class Classroom6G {
           depthTest: false,
         }),
       );
-      tag.scale.set(1.15, 0.28, 1);
-      tag.position.set(0, 1.56, 0);
+      tag.scale.set(0.96, 0.24, 1);
+      tag.position.set(0, 1.54, 0);
       tag.visible = false;
       model.root.add(tag);
 
@@ -382,10 +382,10 @@ export class Classroom6G {
       }
     }
 
-    // Update all 26 students (walking out on recess, playing/roaming, or sitting in 6-G)
+    // Update all 26 students (only show name tag on very close classmates to prevent label clutter)
     for (const s of this.students) {
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      s.tag.visible = sd < 6.0;
+      s.tag.visible = sd < 3.2 && !(this.speechBubble.visible && sd < 1.6);
 
       if (s.pathIdx < s.path.length) {
         const target = s.path[s.pathIdx];

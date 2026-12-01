@@ -161,9 +161,14 @@ export class CharacterModel {
       hair.rotation.x = -0.25;
       this.head.add(hair);
       if (look.hairStyle === 'long') {
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.08), hairMat);
-        back.position.set(0, 0.06, 0.09);
-        this.head.add(back);
+        // Open flowing hair down the back + framing side locks over the shoulders
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.08), hairMat);
+        back.position.set(0, 0.03, 0.095);
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.28, 0.075), hairMat);
+        sideL.position.set(-0.112, 0.07, -0.015);
+        const sideR = sideL.clone();
+        sideR.position.x = 0.112;
+        this.head.add(back, sideL, sideR);
       }
     }
     if (look.hairStyle === 'cap') {
@@ -264,7 +269,7 @@ export const LOOKS = {
   },
   lena: {
     skin: '#ecd0b8', hair: '#3b2316', hairStyle: 'long', top: '#f6f6f4', topStyle: 'sweater',
-    shirt: '#ffffff', bottom: '#2c364a', shoes: '#e9ecf0', glasses: true, scale: 0.8,
+    shirt: '#ffffff', bottom: '#2c364a', shoes: '#e9ecf0', glasses: false, scale: 0.8,
   },
   ihsan: {
     skin: '#e3b693', hair: '#1e1b18', hairStyle: 'short', top: '#24587a', topStyle: 'hoodie',
