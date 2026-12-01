@@ -534,9 +534,9 @@ export class Game {
         const scale = this.schedule.cycleTimeScale();
         this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
       }
-      if (this.input.wasPressed('KeyR') && this.missions.missionIndex >= 3) {
+      if (this.input.wasPressed('KeyR') && this.missions.isCompletedAll) {
         this.missions.restartCampaign();
-        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G', 'gold');
+        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/8)', 'gold');
       }
 
       if (this.detentionLockTimer > 0) {
