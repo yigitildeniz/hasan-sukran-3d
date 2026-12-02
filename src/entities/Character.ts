@@ -287,4 +287,8 @@ export const LOOKS = {
     skin: '#c99670', hair: '#d0d0d0', hairStyle: 'cap', capColor: '#f4f4f0', top: '#6c6c6c', topStyle: 'apron',
     bottom: '#3d3a35', shoes: '#222', mustache: '#d0d0d0', scale: 0.97,
   },
+  sadikAbi: {
+    skin: '#dfa982', hair: '#4a4642', hairStyle: 'short', top: '#2b4a6f', topStyle: 'apron',
+    shirt: '#f8fafc', bottom: '#272c36', shoes: '#1b1d22', mustache: '#4a4642', scale: 0.99,
+  },
 } satisfies Record<string, CharacterLook>;

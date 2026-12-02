@@ -400,36 +400,115 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   kantinLight.position.set(26.5, 3.5, -15.5);
   ctx.root.add(kantinLight);
 
-  // Serving counter, glass tost showcase, snack shelves & beverage fridge
+  // Serving counter, glass tost/poğaça showcase, tost press, POS register, snack shelves, cold drink fridge & café tables
   boxMM(ctx, 28.4, 29.6, FLOOR, FLOOR + 0.95, -19.6, -11.4, M.wood);
-  boxMM(ctx, 28.45, 29.0, FLOOR + 0.95, FLOOR + 1.48, -17.5, -13.5, M.glass, { collide: false, cast: false });
-  // Tost & snack items inside the display case
+  boxMM(ctx, 28.45, 29.02, FLOOR + 0.95, FLOOR + 1.48, -17.6, -13.5, M.glass, { collide: false, cast: false });
+  // Tost, poğaça & simit models inside the glass showcase (shared geometries for FPS)
   const tostMat = new THREE.MeshStandardMaterial({ color: '#d49a47', roughness: 0.65 });
-  const snackColors = ['#ef4444', '#f59e0b', '#3b82f6', '#22c55e'];
+  const pogacaMat = new THREE.MeshStandardMaterial({ color: '#c98236', roughness: 0.72 });
+  const simitMat = new THREE.MeshStandardMaterial({ color: '#b4692c', roughness: 0.7 });
+  const snackColors = ['#ef4444', '#f59e0b', '#3b82f6', '#22c55e', '#a855f7', '#ec4899'];
   for (let i = 0; i < 6; i++) {
-    boxMM(ctx, 28.58, 28.88, FLOOR + 0.97, FLOOR + 1.1, -17.1 + i * 0.62, -16.75 + i * 0.62, tostMat, { collide: false, cast: false });
+    boxMM(ctx, 28.56, 28.88, FLOOR + 0.97, FLOOR + 1.09, -17.2 + i * 0.62, -16.85 + i * 0.62, tostMat, { collide: false, cast: false });
   }
-  // Back wall snack shelves + cold beverage fridge (ayran / meyve suyu / su)
-  boxMM(ctx, 32.4, 33.5, FLOOR, FLOOR + 2.2, -20.2, -15.0, M.woodLight);
-  for (let i = 0; i < 8; i++) {
-    const sm = new THREE.MeshStandardMaterial({ color: snackColors[i % snackColors.length], roughness: 0.5 });
-    boxMM(ctx, 32.25, 32.45, FLOOR + 1.1 + (i % 2) * 0.45, FLOOR + 1.38 + (i % 2) * 0.45, -19.8 + i * 0.58, -19.4 + i * 0.58, sm, { collide: false, cast: false });
+  const pogacaGeo = new THREE.SphereGeometry(0.11, 8, 6);
+  const simitGeo = new THREE.TorusGeometry(0.1, 0.036, 6, 12);
+  for (let i = 0; i < 4; i++) {
+    const pg = new THREE.Mesh(pogacaGeo, pogacaMat);
+    pg.scale.set(1.1, 0.65, 0.9);
+    pg.position.set(28.72, FLOOR + 1.24, -17.0 + i * 0.45);
+    ctx.root.add(pg);
+    const sm = new THREE.Mesh(simitGeo, simitMat);
+    sm.rotation.x = Math.PI / 2;
+    sm.position.set(28.72, FLOOR + 1.23, -15.0 + i * 0.36);
+    ctx.root.add(sm);
   }
-  boxMM(ctx, 32.3, 33.5, FLOOR, FLOOR + 2.25, -14.4, -11.2, M.white);
-  boxMM(ctx, 32.25, 32.32, FLOOR + 0.35, FLOOR + 2.05, -14.1, -11.5, M.glass, { collide: false, cast: false });
+  // Stainless steel Tost Makinesi (north end of counter) + POS register (south end of counter)
+  boxMM(ctx, 28.6, 29.35, FLOOR + 0.95, FLOOR + 1.18, -19.1, -18.2, M.metal, { collide: false, cast: false });
+  boxMM(ctx, 28.58, 28.63, FLOOR + 1.04, FLOOR + 1.1, -18.72, -18.62, M.red, { collide: false, cast: false });
+  boxMM(ctx, 28.65, 29.25, FLOOR + 0.95, FLOOR + 1.24, -12.9, -12.1, M.metalDark, { collide: false, cast: false });
+  boxMM(ctx, 28.58, 28.72, FLOOR + 0.95, FLOOR + 1.16, -13.3, -13.1, M.white, { collide: false, cast: false });
 
-  // Kantin menu board behind counter
+  // Back wall multi-tier snack shelves (gofret, kraker, çikolata, bardak noodle)
+  boxMM(ctx, 32.4, 33.5, FLOOR, FLOOR + 2.2, -20.2, -15.0, M.woodLight);
+  const packGeo = new THREE.BoxGeometry(0.18, 0.24, 0.28);
+  const snackMats = snackColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 10; i++) {
+      const pm = new THREE.Mesh(packGeo, snackMats[(i + row * 2) % snackMats.length]);
+      pm.position.set(32.34, FLOOR + 0.85 + row * 0.44, -19.8 + i * 0.48);
+      ctx.root.add(pm);
+    }
+  }
+
+  // Illuminated Cold Beverage Fridge stocked with Ayran, Meyve Suyu, Kola & Su
+  boxMM(ctx, 32.3, 33.5, FLOOR, FLOOR + 2.25, -14.4, -11.2, M.white);
+  boxMM(ctx, 32.24, 32.3, FLOOR + 0.35, FLOOR + 2.05, -14.1, -11.5, M.glass, { collide: false, cast: false });
+  const drinkGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.2, 8);
+  const drinkMats = [
+    new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35 }), // Ayran
+    new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.4 }), // Meyve suyu
+    new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3, metalness: 0.2 }), // Kola
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.25 }), // Su
+  ];
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 7; col++) {
+      const dm = new THREE.Mesh(drinkGeo, drinkMats[row]);
+      dm.position.set(32.38, FLOOR + 0.62 + row * 0.38, -13.85 + col * 0.35);
+      ctx.root.add(dm);
+    }
+  }
+
+  // Two student café tables + stools (neatly placed on the west side, clear of both doorways & aisle)
+  for (const [tx, tz] of [[23.6, -19.2], [23.6, -12.0]] as const) {
+    boxMM(ctx, tx - 0.55, tx + 0.55, FLOOR + 0.72, FLOOR + 0.78, tz - 0.55, tz + 0.55, M.deskTop);
+    boxMM(ctx, tx - 0.08, tx + 0.08, FLOOR, FLOOR + 0.72, tz - 0.08, tz + 0.08, M.metalDark, { collide: false });
+    for (const dx of [-0.75, 0.75]) {
+      boxMM(ctx, tx + dx - 0.18, tx + dx + 0.18, FLOOR, FLOOR + 0.46, tz - 0.18, tz + 0.18, M.chairBlue, { collide: false });
+    }
+  }
+  // Trash bin neatly beside the west wall between the two doorways
+  boxMM(ctx, 20.45, 20.95, FLOOR, FLOOR + 0.72, -14.6, -14.1, M.metalDark);
+
+  // Kantin menu board & section labels behind counter (with polygonOffset for crisp zero-flicker text)
   const kantinMenu = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.6, 1.0),
+    new THREE.PlaneGeometry(3.8, 1.05),
     new THREE.MeshStandardMaterial({
-      map: signTexture(['OKUL KANTİNİ', 'Kaşarlı Tost ₺25 • Ayran ₺10 • Meyve Suyu ₺15 • Kraker ₺12'], {
-        w: 960, h: 240, bg: '#2b1d12', fg: '#ffd166', border: '#f2c230',
+      map: signTexture(['SADIK ABİ • OKUL KANTİNİ', 'Tost ₺25 • Simit ₺15 • Poğaça ₺18 • Ayran ₺10 • Noodle ₺30'], {
+        w: 1024, h: 256, bg: '#2b1d12', fg: '#ffd166', border: '#f2c230',
       }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     }),
   );
-  kantinMenu.position.set(33.65, 2.75, -15.5);
+  kantinMenu.position.set(33.62, 2.86, -15.5);
   kantinMenu.rotation.y = -Math.PI / 2;
   ctx.root.add(kantinMenu);
+
+  const snackLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.2, 0.36),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['ATIŞTIRMALIKLAR'], { w: 480, h: 80, bg: '#1d3a6b', fg: '#ffffff' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  snackLabel.position.set(32.38, FLOOR + 2.42, -17.6);
+  snackLabel.rotation.y = -Math.PI / 2;
+  const drinkLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.0, 0.36),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['SOĞUK İÇECEKLER'], { w: 480, h: 80, bg: '#0f766e', fg: '#ffffff' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  drinkLabel.position.set(32.28, FLOOR + 2.44, -12.8);
+  drinkLabel.rotation.y = -Math.PI / 2;
+  ctx.root.add(snackLabel, drinkLabel);
   // floor slab lines (thin horizontal cornices — trimmed cleanly around L-corner & entrance tower)
   const E = { x0: -14.5, x1: -5.5 };
   for (let f = 0; f <= UPPER_FLOORS; f++) {

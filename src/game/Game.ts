@@ -29,6 +29,7 @@ import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
 import { ChessGameModal } from '../ui/ChessGame';
+import { KantinMenuModal } from '../ui/KantinMenu';
 import { TouchControls } from '../ui/TouchControls';
 
 /**
@@ -61,6 +62,7 @@ export class Game {
   private hud: HUD;
   private modMenu: ModMenu;
   private chessModal: ChessGameModal;
+  private kantinMenu: KantinMenuModal;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
 
@@ -205,6 +207,19 @@ export class Game {
         },
         this.scene,
       ),
+      new FriendlyNPC(
+        {
+          id: 'sadik_abi',
+          name: 'Sadık Abi',
+          role: 'Okul Kantini • [E]',
+          color: '#f5c542',
+          modelKey: 'sadik_abi',
+          look: LOOKS.sadikAbi,
+          pos: new THREE.Vector3(30.35, 0.6, -15.5),
+          heading: Math.PI / 2,
+        },
+        this.scene,
+      ),
     ];
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
@@ -305,6 +320,46 @@ export class Game {
       () => this.audio.interact(),
     );
 
+    this.kantinMenu = new KantinMenuModal(hudHost, {
+      getBalance: () => this.shops.money,
+      getScore: () => this.missions.score,
+      onToggleOpen: (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+      onPurchase: (item) => {
+        if (this.shops.money < item.price) {
+          this.audio.interact();
+          return {
+            ok: false,
+            message: `Yetersiz harçlık! ${item.name} için ₺${item.price} gerekiyor (Mevcut: ₺${this.shops.money}).`,
+          };
+        }
+        this.shops.addMoney(-item.price);
+        this.player.stamina = Math.min(
+          CONFIG.player.staminaMax,
+          this.player.stamina + (item.energyPct / 100) * CONFIG.player.staminaMax,
+        );
+        this.missions.score += item.scoreBonus;
+        this.audio.pickup();
+        this.persistProgress();
+        return {
+          ok: true,
+          message: `${item.icon} ${item.name} alındı! (-₺${item.price} · +%${item.energyPct} Enerji · +${item.scoreBonus} Puan)`,
+        };
+      },
+    });
+
     this.modMenu = new ModMenu(
       hudHost,
       [
@@ -385,7 +440,7 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (this.modMenu.open || this.chessModal.open) {
+      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
         this.hud.setPaused(!locked, this.startedOnce, this.highScore);
@@ -609,6 +664,7 @@ export class Game {
             this.marketDuo.tryInteract(this.player.pos, !!this.player.vehicle);
             if (prevMission === 3) {
               this.player.stamina = CONFIG.player.staminaMax;
+              this.kantinMenu.setOpen(true);
             } else if (prevMission === 6) {
               this.shops.stationeryOwned.add(this.atakentSpots.commercial.stationery[0].id);
             } else if (prevMission === 7 && prevStep === 1 && this.shops.noodleState === 'none') {
@@ -643,18 +699,10 @@ export class Game {
                 Math.hypot(
                   this.player.pos.x - this.schoolSpots.kantin.x,
                   this.player.pos.z - this.schoolSpots.kantin.z,
-                ) <= 3.2
+                ) <= 3.6
               ) {
-                if (this.shops.money >= 25) {
-                  this.shops.addMoney(-25);
-                  this.player.stamina = CONFIG.player.staminaMax;
-                  this.missions.score += 35;
-                  this.audio.pickup();
-                  this.hud.showToast('Okul Kantini: Tost & Ayran!', 'Enerjin %100 doldu! (-₺25, +35 Puan)', 'green', 3.4);
-                } else {
-                  this.audio.interact();
-                  this.hud.showToast('Okul Kantini', 'Tost & Ayran için ₺25 harçlık gerekiyor.', 'red', 2.8);
-                }
+                this.audio.interact();
+                this.kantinMenu.setOpen(true);
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
@@ -836,8 +884,8 @@ export class Game {
         : Math.hypot(
               this.player.pos.x - this.schoolSpots.kantin.x,
               this.player.pos.z - this.schoolSpots.kantin.z,
-            ) <= 3.2
-          ? 'Okul Kantini: Tost & Ayran Al (₺25)'
+            ) <= 3.6
+          ? 'Sadık Abi ile Konuş & Kantin Menüsü'
           : null;
     const chessPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || this.player.vehicle
@@ -857,7 +905,7 @@ export class Game {
       missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt ?? chessPrompt ?? pedPrompt;
     const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
     this.touchControls.update({
-      active: this.input.locked && !this.modMenu.open && !this.chessModal.open,
+      active: this.input.locked && !this.modMenu.open && !this.chessModal.open && !this.kantinMenu.open,
       inVehicle: !!this.player.vehicle,
       hasInteract: !!interactPrompt,
       hasVehicle: !!nearV,
