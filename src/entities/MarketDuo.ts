@@ -247,17 +247,16 @@ export class MarketDuo {
 
     if (this.enesPhase === 'freakout') {
       const dur = 2.1;
-      // Nisa leaps into the air with joyful jumping & arm waving!
-      const hop = Math.abs(Math.sin(this.enesTimer * 10.5)) * 0.45;
-      this.nisaRoot.position.set(this.chairX - 0.55, hop, this.chairZ2);
-      this.nisaLeftArm.rotation.set(-2.5 + Math.sin(this.enesTimer * 18) * 0.35, 0, 0.35);
-      this.nisaRightArm.rotation.set(-2.5 - Math.sin(this.enesTimer * 18) * 0.35, 0, -0.35);
-      this.nisaHead.rotation.y = Math.sin(this.enesTimer * 12) * 0.18;
+      // Nisa stands smoothly beside her chair and waves excitedly (no jumping animation)
+      this.nisaRoot.position.set(this.chairX - 0.55, 0, this.chairZ2);
+      this.nisaLeftArm.rotation.set(-2.2 + Math.sin(this.enesTimer * 10) * 0.25, 0, 0.28);
+      this.nisaRightArm.rotation.set(-2.2 - Math.sin(this.enesTimer * 10) * 0.25, 0, -0.28);
+      this.nisaHead.rotation.y = Math.sin(this.enesTimer * 8) * 0.14;
 
       // Enes turns toward Nisa and waves
       this.enesRoot.rotation.y = -Math.PI / 2;
       this.animateEnesWalk(dt, 0);
-      this.enesRightArm.rotation.set(-2.4, 0, -0.3 + Math.sin(this.enesTimer * 12) * 0.25);
+      this.enesRightArm.rotation.set(-2.3, 0, -0.25 + Math.sin(this.enesTimer * 9) * 0.2);
 
       if (this.enesTimer >= dur) {
         this.enesPhase = 'photo';
@@ -265,7 +264,7 @@ export class MarketDuo {
         // Pose side-by-side facing west (-X) for the photo!
         this.enesRoot.position.set(83.9, 0, this.chairZ2 - 0.1);
         this.enesRoot.rotation.y = Math.PI / 2;
-        this.nisaRoot.position.set(this.chairX - 0.55, 0.08, this.chairZ2 + 0.15);
+        this.nisaRoot.position.set(this.chairX - 0.55, 0, this.chairZ2 + 0.15);
         this.setBubbleText(this.nisaBubble, 'Nisa', '📸 EN İYİ GÜNÜM!!', '#e11d48');
         this.setBubbleText(this.enesBubble, 'Enes Batur', 'Harika çıktı, görüşürüz! ✌️', '#38bdf8');
         this.cb.onPhotoSnap();

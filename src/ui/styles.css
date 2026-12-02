@@ -441,6 +441,19 @@ html, body, #app {
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 600;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.prompt-pill[data-prompt="e"] {
+  border-color: rgba(245, 197, 66, 0.48);
+}
+
+.prompt-pill:active {
+  transform: scale(0.96);
+  background: rgba(245, 197, 66, 0.22);
 }
 
 .prompt-pill.visible {
@@ -1300,14 +1313,14 @@ html, body, #app {
 
 .touch-left {
   position: fixed;
-  left: 12px;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 9px;
   pointer-events: none;
-  z-index: 24;
+  z-index: 28;
 }
 
 .touch-mini-row {
@@ -1360,15 +1373,15 @@ html, body, #app {
 
 .touch-right {
   position: fixed;
-  right: 12px;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px);
   display: grid;
   grid-template-columns: repeat(2, 50px);
-  gap: 8px;
+  gap: 10px;
   align-items: end;
   justify-items: end;
   pointer-events: auto;
-  z-index: 24;
+  z-index: 28;
 }
 
 .touch-btn {
@@ -1603,17 +1616,18 @@ html, body, #app {
     display: none;
   }
 
-  /* Prompts cleanly centered above joystick & action buttons, never overflowing */
+  /* Prompts cleanly centered above joystick & action buttons (lifted clear of bottom badges/watermarks) */
   .prompt-stack {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 142px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 194px);
     width: calc(100vw - 20px);
     max-width: 340px;
-    gap: 4px;
+    gap: 5px;
+    z-index: 29;
   }
 
   .prompt-pill {
-    padding: 5px 10px;
-    font-size: 11px;
+    padding: 6px 12px;
+    font-size: 11.5px;
     max-width: calc(100vw - 20px);
     white-space: nowrap;
     overflow: hidden;
@@ -1628,7 +1642,7 @@ html, body, #app {
   /* Toasts cleanly positioned above prompts in the lower-middle open area so top HUD is never covered */
   .toast-box {
     top: auto;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 196px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 250px);
     transform: translateX(-50%) translateY(10px);
     min-width: 190px;
     max-width: calc(100vw - 20px);

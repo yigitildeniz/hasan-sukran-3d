@@ -222,15 +222,10 @@ export class CharacterModel {
       lerp(this.torso, 'x', 0);
       return;
     }
-    if (state.airborne) {
-      lerp(this.lLeg, 'x', 0.5); lerp(this.rLeg, 'x', -0.2);
-      lerp(this.lArm, 'x', -0.8); lerp(this.rArm, 'x', 0.6);
-    } else {
-      lerp(this.lLeg, 'x', sw + (state.crouch ? 0.9 : 0));
-      lerp(this.rLeg, 'x', -sw + (state.crouch ? 0.9 : 0));
-      lerp(this.lArm, 'x', -sw * 0.9);
-      lerp(this.rArm, 'x', state.wave ? Math.PI * 0.9 : sw * 0.9);
-    }
+    lerp(this.lLeg, 'x', sw + (state.crouch ? 0.9 : 0));
+    lerp(this.rLeg, 'x', -sw + (state.crouch ? 0.9 : 0));
+    lerp(this.lArm, 'x', -sw * 0.9);
+    lerp(this.rArm, 'x', state.wave ? Math.PI * 0.9 : sw * 0.9);
     this.rArm.rotation.z = state.wave ? Math.sin(this.phase * 2.5) * 0.4 : 0;
     this.lArm.rotation.z = -0.06;
     lerp(this.torso, 'x', state.crouch ? 0.35 : -run * 0.18);

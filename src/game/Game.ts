@@ -265,6 +265,9 @@ export class Game {
         const scale = this.schedule.cycleTimeScale();
         this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
       },
+      (code) => {
+        this.input.triggerVirtualPress(code);
+      },
     );
     this.hud.setMuted(this.audio.muted);
     this.audio.onMuteChange = (muted) => this.hud.setMuted(muted);

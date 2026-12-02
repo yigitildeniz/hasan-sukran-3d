@@ -93,6 +93,7 @@ export class HUD {
     onPlayClick: () => void,
     onMuteClick: () => void,
     onTimeScaleClick?: () => void,
+    onPromptAction?: (code: 'KeyE' | 'KeyQ' | 'KeyF') => void,
   ) {
     this.minimap = new Minimap(mapFeatures);
 
@@ -286,6 +287,20 @@ export class HUD {
         e.stopPropagation();
         onTimeScaleClick();
       });
+    }
+    if (onPromptAction) {
+      const bindPromptTap = (el: HTMLElement, code: 'KeyE' | 'KeyQ' | 'KeyF') => {
+        const fire = (e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onPromptAction(code);
+        };
+        el.addEventListener('touchstart', fire, { passive: false });
+        el.addEventListener('click', fire);
+      };
+      bindPromptTap(this.promptEEl, 'KeyE');
+      bindPromptTap(this.promptQEl, 'KeyQ');
+      bindPromptTap(this.promptFEl, 'KeyF');
     }
   }
 
