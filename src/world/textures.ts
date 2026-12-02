@@ -15,6 +15,9 @@ function toTexture(c: HTMLCanvasElement, srgb = true, repeat = true): THREE.Canv
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
   t.anisotropy = 8;
   t.needsUpdate = true;
   return t;

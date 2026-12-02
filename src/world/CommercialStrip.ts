@@ -127,31 +127,31 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   // Register collider ONLY for upper floors so ground-floor shop entrances remain wide open
   ctx.collision.addBox(BX0, BX1, GF_H, ROOF_Y, BZ0, BZ1);
 
-  // Horizontal cornice trims & roof parapet
+  // Horizontal cornice trims & non-overlapping roof parapet
   for (let f = 0; f <= UPPER_FLOORS; f++) {
     const y = GF_H + f * FLOOR_H;
-    boxMM(ctx, BX0 - 0.18, BX0, y - 0.08, y + 0.12, BZ0 - 0.1, BZ1 + 0.1, M.parapet, { collide: false });
+    boxMM(ctx, BX0 - 0.18, BX0 - 0.005, y - 0.08, y + 0.12, BZ0 - 0.1, BZ1 + 0.1, M.parapet, { collide: false });
   }
-  boxMM(ctx, BX0, BX1, ROOF_Y, ROOF_Y + 0.75, BZ0, BZ0 + 0.35, M.parapet, { collide: false });
-  boxMM(ctx, BX0, BX1, ROOF_Y, ROOF_Y + 0.75, BZ1 - 0.35, BZ1, M.parapet, { collide: false });
-  boxMM(ctx, BX0, BX0 + 0.35, ROOF_Y, ROOF_Y + 0.75, BZ0, BZ1, M.parapet, { collide: false });
-  boxMM(ctx, BX1 - 0.35, BX1, ROOF_Y, ROOF_Y + 0.75, BZ0, BZ1, M.parapet, { collide: false });
-  boxMM(ctx, 91, 97, ROOF_Y, ROOF_Y + 2.2, -18, -12, M.parapet, { collide: false });
-  boxMM(ctx, 91, 97, ROOF_Y, ROOF_Y + 2.2, 4, 10, M.parapet, { collide: false });
+  boxMM(ctx, BX0, BX1, ROOF_Y + 0.005, ROOF_Y + 0.75, BZ0, BZ0 + 0.35, M.parapet, { collide: false });
+  boxMM(ctx, BX0, BX1, ROOF_Y + 0.005, ROOF_Y + 0.75, BZ1 - 0.35, BZ1, M.parapet, { collide: false });
+  boxMM(ctx, BX0, BX0 + 0.35, ROOF_Y + 0.005, ROOF_Y + 0.75, BZ0 + 0.35, BZ1 - 0.35, M.parapet, { collide: false });
+  boxMM(ctx, BX1 - 0.35, BX1, ROOF_Y + 0.005, ROOF_Y + 0.75, BZ0 + 0.35, BZ1 - 0.35, M.parapet, { collide: false });
+  boxMM(ctx, 91, 97, ROOF_Y + 0.005, ROOF_Y + 2.2, -18, -12, M.parapet, { collide: false });
+  boxMM(ctx, 91, 97, ROOF_Y + 0.005, ROOF_Y + 2.2, 4, 10, M.parapet, { collide: false });
 
-  // Ground-floor outer back/side/divider walls
+  // Ground-floor outer back/side/divider walls (corners trimmed cleanly so zero walls overlap)
   const shopWallMat = new THREE.MeshStandardMaterial({ color: '#f1ece2', roughness: 0.85 });
   const extPlaster = new THREE.MeshStandardMaterial({ color: '#ddd2c1', roughness: 0.88 });
   // Back wall (east), North end wall, South end wall
-  boxMM(ctx, BX1 - W, BX1, 0, GF_H, BZ0, BZ1, extPlaster);
-  boxMM(ctx, BX0, BX1, 0, GF_H, BZ0, BZ0 + W, extPlaster);
-  boxMM(ctx, BX0, BX1, 0, GF_H, BZ1 - W, BZ1, extPlaster);
-  // Interior divider walls between the 3 shops (z = -14 and z = +2)
-  boxMM(ctx, BX0, BX1, 0, GF_H, -14 - 0.15, -14 + 0.15, shopWallMat);
-  boxMM(ctx, BX0, BX1, 0, GF_H, 2 - 0.15, 2 + 0.15, shopWallMat);
+  boxMM(ctx, BX1 - W, BX1, 0, GF_H - 0.004, BZ0 + W, BZ1 - W, extPlaster);
+  boxMM(ctx, BX0, BX1, 0, GF_H - 0.004, BZ0, BZ0 + W, extPlaster);
+  boxMM(ctx, BX0, BX1, 0, GF_H - 0.004, BZ1 - W, BZ1, extPlaster);
+  // Interior divider walls between the 3 shops (trimmed between west storefront & back wall)
+  boxMM(ctx, BX0 + 0.29, BX1 - W - 0.004, 0, GF_H - 0.004, -14 - 0.15, -14 + 0.15, shopWallMat);
+  boxMM(ctx, BX0 + 0.29, BX1 - W - 0.004, 0, GF_H - 0.004, 2 - 0.15, 2 + 0.15, shopWallMat);
 
-  // Shared storefront fascia sign backing along west wall (y: 3.15..4.15)
-  boxMM(ctx, BX0 - 0.12, BX0 + 0.05, 3.15, GF_H, BZ0, BZ1, M.metalDark, { collide: false });
+  // Shared storefront fascia sign backing along west wall (cleanly offset in front of BX0)
+  boxMM(ctx, BX0 - 0.12, BX0 - 0.005, 3.15, GF_H - 0.01, BZ0, BZ1, M.metalDark, { collide: false });
 
   // Helper for ceiling light panels inside walkable shops
   const addLightPanel = (x: number, z: number) => {

@@ -74,28 +74,44 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
   // ---------------------------------------------------------------- WING A ground floor (walkable)
   boxMM(ctx, A.x0, A.x1, 0, FLOOR, A.z0, A.z1, M.stone); // plinth / slab
-  groundPlane(ctx, A.x0 + W, A.x1 - W, A.z0 + W, A.z1 - W, FLOOR + 0.002, M.floorTile, 1.2);
-  // exterior walls ( +x=0, -x=1, +z=4, -z=5 )
+  groundPlane(ctx, A.x0 + W, A.x1 - W, A.z0 + W, A.z1 - W, FLOOR + 0.008, M.floorTile, 1.2);
+  // exterior walls ( +x=0, -x=1, +z=4, -z=5 ) — corners trimmed cleanly so zero walls overlap
   const doorA = { x0: -13, x1: -7 };
   wall(A.x0, doorA.x0, A.z1 - W, A.z1, 4);
   wall(doorA.x1, A.x1, A.z1 - W, A.z1, 4);
   wall(A.x0, A.x1, A.z0, A.z0 + W, 5);
-  wall(A.x0, A.x0 + W, A.z0, -20.5, 1);
-  wall(A.x0, A.x0 + W, -17.5, A.z1, 1);
+  wall(A.x0, A.x0 + W, A.z0 + W, -20.5, 1);
+  wall(A.x0, A.x0 + W, -17.5, A.z1 - W, 1);
+  // West side doorway header (clean brick outside, cream plaster inside — no open gap at top)
+  boxMM(
+    ctx,
+    A.x0,
+    A.x0 + W,
+    3.0,
+    GF_TOP,
+    -20.5,
+    -17.5,
+    [M.interiorUpper, M.brick, M.stone, M.stone, M.stone, M.stone],
+    { collide: false },
+    worldUVBox(W, GF_TOP - 3.0, 3.0, 1.8, 1.8),
+  );
   // East end of Wing A opens directly into the indoor Kantin (z: -20.85..-17.0 is a clean framed archway!)
   wall(A.x1 - W, A.x1, A.z0 + W, -20.85, -1);
   wall(A.x1 - W, A.x1, -17.0, A.z1 - W, -1);
-  boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, FLOOR, 3.04, -20.93, -20.82, M.wood, { collide: false });
-  boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, FLOOR, 3.04, -17.04, -16.93, M.wood, { collide: false });
-  boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, 2.94, 3.04, -20.93, -16.93, M.wood, { collide: false });
-  boxMM(ctx, A.x1 - W + 0.005, A.x1 + W - 0.005, 3.04, GF_TOP, -20.85, -17.0, M.interiorUpper, { collide: false });
+  boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, FLOOR, 2.94, -20.94, -20.84, M.wood, { collide: false });
+  boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, FLOOR, 2.94, -17.02, -16.92, M.wood, { collide: false });
+  boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, 2.94, 3.04, -20.94, -16.92, M.wood, { collide: false });
+  boxMM(ctx, A.x1 - W + 0.008, A.x1 + W - 0.008, 3.04, GF_TOP - 0.004, -20.84, -17.02, M.interiorUpper, { collide: false });
   const kantinArchSign = new THREE.Mesh(
     new THREE.PlaneGeometry(2.6, 0.52),
     new THREE.MeshStandardMaterial({
       map: signTexture(['OKUL KANTİNİ →'], { w: 560, h: 112, bg: '#f2c230', fg: '#2a1d10', border: '#8a5a35' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     }),
   );
-  kantinArchSign.position.set(A.x1 - W - 0.05, 3.46, -18.92);
+  kantinArchSign.position.set(A.x1 - W - 0.06, 3.46, -18.92);
   kantinArchSign.rotation.y = -Math.PI / 2;
   ctx.root.add(kantinArchSign);
   // west side door steps
@@ -118,22 +134,27 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     const d1 = d0 + 1.8;
     if (d0 > cursor) wall(cursor, d0, CZ - 0.15, CZ + 0.15, -1);
     cursor = d1;
-    // door sign
+    // door sign (clean offset + polygonOffset to prevent any wall shimmer)
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(r.name.length > 4 ? 2.2 : 1.1, 0.32),
-      new THREE.MeshStandardMaterial({ map: signTexture([r.name], { w: r.name.length > 4 ? 512 : 256, h: 72, bg: '#1d3a6b', fg: '#ffffff' }) }),
+      new THREE.MeshStandardMaterial({
+        map: signTexture([r.name], { w: r.name.length > 4 ? 512 : 256, h: 72, bg: '#1d3a6b', fg: '#ffffff' }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
     );
-    sign.position.set((d0 + d1) / 2, 3.45, CZ + 0.17);
+    sign.position.set((d0 + d1) / 2, 3.46, CZ + 0.175);
     ctx.root.add(sign);
-    // door frame
-    boxMM(ctx, d0 - 0.08, d0, FLOOR, 3.0, CZ - 0.19, CZ + 0.19, M.wood, { collide: false });
-    boxMM(ctx, d1, d1 + 0.08, FLOOR, 3.0, CZ - 0.19, CZ + 0.19, M.wood, { collide: false });
-    boxMM(ctx, d0 - 0.08, d1 + 0.08, 2.92, 3.0, CZ - 0.19, CZ + 0.19, M.wood, { collide: false });
-    // overhead door fill (matches cream upper wall seamlessly, zero teal stripe / z-fighting)
-    boxMM(ctx, d0, d1, 3.0, GF_TOP, CZ - 0.145, CZ + 0.145, M.interiorUpper, { collide: false });
+    // door frame: jambs step 2cm inside doorway & stop below header so zero coplanar faces touch wall or header
+    boxMM(ctx, d0 - 0.085, d0 + 0.02, FLOOR, 2.92, CZ - 0.195, CZ + 0.195, M.wood, { collide: false });
+    boxMM(ctx, d1 - 0.02, d1 + 0.085, FLOOR, 2.92, CZ - 0.195, CZ + 0.195, M.wood, { collide: false });
+    boxMM(ctx, d0 - 0.085, d1 + 0.085, 2.92, 3.02, CZ - 0.195, CZ + 0.195, M.wood, { collide: false });
+    // overhead door fill (inset cleanly between walls & above header: zero z-fighting)
+    boxMM(ctx, d0 + 0.004, d1 - 0.004, 3.02, GF_TOP - 0.004, CZ - 0.146, CZ + 0.146, M.interiorUpper, { collide: false });
   }
   wall(cursor, A.x1 - W, CZ - 0.15, CZ + 0.15, -1);
-  for (const x of [-28, -16, -4, 8]) wall(x - 0.15, x + 0.15, A.z0 + W, CZ - 0.15, -1);
+  for (const x of [-28, -16, -4, 8]) wall(x - 0.15, x + 0.15, A.z0 + W + 0.004, CZ - 0.154, -1);
 
   // ceiling lights
   const panel = (x: number, z: number) => {
@@ -344,20 +365,31 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   shell(B.x0, B.x1, B.z0, B.z1, GF_TOP, ROOF, M.terracotta, M.ceiling);
 
   // ---------------------------------------------------------------- Walkable Indoor Kantin (x: 20..34, z: -21..-10)
-  // Accessible directly from Wing A corridor (z: -20.2..-17.0) AND from the school yard (z: -13.2..-10.6)
-  boxMM(ctx, B.x0, B.x1, 0, FLOOR, -21, -10, M.stone);
-  groundPlane(ctx, B.x0 + 0.05, B.x1 - W, -21 + W, -10 - W, FLOOR + 0.002, M.floorTile, 1.2);
-  wall(B.x1 - W, B.x1, -21, -10, 0); // east exterior wall
-  wall(B.x0, B.x1, -21, -21 + W, -1); // north divider
-  wall(B.x0, B.x1, -10 - W, -10, -1); // south divider
+  // Accessible directly from Wing A corridor (z: -20.85..-17.0) AND from the school yard (z: -13.2..-10.6)
+  boxMM(ctx, B.x0, B.x1, 0, FLOOR, -20.994, -10.006, M.stone);
+  groundPlane(ctx, B.x0 + 0.05, B.x1 - W, -21 + W, -10 - W, FLOOR + 0.008, M.floorTile, 1.2);
+  wall(B.x1 - W, B.x1, -21 + W, -10 - W, 0); // east exterior wall (trimmed between north & south dividers)
+  wall(B.x0 + W, B.x1, -20.994, -21 + W, -1); // north divider (zero overlap with Wing B north block)
+  wall(B.x0 + W, B.x1, -10 - W, -10.006, -1); // south divider (zero overlap with Wing B south block)
   // West yard-facing wall of Kantin with open yard door (z: -13.2..-10.6)
   wall(B.x0, B.x0 + W, -16.0, -13.2, 1);
-  wall(B.x0, B.x0 + W, -10.6, -10.0, 1);
+  wall(B.x0, B.x0 + W, -10.6, -10.006, 1);
   const kantinDoorHeaderMats: THREE.Material[] = [M.interiorUpper, M.brick, M.stone, M.stone, M.stone, M.stone];
-  boxMM(ctx, B.x0, B.x0 + W, 3.0, GF_TOP, -13.2, -10.6, kantinDoorHeaderMats, { collide: false });
-  boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, FLOOR, 3.02, -13.28, -13.18, M.metalDark, { collide: false });
-  boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, FLOOR, 3.02, -10.62, -10.52, M.metalDark, { collide: false });
-  boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, 2.94, 3.02, -13.28, -10.52, M.metalDark, { collide: false });
+  boxMM(
+    ctx,
+    B.x0,
+    B.x0 + W,
+    3.04,
+    GF_TOP - 0.004,
+    -13.196,
+    -10.604,
+    kantinDoorHeaderMats,
+    { collide: false },
+    worldUVBox(W, GF_TOP - 3.04, 2.592, 1.8, 1.8),
+  );
+  boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, FLOOR, 2.94, -13.28, -13.18, M.metalDark, { collide: false });
+  boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, FLOOR, 2.94, -10.62, -10.52, M.metalDark, { collide: false });
+  boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, 2.94, 3.04, -13.28, -10.52, M.metalDark, { collide: false });
   // Smooth yard steps into Kantin yard doorway
   boxMM(ctx, B.x0 - 0.8, B.x0, 0, 0.4, -13.2, -10.6, M.concrete);
   boxMM(ctx, B.x0 - 1.5, B.x0 - 0.8, 0, 0.2, -13.2, -10.6, M.concrete);
@@ -398,53 +430,77 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   kantinMenu.position.set(33.65, 2.75, -15.5);
   kantinMenu.rotation.y = -Math.PI / 2;
   ctx.root.add(kantinMenu);
-  // floor slab lines (thin horizontal cornices give depth to the facade)
+  // floor slab lines (thin horizontal cornices — trimmed cleanly around L-corner & entrance tower)
+  const E = { x0: -14.5, x1: -5.5 };
   for (let f = 0; f <= UPPER_FLOORS; f++) {
     const y = GF_TOP + f * FLOOR_H;
-    boxMM(ctx, A.x0 - 0.12, A.x1, y - 0.06, y + 0.1, A.z1, A.z1 + 0.14, M.parapet, { collide: false, receive: false });
-    boxMM(ctx, B.x0 - 0.14, B.x0, y - 0.06, y + 0.1, A.z1, B.z1 + 0.14, M.parapet, { collide: false, receive: false });
-    boxMM(ctx, B.x0, B.x1, y - 0.06, y + 0.1, B.z1, B.z1 + 0.14, M.parapet, { collide: false, receive: false });
+    boxMM(ctx, A.x0 - 0.12, E.x0 - 0.01, y - 0.06, y + 0.1, A.z1 + 0.005, A.z1 + 0.14, M.parapet, { collide: false, receive: false });
+    boxMM(ctx, E.x1 + 0.01, B.x0 - 0.145, y - 0.06, y + 0.1, A.z1 + 0.005, A.z1 + 0.14, M.parapet, { collide: false, receive: false });
+    boxMM(ctx, B.x0 - 0.14, B.x0 - 0.005, y - 0.06, y + 0.1, A.z1 + 0.005, B.z1 + 0.14, M.parapet, { collide: false, receive: false });
+    boxMM(ctx, B.x0, B.x1 + 0.12, y - 0.06, y + 0.1, B.z1 + 0.005, B.z1 + 0.14, M.parapet, { collide: false, receive: false });
   }
-  // parapets
-  const par = (x0: number, x1: number, z0: number, z1: number) => boxMM(ctx, x0, x1, ROOF, ROOF + 0.8, z0, z1, M.parapet, { collide: false });
-  par(A.x0, A.x1, A.z0, A.z0 + 0.3); par(A.x0, A.x1, A.z1 - 0.3, A.z1); par(A.x0, A.x0 + 0.3, A.z0, A.z1);
-  par(B.x1 - 0.3, B.x1, B.z0, B.z1); par(B.x0, B.x1, B.z1 - 0.3, B.z1); par(B.x0, B.x0 + 0.3, A.z1, B.z1); par(B.x0, B.x1, B.z0, B.z0 + 0.3);
-  boxMM(ctx, -24, -18, ROOF, ROOF + 2.6, -27, -22, M.parapet, { collide: false });
-  boxMM(ctx, 24, 30, ROOF, ROOF + 1.6, -6, 0, M.metal, { collide: false });
+  // parapets (non-overlapping corners)
+  const par = (x0: number, x1: number, z0: number, z1: number) => boxMM(ctx, x0, x1, ROOF + 0.005, ROOF + 0.8, z0, z1, M.parapet, { collide: false });
+  par(A.x0, B.x1, A.z0, A.z0 + 0.3);
+  par(A.x0, B.x0, A.z1 - 0.3, A.z1);
+  par(A.x0, A.x0 + 0.3, A.z0 + 0.3, A.z1 - 0.3);
+  par(B.x1 - 0.3, B.x1, B.z0 + 0.3, B.z1 - 0.3);
+  par(B.x0, B.x1, B.z1 - 0.3, B.z1);
+  par(B.x0, B.x0 + 0.3, A.z1, B.z1 - 0.3);
+  boxMM(ctx, -24, -18, ROOF + 0.005, ROOF + 2.6, -27, -22, M.parapet, { collide: false });
+  boxMM(ctx, 24, 30, ROOF + 0.005, ROOF + 1.6, -6, 0, M.metal, { collide: false });
 
   // ---------------------------------------------------------------- stepped main entrance
-  const E = { x0: -14.5, x1: -5.5 };
-  shell(E.x0, E.x1, A.z1, A.z1 + 1.0, GF_TOP + 0.4, ROOF + 0.8, M.terracottaDark, M.ceiling);
-  boxMM(ctx, E.x0, E.x1, 0, FLOOR, A.z1, -13.6, M.stone);
+  shell(E.x0, E.x1, A.z1 + 0.01, A.z1 + 1.0, GF_TOP + 0.4, ROOF + 0.8, M.terracottaDark, M.ceiling);
+  boxMM(ctx, E.x0, E.x1, 0, FLOOR, A.z1 + 0.005, -13.6, M.stone);
   boxMM(ctx, E.x0, E.x1, 0, 0.4, -13.6, -13.0, M.concrete);
   boxMM(ctx, E.x0, E.x1, 0, 0.2, -13.0, -12.4, M.concrete);
-  boxMM(ctx, E.x0 - 0.2, E.x1 + 0.2, GF_TOP - 0.1, GF_TOP + 0.4, A.z1, -12.2, M.white, { collide: false });
-  boxMM(ctx, E.x0 + 0.2, E.x0 + 0.8, 0, GF_TOP - 0.1, -12.9, -12.3, M.brick);
-  boxMM(ctx, E.x1 - 0.8, E.x1 - 0.2, 0, GF_TOP - 0.1, -12.9, -12.3, M.brick);
-  // entrance glass doors (frames only, doorway open)
-  for (const x of [doorA.x0, -10, doorA.x1]) boxMM(ctx, x - 0.05, x + 0.05, FLOOR, GF_TOP, A.z1 - 0.2, A.z1 - 0.1, M.metalDark, { collide: false });
-  boxMM(ctx, doorA.x0, doorA.x1, 3.0, 3.08, A.z1 - 0.2, A.z1 - 0.1, M.metalDark, { collide: false });
-  boxMM(ctx, doorA.x0, doorA.x1, 3.08, GF_TOP, A.z1 - 0.17, A.z1 - 0.13, M.glass, { collide: false, cast: false });
+  // Entrance canopy cleanly separated from ground-floor wall and upper shell
+  boxMM(ctx, E.x0 - 0.2, E.x1 + 0.2, GF_TOP - 0.1, GF_TOP + 0.395, A.z1 + 0.01, -12.2, M.white, { collide: false });
+  // Brick entrance columns with properly tiled world UVs, seated cleanly on top of the lower step (y: 0.2..GF_TOP - 0.105)
+  boxMM(ctx, E.x0 + 0.2, E.x0 + 0.8, 0.205, GF_TOP - 0.105, -12.95, -12.42, M.brick, {}, worldUVBox(0.6, GF_TOP - 0.31, 0.53, 1.8, 1.8));
+  boxMM(ctx, E.x1 - 0.8, E.x1 - 0.2, 0.205, GF_TOP - 0.105, -12.95, -12.42, M.brick, {}, worldUVBox(0.6, GF_TOP - 0.31, 0.53, 1.8, 1.8));
+  // Entrance glass doors (frames inset cleanly inside doorway, zero overlap with brick walls or transom)
+  boxMM(ctx, doorA.x0 + 0.006, doorA.x0 + 0.1, FLOOR + 0.008, GF_TOP - 0.006, A.z1 - 0.22, A.z1 - 0.08, M.metalDark, { collide: false });
+  boxMM(ctx, doorA.x1 - 0.1, doorA.x1 - 0.006, FLOOR + 0.008, GF_TOP - 0.006, A.z1 - 0.22, A.z1 - 0.08, M.metalDark, { collide: false });
+  boxMM(ctx, -10.045, -9.955, 3.08, GF_TOP - 0.006, A.z1 - 0.22, A.z1 - 0.08, M.metalDark, { collide: false });
+  boxMM(ctx, doorA.x0 + 0.1, doorA.x1 - 0.1, 3.0, 3.08, A.z1 - 0.22, A.z1 - 0.08, M.metalDark, { collide: false });
+  boxMM(ctx, doorA.x0 + 0.1, doorA.x1 - 0.1, 3.08, GF_TOP - 0.006, A.z1 - 0.17, A.z1 - 0.13, M.glass, { collide: false, cast: false });
   // signage
   const signMat = new THREE.MeshStandardMaterial({
     map: signTexture(['HASAN ŞÜKRAN SARUHAN ORTAOKULU', 'ATAKENT MAH. • ETİMESGUT / ANKARA'], { w: 1400, h: 220, bg: '#f6f2e8', fg: '#16326b', border: '#16326b' }),
     roughness: 0.4,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.35), signMat);
-  sign.position.set((E.x0 + E.x1) / 2, GF_TOP + 1.25, A.z1 + 1.02);
+  sign.position.set((E.x0 + E.x1) / 2, GF_TOP + 1.25, A.z1 + 1.04);
   ctx.root.add(sign);
-  const mebSign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.45), new THREE.MeshStandardMaterial({
-    map: signTexture(['T.C. MİLLÎ EĞİTİM BAKANLIĞI'], { w: 700, h: 100, bg: '#c8102e', fg: '#ffffff' }),
-  }));
-  mebSign.position.set((E.x0 + E.x1) / 2, GF_TOP + 0.15, -12.19);
+  const mebSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 0.45),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['T.C. MİLLÎ EĞİTİM BAKANLIĞI'], { w: 700, h: 100, bg: '#c8102e', fg: '#ffffff' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  mebSign.position.set((E.x0 + E.x1) / 2, GF_TOP + 0.15, -12.17);
   ctx.root.add(mebSign);
 
   // ---------------------------------------------------------------- kantin exterior sign (above yard door)
-  const kSign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.65), new THREE.MeshStandardMaterial({
-    map: signTexture(['OKUL KANTİNİ'], { w: 512, h: 100, bg: '#f2c230', fg: '#2a1d10' }),
-    emissive: '#332200',
-  }));
-  kSign.position.set(B.x0 - 0.03, 3.45, -11.9);
+  const kSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 0.65),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['OKUL KANTİNİ'], { w: 512, h: 100, bg: '#f2c230', fg: '#2a1d10' }),
+      emissive: '#332200',
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  kSign.position.set(B.x0 - 0.05, 3.45, -11.9);
   kSign.rotation.y = -Math.PI / 2;
   ctx.root.add(kSign);
 
@@ -486,7 +542,8 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   fence(LOT.x0, -6, LOT.x0, LOT.z1);
   fence(LOT.x1, LOT.z0, LOT.x1, 14);
   fence(LOT.x1, 20, LOT.x1, LOT.z1);
-  const pillar = (x: number, z: number) => boxMM(ctx, x - 0.35, x + 0.35, 0, 3.6, z - 0.35, z + 0.35, M.brick);
+  const pillar = (x: number, z: number) =>
+    boxMM(ctx, x - 0.35, x + 0.35, 0, 3.6, z - 0.35, z + 0.35, M.brick, {}, worldUVBox(0.7, 3.6, 0.7, 1.8, 1.8));
   pillar(-14.3, LOT.z1); pillar(-1.7, LOT.z1); pillar(LOT.x0, -12.3); pillar(LOT.x0, -5.7); pillar(LOT.x1, 13.7); pillar(LOT.x1, 20.3);
   boxMM(ctx, -14.6, -1.4, 3.6, 4.5, LOT.z1 - 0.25, LOT.z1 + 0.25, M.metalDark, { collide: false });
   const gateSignMat = new THREE.MeshStandardMaterial({

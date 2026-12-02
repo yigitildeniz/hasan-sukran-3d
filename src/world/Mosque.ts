@@ -125,6 +125,9 @@ export function buildDetailedMosque(ctx: WorldContext, b: MosqueBlock): THREE.Ve
     emissiveIntensity: 0.25,
     roughness: 0.15,
     metalness: 0.2,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
 
   // Courtyard paving
@@ -145,9 +148,15 @@ export function buildDetailedMosque(ctx: WorldContext, b: MosqueBlock): THREE.Ve
   boxMM(ctx, cx - 3.6, cx + 3.6, 0, 0.2, cz - HD - 1.5, cz - HD - 0.75, marble);
   boxMM(ctx, cx - 3.4, cx + 3.4, 0, FLOOR, cz - HD - 0.75, cz - HD, marble);
 
-  // Interior patterned turquoise mosque carpet (saf çizgileri)
-  const carpetMat = new THREE.MeshStandardMaterial({ map: mosqueCarpetTexture(), roughness: 0.92 });
-  groundPlane(ctx, cx - HW + WT, cx + HW - WT, cz - HD + WT, cz + HD - WT, FLOOR + 0.01, carpetMat, 0);
+  // Interior patterned turquoise mosque carpet (saf çizgileri, polygonOffset prevents plinth flicker)
+  const carpetMat = new THREE.MeshStandardMaterial({
+    map: mosqueCarpetTexture(),
+    roughness: 0.92,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  groundPlane(ctx, cx - HW + WT, cx + HW - WT, cz - HD + WT, cz + HD - WT, FLOOR + 0.014, carpetMat, 0);
 
   // Helper for two-sided stone/plaster walls with clean colliders
   const wallMats = (extFace: number): THREE.Material[] => {
