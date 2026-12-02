@@ -28,7 +28,7 @@ const NOODLE_PRICE = 30;
  * Handles interactive neighborhood shops beside Hasan Şükran Saruhan Ortaokulu:
  * - Aktaş Kırtasiye: buy a small set of stationery items
  * - Manav & Kasap: rich visual storefront, no purchasing allowed
- * - Kardeşler Market: buy noodle -> boil/pour hot water at kettle -> consume hot noodle
+ * - Kardeş Payı Market: buy noodle -> boil/pour hot water at kettle -> consume hot noodle
  */
 export class ShopSystem {
   money = 150;
@@ -82,7 +82,7 @@ export class ShopSystem {
       return 'Manav & Kasap — Şu an satış yok';
     }
 
-    // 3) Kardeşler Market — Noodle shelf
+    // 3) Kardeş Payı Market — Noodle shelf
     if (Math.hypot(playerPos.x - this.spots.noodleShelf.x, playerPos.z - this.spots.noodleShelf.z) <= 2.5) {
       if (this.noodleState === 'none') {
         return `Noodle satın al (₺${NOODLE_PRICE})`;
@@ -96,7 +96,7 @@ export class ShopSystem {
       return 'Sıcak Noodle hazır! İçmek için [Q]';
     }
 
-    // 4) Kardeşler Market — Hot water / Kettle counter
+    // 4) Kardeş Payı Market — Hot water / Kettle counter
     if (Math.hypot(playerPos.x - this.spots.kettleStation.x, playerPos.z - this.spots.kettleStation.z) <= 2.6) {
       if (this.noodleState === 'raw') {
         return 'Suyu kaynat ve Noodle’a sıcak su doldur';
@@ -148,7 +148,7 @@ export class ShopSystem {
       return true;
     }
 
-    // 3) Kardeşler Market — Noodle shelf
+    // 3) Kardeş Payı Market — Noodle shelf
     if (Math.hypot(playerPos.x - this.spots.noodleShelf.x, playerPos.z - this.spots.noodleShelf.z) <= 2.5) {
       if (this.noodleState === 'none') {
         if (this.money < NOODLE_PRICE) {
@@ -160,7 +160,7 @@ export class ShopSystem {
         this.boilProgress = 0;
         this.cb.onPickup();
         this.cb.onToast(
-          'Kardeşler Market: Noodle Alındı!',
+          'Kardeş Payı Market: Noodle Alındı!',
           'Şimdi hemen yandaki Sıcak Su / Kettle tezgahında suyu kaynat ve doldur.',
           'green',
         );
@@ -176,7 +176,7 @@ export class ShopSystem {
       return true;
     }
 
-    // 4) Kardeşler Market — Kettle / Hot Water station
+    // 4) Kardeş Payı Market — Kettle / Hot Water station
     if (Math.hypot(playerPos.x - this.spots.kettleStation.x, playerPos.z - this.spots.kettleStation.z) <= 2.6) {
       if (this.noodleState === 'raw') {
         this.noodleState = 'boiling';
@@ -194,7 +194,7 @@ export class ShopSystem {
         return this.consumeHotNoodle();
       }
       this.cb.onInteract?.();
-      this.cb.onToast('Kardeşler Market', 'Önce Noodle Rafı’ndan noodle satın al (₺30).', 'gold');
+      this.cb.onToast('Kardeş Payı Market', 'Önce Noodle Rafı’ndan noodle satın al (₺30).', 'gold');
       return true;
     }
 

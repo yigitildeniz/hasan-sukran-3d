@@ -4,6 +4,7 @@ import { facadeTextures, rand, signTexture, worldUVBox } from './textures';
 import { boxMM, groundPlane, type WorldContext } from './types';
 import { CONFIG } from '../game/config';
 import { buildCommercialStrip, type CommercialSpots } from './CommercialStrip';
+import { buildDetailedMosque } from './Mosque';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -21,6 +22,7 @@ export interface AtakentSpots {
   simitCart: THREE.Vector3;
   parkFriend: THREE.Vector3;
   busStop: THREE.Vector3;
+  mosqueEntrance: THREE.Vector3;
   commercial: CommercialSpots;
   vehicles: VehicleSpawn[];
 }
@@ -78,12 +80,31 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
   // intersections: plain asphalt patches hide lane markings
   for (const [x0, x1] of ROADS_X)
     for (const [z0, z1] of ROADS_Z) groundPlane(ctx, x0, x1, z0, z1, 0.032, M.asphaltPlain, 4);
-  // zebra crossing in front of the school gate
+  // Zebra crosswalks (school gate + main Atakent intersections)
   const zebra = new THREE.MeshStandardMaterial({ color: '#f1efe8', roughness: 0.7 });
-  for (let i = 0; i < 6; i++) {
-    const x = -10.5 + i * 1.0;
-    groundPlane(ctx, x, x + 0.55, 30.6, 39.4, 0.034, zebra, 0);
-  }
+  const addZebraNS = (cx: number, z0: number, z1: number) => {
+    for (let i = 0; i < 6; i++) {
+      const x = cx - 2.75 + i * 1.0;
+      groundPlane(ctx, x, x + 0.55, z0, z1, 0.035, zebra, 0);
+    }
+  };
+  const addZebraEW = (cz: number, x0: number, x1: number) => {
+    for (let i = 0; i < 6; i++) {
+      const z = cz - 2.75 + i * 1.0;
+      groundPlane(ctx, x0, x1, z, z + 0.55, 0.035, zebra, 0);
+    }
+  };
+  // School main gate crossing (Atakent Caddesi z: 30..40)
+  addZebraNS(-8.0, 30.6, 39.4);
+  // Main intersection (x: 48..58, z: 30..40) — all 4 approaches
+  addZebraNS(44.2, 30.6, 39.4);
+  addZebraNS(61.8, 30.6, 39.4);
+  addZebraEW(26.2, 48.6, 57.4);
+  addZebraEW(43.8, 48.6, 57.4);
+  // West intersection near school/mosque avenue (x: -62..-52, z: 30..40)
+  addZebraNS(-48.2, 30.6, 39.4);
+  addZebraNS(-65.8, 30.6, 39.4);
+  addZebraEW(43.8, -61.4, -52.6);
   // street lamps + roadside trees (strictly clear of roads, intersections, gates & parking driveways)
   const inClearDriveway = (x: number, z: number): boolean => {
     // School main gate & front crossing
@@ -132,6 +153,7 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
 
   // ------------------------------------------------------------- city blocks
   let commercial!: CommercialSpots;
+  let mosqueEntrance = V(-104, 0, 62.9);
   const xs = spans(ROADS_X, H), zs = spans(ROADS_Z, H);
   for (const [bx0, bx1] of xs)
     for (const [bz0, bz1] of zs) {
@@ -139,7 +161,7 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
       if (b.x0 === -48 && b.z0 === -40) continue; // school lot
       if (b.x0 === 62 && b.z0 === -40) { commercial = buildCommercialStrip(ctx); continue; }
       if (b.x0 === 62 && b.z0 === 44) { buildPark(ctx, b); continue; }
-      if (b.x0 === -142 && b.z0 === 44) { buildMosque(ctx, b); continue; }
+      if (b.x0 === -142 && b.z0 === 44) { mosqueEntrance = buildDetailedMosque(ctx, b); continue; }
       fillApartments(ctx, b, b.x0 === -48 && b.z0 === 44);
     }
 
@@ -183,6 +205,7 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
     simitCart: simit,
     parkFriend: V(96, 0, 74),
     busStop: bus,
+    mosqueEntrance,
     commercial,
     vehicles: [
       { kind: 'scooter', pos: V(-10.5, 0, 42.6), heading: Math.PI / 2, color: '#d23b2f', name: 'Motorlu Scooter' },
@@ -343,43 +366,6 @@ function buildPark(ctx: WorldContext, b: Block): void {
   for (const dx of [0, 4]) boxMM(ctx, px + 6 + dx, px + 6.15 + dx, 0, 2.4, pz, pz + 0.15, M.metal);
   boxMM(ctx, px + 6, px + 10.15, 2.4, 2.5, pz, pz + 0.15, M.metal, { collide: false });
   ctx.map.push({ x0: px, z0: pz, x1: px + 10, z1: pz + 5, color: '#c98b4a', layer: 4 });
-}
-
-function buildMosque(ctx: WorldContext, b: Block): void {
-  const M = materials();
-  const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-  groundPlane(ctx, cx - 22, cx + 22, cz - 20, cz + 20, 0.01, M.sidewalk, 2);
-  const stone = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.8 });
-  const lead = new THREE.MeshStandardMaterial({ color: '#7d8a92', roughness: 0.35, metalness: 0.6 });
-  boxMM(ctx, cx - 9, cx + 9, 0, 9, cz - 9, cz + 9, stone);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(7.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), lead);
-  dome.position.set(cx, 9, cz);
-  dome.castShadow = true;
-  ctx.root.add(dome);
-  for (const [dx, dz] of [[9, 0], [-9, 0], [0, 9], [0, -9]]) {
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lead);
-    hd.position.set(cx + dx * 0.75, 9, cz + dz * 0.75);
-    ctx.root.add(hd);
-  }
-  const crescent = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4), new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 1, roughness: 0.3 }));
-  crescent.position.set(cx, 17.6, cz);
-  ctx.root.add(crescent);
-  const mx = cx + 12, mz = cz + 9;
-  const minaret = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 32, 12), stone);
-  minaret.position.set(mx, 16, mz);
-  minaret.castShadow = true;
-  const balcony = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.3, 0.8, 12), stone);
-  balcony.position.set(mx, 24, mz);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(1.0, 6, 12), lead);
-  cap.position.set(mx, 35, mz);
-  cap.castShadow = true;
-  ctx.root.add(minaret, balcony, cap);
-  ctx.collision.addBox(mx - 1.1, mx + 1.1, 0, 32, mz - 1.1, mz + 1.1);
-  ctx.map.push({ x0: cx - 9, z0: cz - 9, x1: cx + 9, z1: cz + 9, color: '#e6dccb', layer: 5, label: 'CAMİ' });
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    ctx.props.addTree(cx + Math.cos(a) * 26, cz + Math.sin(a) * 24, 1.1);
-  }
 }
 
 function buildSimitCart(ctx: WorldContext, p: THREE.Vector3): void {

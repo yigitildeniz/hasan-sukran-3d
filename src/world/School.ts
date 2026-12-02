@@ -18,6 +18,7 @@ export interface SchoolSpots {
   teacherSpot: THREE.Vector3;
   blackboard: DynamicBlackboard;
   kantin: THREE.Vector3;
+  chessTable: THREE.Vector3;
   detention: THREE.Vector3;
   pages: THREE.Vector3[];
   patrolPrincipal: THREE.Vector3[];
@@ -104,7 +105,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   // corridor wall with classroom doors
   const rooms = [
     { x0: -40, x1: -28, name: '6-A' },
-    { x0: -28, x1: -16, name: '6-B' },
+    { x0: -28, x1: -16, name: 'AKIL OYUNLARI' },
     { x0: -16, x1: -4, name: 'MÜDÜR ODASI' },
     { x0: -4, x1: 8, name: '6-G' },
     { x0: 8, x1: 20, name: 'ÖĞRETMENLER ODASI' },
@@ -197,8 +198,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     ctx.collision.addBox(x - 0.56, x + 0.56, FLOOR, FLOOR + 0.77, z - 0.24, z + 0.24);
   };
   for (const cx of g6Cols) for (const rz of g6Rows) addDeskCol(cx, rz, g6Desks);
-  for (const r of [rooms[0], rooms[1]])
-    for (const col of [3, 6, 9]) for (const row of [-26.2, -24.2]) addDeskCol(r.x0 + col, row, otherDesks);
+  for (const col of [3, 6, 9]) for (const row of [-26.2, -24.2]) addDeskCol(rooms[0].x0 + col, row, otherDesks);
 
   const allDesks = [...g6Desks, ...otherDesks];
   const dtGeo = new THREE.BoxGeometry(1.16, 0.05, 0.5);
@@ -248,9 +248,89 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   const pp = portrait.clone();
   pp.position.set(po.x0 + 6, 2.6, A.z0 + W + 0.02);
   ctx.root.add(pp);
-  // teachers' room table
+  // teachers' room conference table, 11 chairs, tea samovar & warm cabinet
   const tr = rooms[4];
   boxMM(ctx, tr.x0 + 2, tr.x0 + 10, FLOOR, FLOOR + 0.78, -26.5, -24.5, M.woodLight);
+  // Samovar & tea cups on teachers' table
+  const samovar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.44, 12), M.metal);
+  samovar.position.set(tr.x0 + 6, FLOOR + 1.0, -25.5);
+  ctx.root.add(samovar);
+  // 11 lounge chairs matching TEACHER_LOUNGE_SEATS in Classroom6G.ts
+  const trSeatGeo = new THREE.BoxGeometry(0.46, 0.05, 0.44);
+  for (const cx of [10.8, 12.4, 14.0, 15.6, 17.2]) {
+    for (const cz of [-27.2, -23.8]) {
+      const ch = new THREE.Mesh(trSeatGeo, M.chairBlue);
+      ch.position.set(cx, FLOOR + 0.44, cz);
+      ctx.root.add(ch);
+    }
+  }
+  const eastChair = new THREE.Mesh(trSeatGeo, M.chairBlue);
+  eastChair.position.set(18.6, FLOOR + 0.44, -25.5);
+  ctx.root.add(eastChair);
+
+  // ---------------------------------------------------------------- Akıl Oyunları Sınıfı (rooms[1]: x -28..-16)
+  const mg = rooms[1];
+  const chessCenter = V(mg.x0 + 6, FLOOR, -25.4); // (-22, 0.6, -25.4)
+  // Wall banner
+  const mgBanner = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 1.1),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['AKIL OYUNLARI SINIFI', 'Satranç • Strateji • Zekâ Oyunları'], {
+        w: 960, h: 280, bg: '#1e3a5f', fg: '#f8fafc', border: '#f5c542',
+      }),
+      roughness: 0.6,
+    }),
+  );
+  mgBanner.position.set(mg.x0 + 6, 2.55, A.z0 + W + 0.03);
+  ctx.root.add(mgBanner);
+  // Centerpiece 3D Chess Table with procedural 8x8 board & 3D chess pieces
+  boxMM(ctx, chessCenter.x - 0.85, chessCenter.x + 0.85, FLOOR, FLOOR + 0.78, chessCenter.z - 0.85, chessCenter.z + 0.85, M.wood, { tag: 'chess-table' });
+  const boardTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const g = c.getContext('2d')!;
+    for (let r = 0; r < 8; r++) {
+      for (let col = 0; col < 8; col++) {
+        g.fillStyle = (r + col) % 2 === 0 ? '#f0d9b5' : '#8b5a2b';
+        g.fillRect(col * 32, r * 32, 32, 32);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const boardMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.12, 1.12),
+    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.45 }),
+  );
+  boardMesh.rotation.x = -Math.PI / 2;
+  boardMesh.position.set(chessCenter.x, FLOOR + 0.785, chessCenter.z);
+  ctx.root.add(boardMesh);
+  // 3D decorative chess pieces on the table (white & black ranks)
+  const wPieceMat = new THREE.MeshStandardMaterial({ color: '#f5f2ea', roughness: 0.35 });
+  const bPieceMat = new THREE.MeshStandardMaterial({ color: '#1e2026', roughness: 0.35 });
+  const pieceGeo = new THREE.CylinderGeometry(0.028, 0.042, 0.13, 8);
+  for (let col = 0; col < 8; col++) {
+    const px = chessCenter.x - 0.49 + col * 0.14;
+    for (const [rz, mat, hScale] of [
+      [-0.49, bPieceMat, 1.2],
+      [-0.35, bPieceMat, 0.85],
+      [0.35, wPieceMat, 0.85],
+      [0.49, wPieceMat, 1.2],
+    ] as const) {
+      const pm = new THREE.Mesh(pieceGeo, mat);
+      pm.scale.y = hScale;
+      pm.position.set(px, FLOOR + 0.785 + 0.065 * hScale, chessCenter.z + rz);
+      ctx.root.add(pm);
+    }
+  }
+  // Two chairs across the chess table + warm room light
+  for (const dz of [-1.25, 1.25]) {
+    boxMM(ctx, chessCenter.x - 0.24, chessCenter.x + 0.24, FLOOR, FLOOR + 0.46, chessCenter.z + dz - 0.22, chessCenter.z + dz + 0.22, M.chairBlue);
+  }
+  const mgLight = new THREE.PointLight(0xfff4df, 12, 18, 1.3);
+  mgLight.position.set(chessCenter.x, 3.5, chessCenter.z);
+  ctx.root.add(mgLight);
 
   // ---------------------------------------------------------------- upper floors (exterior shell)
   const shell = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, facade: THREE.Material, under: THREE.Material) => {
@@ -547,7 +627,8 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   // ---------------------------------------------------------------- zones
   ctx.zones.push(
     { id: 'office', label: 'Müdür Odası', minX: -16, maxX: -4, minZ: A.z0, maxZ: CZ, restricted: true, school: true },
-    { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 20, minZ: A.z0, maxZ: CZ, restricted: true, school: true },
+    { id: 'mind_games', label: 'Akıl Oyunları Sınıfı', minX: -28, maxX: -16, minZ: A.z0, maxZ: CZ, school: true },
+    { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 20, minZ: A.z0, maxZ: CZ, school: true },
     { id: '6g', label: '6-G Sınıfı', minX: -4, maxX: 8, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'kantin', label: 'Okul Kantini', minX: 20, maxX: 34, minZ: -21, maxZ: -10, school: true },
     { id: 'corridor', label: 'Koridor', minX: A.x0, maxX: A.x1, minZ: A.z0, maxZ: A.z1, school: true },
@@ -566,6 +647,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     teacherSpot: V(g6.x0 + 2.9, FLOOR, -28.5), // Active teacher beside left teacher desk & blackboard
     blackboard: dynamicBoard,
     kantin: V(27.4, FLOOR, -15.5), // Inside the walkable indoor Kantin counter!
+    chessTable: chessCenter,
     detention: V(-10, FLOOR, -18.8),
     pages: [V(-22, 0, -35.5), V(39.5, 0, -18), V(-40.5, 0, 21.5)],
     patrolPrincipal: [V(-10, 0, -8.2), V(-26, 0, -7.0), V(-22, 0, 12), V(-8, 0, 21), V(10, 0, 19), V(14, 0, -6)],

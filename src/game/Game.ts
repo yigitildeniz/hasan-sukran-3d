@@ -10,6 +10,7 @@ import { HeatSystem } from '../systems/HeatSystem';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ShopSystem } from '../systems/ShopSystem';
 import { SchoolSchedule, type ScheduleSnapshot } from '../systems/SchoolSchedule';
+import { StreetLifeSystem } from '../systems/StreetLife';
 import { SoundEngine } from '../systems/Audio';
 import { progressService } from '../services/firebase';
 import { Environment } from '../world/Environment';
@@ -27,6 +28,7 @@ import { Classroom6G } from '../entities/Classroom6G';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
+import { ChessGameModal } from '../ui/ChessGame';
 import { TouchControls } from '../ui/TouchControls';
 
 /**
@@ -50,6 +52,7 @@ export class Game {
   private friendlies: FriendlyNPC[] = [];
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
+  private streetLife: StreetLifeSystem;
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
@@ -57,6 +60,7 @@ export class Game {
   private audio = new SoundEngine();
   private hud: HUD;
   private modMenu: ModMenu;
+  private chessModal: ChessGameModal;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
 
@@ -205,10 +209,11 @@ export class Game {
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.syncScheduleVisuals(this.schedule.snapshot());
+    this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
 
     this.marketDuo = new MarketDuo(this.scene, this.world.collision, {
       onEnesSpotted: () => {
-        this.hud.showToast('Kardeşler Market Önü', 'Bir dakika... Enes Batur mu geçiyor?!', 'gold', 2.4);
+        this.hud.showToast('Kardeş Payı Market Önü', 'Bir dakika... Enes Batur mu geçiyor?!', 'gold', 2.4);
       },
       onNisaFreakout: () => {
         this.audio.pickup();
@@ -218,7 +223,7 @@ export class Game {
         this.audio.cameraShutter();
         this.hud.triggerPhotoMemory(
           'Nisa & Enes Batur Hatırası',
-          'Fotoğraf çekildi! Kardeşler Market önünde unutulmaz anı.',
+          'Fotoğraf çekildi! Kardeş Payı Market önünde unutulmaz anı.',
         );
       },
       onSequenceComplete: () => {
@@ -281,6 +286,25 @@ export class Game {
       },
     });
 
+    this.chessModal = new ChessGameModal(
+      hudHost,
+      (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+      () => this.audio.interact(),
+    );
+
     this.modMenu = new ModMenu(
       hudHost,
       [
@@ -288,7 +312,10 @@ export class Game {
         { id: 'shops-parking', label: 'Dükkanlar / Otopark' },
         { id: 'ataturk', label: 'Atatürk Köşesi' },
         { id: 'class-6g', label: '6-G Sınıfı' },
+        { id: 'teachers-room', label: 'Öğretmenler Odası' },
+        { id: 'mind-games', label: 'Akıl Oyunları (Satranç)' },
         { id: 'kantin', label: 'Okul Kantini' },
+        { id: 'mosque', label: 'Atakent Camii' },
         { id: 'park', label: 'Atakent Parkı' },
       ],
       {
@@ -358,7 +385,7 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (this.modMenu.open) {
+      if (this.modMenu.open || this.chessModal.open) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
         this.hud.setPaused(!locked, this.startedOnce, this.highScore);
@@ -444,7 +471,10 @@ export class Game {
       'shops-parking': { pos: new THREE.Vector3(73, 0, -4), yaw: -Math.PI / 2, label: 'Dükkanlar / Otopark' },
       ataturk: { pos: new THREE.Vector3(-22.2, 0, -6.2), yaw: 0, label: 'Atatürk Köşesi' },
       'class-6g': { pos: new THREE.Vector3(5.5, 0.6, -21.6), yaw: 0, label: '6-G Sınıfı' },
+      'teachers-room': { pos: new THREE.Vector3(10.4, 0.6, -22.2), yaw: 0, label: 'Öğretmenler Odası' },
+      'mind-games': { pos: new THREE.Vector3(-25.6, 0.6, -22.2), yaw: -Math.PI / 4, label: 'Akıl Oyunları (Satranç)' },
       kantin: { pos: new THREE.Vector3(23.5, 0.6, -15.5), yaw: -Math.PI / 2, label: 'Okul Kantini' },
+      mosque: { pos: this.atakentSpots.mosqueEntrance.clone(), yaw: Math.PI, label: 'Atakent Camii' },
       park: { pos: new THREE.Vector3(92, 0, 78), yaw: -Math.PI / 4, label: 'Atakent Parkı' },
     };
     const dest = targets[id];
@@ -547,7 +577,7 @@ export class Game {
       if (this.detentionLockTimer > 0) {
         this.detentionLockTimer -= dt;
       } else {
-        // Vehicle enter / exit
+        // Vehicle enter / exit (with explicit locked/non-drivable vehicle distinction!)
         const nearV = this.nearestVehicle();
         if (this.input.wasPressed('KeyF')) {
           if (this.player.vehicle) {
@@ -558,6 +588,12 @@ export class Game {
             this.player.enterVehicle(nearV, this.thirdPersonVehicle);
             this.audio.vehicleEnter(nearV.kind);
             this.hud.showToast(nearV.name, 'Sürmek için WASD · Fren: Space · Kamera: [V]', 'green', 2.4);
+          } else {
+            const lockedV = this.streetLife.getLockedVehicleNear(this.player.pos);
+            if (lockedV) {
+              this.audio.interact();
+              this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+            }
           }
         }
 
@@ -618,6 +654,27 @@ export class Game {
                 } else {
                   this.audio.interact();
                   this.hud.showToast('Okul Kantini', 'Tost & Ayran için ₺25 harçlık gerekiyor.', 'red', 2.8);
+                }
+              } else if (
+                !this.player.vehicle &&
+                Math.hypot(
+                  this.player.pos.x - this.schoolSpots.chessTable.x,
+                  this.player.pos.z - this.schoolSpots.chessTable.z,
+                ) <= 2.6
+              ) {
+                this.audio.interact();
+                this.chessModal.setOpen(true);
+              } else {
+                const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
+                if (pedReply) {
+                  this.audio.interact();
+                  this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                } else {
+                  const lockedV = this.streetLife.getLockedVehicleNear(this.player.pos);
+                  if (lockedV && !this.player.vehicle) {
+                    this.audio.interact();
+                    this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                  }
                 }
               }
             }
@@ -741,6 +798,7 @@ export class Game {
         }
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
+        this.streetLife.update(dt, this.player.pos);
         this.missions.update(this.elapsed, this.player.pos);
         if (this.shops.update(dt, this.elapsed)) {
           this.audio.boilBubble();
@@ -763,6 +821,7 @@ export class Game {
           : 'Atakent Mahallesi • Etimesgut';
 
     const nearV = this.player.vehicle ? null : this.nearestVehicle();
+    const lockedV = this.player.vehicle || nearV ? null : this.streetLife.getLockedVehicleNear(this.player.pos);
     const missionPrompt = this.missions.getInteractionPrompt(this.player.pos);
     const shopPrompt = missionPrompt ? null : this.shops.getPrompt(this.player.pos, !!this.player.vehicle);
     const duoPrompt =
@@ -780,11 +839,25 @@ export class Game {
             ) <= 3.2
           ? 'Okul Kantini: Tost & Ayran Al (₺25)'
           : null;
+    const chessPrompt =
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || this.player.vehicle
+        ? null
+        : Math.hypot(
+              this.player.pos.x - this.schoolSpots.chessTable.x,
+              this.player.pos.z - this.schoolSpots.chessTable.z,
+            ) <= 2.6
+          ? 'Satranç Oyna (Akıl Oyunları Sınıfı)'
+          : null;
+    const pedPrompt =
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || chessPrompt
+        ? null
+        : this.streetLife.getPedestrianPrompt(this.player.pos, !!this.player.vehicle);
     const shopState = this.shops.hudState();
-    const interactPrompt = missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt;
+    const interactPrompt =
+      missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt ?? chessPrompt ?? pedPrompt;
     const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
     this.touchControls.update({
-      active: this.input.locked && !this.modMenu.open,
+      active: this.input.locked && !this.modMenu.open && !this.chessModal.open,
       inVehicle: !!this.player.vehicle,
       hasInteract: !!interactPrompt,
       hasVehicle: !!nearV,
@@ -808,7 +881,9 @@ export class Game {
         ? `${this.player.vehicle.name} aracından in`
         : nearV
           ? `${nearV.name} sür`
-          : null,
+          : lockedV
+            ? `🔒 ${lockedV.name} (Binilemez)`
+            : null,
       npcs: this.authorities,
       vehicles: this.vehicles,
       time: this.elapsed,

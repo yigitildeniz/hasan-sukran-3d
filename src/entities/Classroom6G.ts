@@ -40,12 +40,56 @@ const COL_X = [-2.4, 1.8, 5.8] as const;
 const ROW_Z = [-27.2, -26.05, -24.9, -23.75, -22.6] as const;
 const FLOOR_Y = 0.6;
 
-// Waypoints out of 6-G right-corner door -> corridor -> main entrance stairs -> yard
+// Waypoints out of 6-G right-corner door -> corridor -> main entrance stairs -> yard / teachers' room
 const DOOR_IN = new THREE.Vector3(5.6, FLOOR_Y, -21.8);
 const CORRIDOR_G6 = new THREE.Vector3(5.6, FLOOR_Y, -18.6);
 const CORRIDOR_MAIN = new THREE.Vector3(-10.0, FLOOR_Y, -18.6);
 const ENTRANCE_OUT = new THREE.Vector3(-10.0, 0, -11.5);
 const KANTIN_DOOR = new THREE.Vector3(21.5, FLOOR_Y, -18.6);
+const TR_CORRIDOR = new THREE.Vector3(10.4, FLOOR_Y, -18.8);
+const TR_DOOR_IN = new THREE.Vector3(10.4, FLOOR_Y, -22.2);
+
+interface TeacherEntry {
+  id: TeacherId;
+  model: CharacterModel;
+  tag: THREE.Sprite;
+  pos: THREE.Vector3;
+  heading: number;
+  loungeSeat: THREE.Vector3;
+  loungeHeading: number;
+  path: THREE.Vector3[];
+  pathIdx: number;
+  mode: 'lounge' | 'to_class' | 'in_class' | 'to_lounge';
+}
+
+const TEACHER_IDS: TeacherId[] = [
+  'mihrican',
+  'semiha',
+  'derya',
+  'yasemin_d',
+  'yesim',
+  'fatma',
+  'ebruhan',
+  'yasemin_t',
+  'ergun',
+  'kemal',
+  'muharrem',
+];
+
+// 11 neat seats around the Öğretmenler Odası conference table (x: 10..18, z: -26.5..-24.5)
+const TEACHER_LOUNGE_SEATS: { pos: THREE.Vector3; heading: number }[] = [
+  { pos: new THREE.Vector3(10.8, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(12.4, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(14.0, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(15.6, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(17.2, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(10.8, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(12.4, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(14.0, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(15.6, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(17.2, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(18.6, FLOOR_Y, -25.5), heading: Math.PI / 2 },
+];
 
 function boy(top: string, hair: string, bottom = '#2b3445', accent?: string): CharacterLook {
   return {
@@ -127,7 +171,7 @@ const STUDENTS: StudentSpec[] = [
   { name: 'Miray', col: 2, row: 2, side: 'right', look: girl('#0d9488', '#231814'), tagColor: '#2dd4bf', line: 'Bende yedek kalem var Aysima, alabilirsin!', recessLine: 'Teneffüs zili çalınca herkes bahçeye döküldü!', recessGroup: 'yard' },
   { name: 'İhsan', col: 2, row: 3, side: 'left', look: boy('#24587a', '#1e1b18', '#2b303a', '#f5c542'), tagColor: '#60a5fa', line: 'Çınar, arkada Nisa yine Enes Batur hayalleri kuruyor!', recessLine: 'Çınar hadi bahçede ebelemece oynayalım!', recessGroup: 'yard' },
   { name: 'Çınar', col: 2, row: 3, side: 'right', look: boy('#475569', '#2b1e16', '#1f2937', '#38bdf8'), tagColor: '#38bdf8', line: 'Bırak İhsan, Enes Batur tişörtüyle çok mutlu görünüyor!', recessLine: 'Koşma İhsan, Bülent Hoca koridorda!', recessGroup: 'yard' },
-  { name: 'Nisa', col: 2, row: 4, side: 'center', look: girl('#1b1d24', '#141418', '#272a33', { scale: 0.88 }), tagColor: '#e11d48', line: 'İhsan, Çınar beni duydunuz! Çıkışta Kardeşler Market önüne gidiyoruz!', recessLine: 'Kantin tarafında biraz takılalım, belki Enes Batur yine geçer!', recessGroup: 'kantin' },
+  { name: 'Nisa', col: 2, row: 4, side: 'center', look: girl('#1b1d24', '#141418', '#272a33', { scale: 0.88 }), tagColor: '#e11d48', line: 'İhsan, Çınar beni duydunuz! Çıkışta Kardeş Payı Market önüne gidiyoruz!', recessLine: 'Kantin tarafında biraz takılalım, belki Enes Batur yine geçer!', recessGroup: 'kantin' },
 ];
 
 /**
@@ -140,10 +184,10 @@ export class Classroom6G {
   readonly teacherSpot: THREE.Vector3;
 
   private students: StudentEntry[] = [];
-  private teacherModels = new Map<TeacherId, { model: CharacterModel; tag: THREE.Sprite }>();
-  private activeTeacherId: TeacherId | null = null;
+  private teachers = new Map<TeacherId, TeacherEntry>();
   private activeSnap: ScheduleSnapshot | null = null;
   private teacherLineIdx = 0;
+  private initializedTeachers = false;
 
   private speechBubble: THREE.Sprite;
   private bubbleTimer = 0;
@@ -223,6 +267,49 @@ export class Classroom6G {
     this.speechBubble.visible = false;
     this.root.add(this.speechBubble);
 
+    // Spawn all 11 gender-accurate teachers in Öğretmenler Odası (active teacher moves to 6-G!)
+    TEACHER_IDS.forEach((id, idx) => {
+      const def = TEACHERS[id];
+      const seat = TEACHER_LOUNGE_SEATS[idx % TEACHER_LOUNGE_SEATS.length];
+      const model = new CharacterModel(def.look);
+      model.root.position.copy(seat.pos);
+      model.root.rotation.y = seat.heading;
+      model.update(0.016, 0, { sit: true });
+      model.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.castShadow = false;
+          m.receiveShadow = true;
+        }
+      });
+
+      const tag = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: nameTagTexture(def.name, def.subjectLabel, def.accent),
+          transparent: true,
+          depthTest: false,
+        }),
+      );
+      tag.scale.set(1.55, 0.36, 1);
+      tag.position.set(0, 2.05, 0);
+      tag.visible = false;
+      model.root.add(tag);
+      this.root.add(model.root);
+
+      this.teachers.set(id, {
+        id,
+        model,
+        tag,
+        pos: seat.pos.clone(),
+        heading: seat.heading,
+        loungeSeat: seat.pos.clone(),
+        loungeHeading: seat.heading,
+        path: [],
+        pathIdx: 0,
+        mode: 'lounge',
+      });
+    });
+
     scene.add(this.root);
   }
 
@@ -262,41 +349,49 @@ export class Classroom6G {
     this.activeSnap = snap;
     this.isRecess = snap.isRecess;
 
-    // 1) Swap active teacher model (lazy-created, gender-accurate!)
+    // 1) Coordinate all 11 teachers between Öğretmenler Odası and 6-G classroom!
     const nextTeacherId = snap.teacher.id;
-    if (this.activeTeacherId && this.activeTeacherId !== nextTeacherId) {
-      const prev = this.teacherModels.get(this.activeTeacherId);
-      if (prev) prev.model.root.visible = false;
-    }
+    const nextTeacher = this.teachers.get(nextTeacherId);
 
-    let entry = this.teacherModels.get(nextTeacherId);
-    if (!entry) {
-      const def = TEACHERS[nextTeacherId];
-      const model = new CharacterModel(def.look);
-      model.root.position.copy(this.teacherSpot);
-      model.root.rotation.y = Math.PI; // facing class (+Z)
-      const tag = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: nameTagTexture(def.name, `${snap.course.code} • ${snap.course.name}`, def.accent),
-          transparent: true,
-          depthTest: false,
-        }),
-      );
-      tag.scale.set(1.75, 0.42, 1);
-      tag.position.set(0, 2.15, 0);
-      model.root.add(tag);
-      this.root.add(model.root);
-      entry = { model, tag };
-      this.teacherModels.set(nextTeacherId, entry);
+    if (!this.initializedTeachers) {
+      this.initializedTeachers = true;
+      if (nextTeacher && !snap.isRecess) {
+        nextTeacher.pos.copy(this.teacherSpot);
+        nextTeacher.heading = Math.PI;
+        nextTeacher.model.root.position.copy(this.teacherSpot);
+        nextTeacher.model.root.rotation.y = Math.PI;
+        nextTeacher.mode = 'in_class';
+        nextTeacher.path = [];
+        nextTeacher.pathIdx = 0;
+        this.updateTeacherTag(nextTeacher, `${snap.course.code} • ${snap.course.name}`);
+      }
     } else {
-      const def = TEACHERS[nextTeacherId];
-      const mat = entry.tag.material as THREE.SpriteMaterial;
-      mat.map?.dispose();
-      mat.map = nameTagTexture(def.name, `${snap.course.code} • ${snap.course.name}`, def.accent);
-      mat.needsUpdate = true;
+      // Send any teacher who shouldn't be in 6-G back to Öğretmenler Odası
+      for (const t of this.teachers.values()) {
+        const shouldTeach = !snap.isRecess && t.id === nextTeacherId;
+        if (!shouldTeach && (t.mode === 'in_class' || t.mode === 'to_class')) {
+          t.mode = 'to_lounge';
+          t.path =
+            t.pos.z < -20.5 && t.pos.x < 8
+              ? [DOOR_IN, CORRIDOR_G6, TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat]
+              : [TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat];
+          t.pathIdx = 0;
+          this.updateTeacherTag(t, TEACHERS[t.id].subjectLabel);
+        }
+      }
+      // Dispatch active period's teacher from Öğretmenler Odası to 6-G!
+      if (nextTeacher && !snap.isRecess) {
+        this.updateTeacherTag(nextTeacher, `${snap.course.code} • ${snap.course.name}`);
+        if (nextTeacher.mode !== 'in_class' && nextTeacher.mode !== 'to_class') {
+          nextTeacher.mode = 'to_class';
+          nextTeacher.path =
+            nextTeacher.pos.x > 8 && nextTeacher.pos.z < -20.5
+              ? [TR_DOOR_IN, TR_CORRIDOR, CORRIDOR_G6, DOOR_IN, this.teacherSpot]
+              : [CORRIDOR_G6, DOOR_IN, this.teacherSpot];
+          nextTeacher.pathIdx = 0;
+        }
+      }
     }
-    entry.model.root.visible = !snap.isRecess;
-    this.activeTeacherId = nextTeacherId;
 
     // 2) Dispatch students out with staggered delays & corridor lanes so they never bunch up
     if (recessChanged) {
@@ -366,15 +461,36 @@ export class Classroom6G {
     return best;
   }
 
-  private nearActiveTeacher(playerPos: THREE.Vector3): boolean {
-    if (this.isRecess || !this.activeSnap) return false;
-    return Math.hypot(playerPos.x - this.teacherSpot.x, playerPos.z - this.teacherSpot.z) <= 3.2;
+  private updateTeacherTag(t: TeacherEntry, roleText: string): void {
+    const def = TEACHERS[t.id];
+    const mat = t.tag.material as THREE.SpriteMaterial;
+    mat.map?.dispose();
+    mat.map = nameTagTexture(def.name, roleText, def.accent);
+    mat.needsUpdate = true;
+  }
+
+  private nearestTeacher(playerPos: THREE.Vector3): TeacherEntry | null {
+    let best: TeacherEntry | null = null;
+    let bestD = 3.1;
+    for (const t of this.teachers.values()) {
+      const d = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
+      if (d < bestD && Math.abs(playerPos.y - t.pos.y) < 1.3) {
+        bestD = d;
+        best = t;
+      }
+    }
+    return best;
   }
 
   getPrompt(playerPos: THREE.Vector3, inVehicle: boolean): string | null {
     if (inVehicle) return null;
-    if (this.nearActiveTeacher(playerPos) && this.activeSnap) {
-      return `${this.activeSnap.teacher.name} (${this.activeSnap.course.code} — Dersi Dinle)`;
+    const t = this.nearestTeacher(playerPos);
+    if (t) {
+      const def = TEACHERS[t.id];
+      if (t.mode === 'in_class' && this.activeSnap && t.id === this.activeSnap.teacher.id) {
+        return `${def.name} (${this.activeSnap.course.code} — Dersi Dinle)`;
+      }
+      return `${def.name} ile konuş (${t.mode === 'lounge' ? 'Öğretmenler Odası' : 'Koridor'})`;
     }
     const s = this.nearestStudent(playerPos);
     return s ? `${s.name} ile konuş` : null;
@@ -383,12 +499,24 @@ export class Classroom6G {
   tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): { speaker: string; line: string; isTeacher: boolean } | null {
     if (inVehicle) return null;
 
-    if (this.nearActiveTeacher(playerPos) && this.activeSnap) {
-      const { teacher, course } = this.activeSnap;
-      const line = course.teacherLines[this.teacherLineIdx % course.teacherLines.length];
-      this.teacherLineIdx += 1;
-      this.showBubble(teacher.name, line, teacher.accent, new THREE.Vector3(this.teacherSpot.x, this.teacherSpot.y + 2.4, this.teacherSpot.z));
-      return { speaker: `${teacher.name} (${course.code} • ${course.name})`, line, isTeacher: true };
+    const t = this.nearestTeacher(playerPos);
+    if (t) {
+      const def = TEACHERS[t.id];
+      if (t.mode === 'in_class' && this.activeSnap && t.id === this.activeSnap.teacher.id) {
+        const { course } = this.activeSnap;
+        const line = course.teacherLines[this.teacherLineIdx % course.teacherLines.length];
+        this.teacherLineIdx += 1;
+        this.showBubble(def.name, line, def.accent, new THREE.Vector3(t.pos.x, t.pos.y + 2.35, t.pos.z));
+        return { speaker: `${def.name} (${course.code} • ${course.name})`, line, isTeacher: true };
+      }
+      const line =
+        t.mode === 'to_class'
+          ? `Ders zili çaldı çocuklar, 6-G sınıfına geçiyorum!`
+          : t.mode === 'to_lounge'
+            ? `Güzel bir dersti, şimdi Öğretmenler Odası’nda kısa bir mola!`
+            : `Merhaba! ${def.subjectLabel} dersine hazırlanıyorum, Öğretmenler Odası’nda çay molasındayız.`;
+      this.showBubble(def.name, line, def.accent, new THREE.Vector3(t.pos.x, t.pos.y + 2.2, t.pos.z));
+      return { speaker: `${def.name} (${def.subjectLabel})`, line, isTeacher: true };
     }
 
     const s = this.nearestStudent(playerPos);
@@ -418,12 +546,47 @@ export class Classroom6G {
     this.root.visible = schoolDist < 105;
     if (!this.root.visible) return;
 
-    // Active teacher subtle idle animation
-    if (this.activeTeacherId && !this.isRecess) {
-      const entry = this.teacherModels.get(this.activeTeacherId);
-      if (entry) {
-        const td = Math.hypot(playerPos.x - this.teacherSpot.x, playerPos.z - this.teacherSpot.z);
-        entry.model.update(dt, 0, { wave: td < 5.5 && td > 1.8 });
+    // Update all 11 teachers (walking between Öğretmenler Odası and 6-G, sitting in lounge, teaching in 6-G)
+    for (const t of this.teachers.values()) {
+      const td = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
+      t.tag.visible = td < 4.5 && !(this.speechBubble.visible && td < 2.2);
+
+      if (t.pathIdx < t.path.length) {
+        const target = t.path[t.pathIdx];
+        const dx = target.x - t.pos.x;
+        const dz = target.z - t.pos.z;
+        const d = Math.hypot(dx, dz);
+        const spd = 3.1;
+        if (d < 0.32) {
+          t.pos.copy(target);
+          t.pathIdx += 1;
+          if (t.pathIdx >= t.path.length) {
+            if (t.mode === 'to_class') {
+              t.mode = 'in_class';
+              t.heading = Math.PI;
+              t.model.root.rotation.y = Math.PI;
+            } else if (t.mode === 'to_lounge') {
+              t.mode = 'lounge';
+              t.heading = t.loungeHeading;
+              t.model.root.rotation.y = t.loungeHeading;
+            }
+          }
+        } else {
+          const step = Math.min(d, spd * dt);
+          t.pos.x += (dx / d) * step;
+          t.pos.z += (dz / d) * step;
+          t.heading = Math.atan2(-dx, -dz);
+          t.model.root.position.copy(t.pos);
+          t.model.root.rotation.y = t.heading;
+          if (td < 50) t.model.update(dt, spd, {});
+        }
+      } else if (t.mode === 'lounge') {
+        t.model.root.position.copy(t.loungeSeat);
+        t.model.root.rotation.y = t.loungeHeading;
+        if (td < 32) t.model.update(dt, 0, { sit: true });
+      } else {
+        t.model.root.position.copy(t.pos);
+        if (td < 32) t.model.update(dt, 0, { wave: td < 5.5 && td > 1.8 });
       }
     }
 

@@ -28,7 +28,7 @@ const DIALOGUES: DialoguePair[] = [
     nisa: 'Az önceki fotoğrafı hâlâ inanamadan izliyorum!',
   },
   {
-    zumra: 'Kardeşler Market’in bütün noodle stoğu benim!',
+    zumra: 'Kardeş Payı Market’in bütün noodle stoğu benim!',
     nisa: 'Enes Batur’a abone oldun mu? Ben tüm videolarını izledim!',
   },
 ];
@@ -36,7 +36,7 @@ const DIALOGUES: DialoguePair[] = [
 type EnesPhase = 'idle' | 'approach' | 'freakout' | 'photo' | 'depart' | 'done';
 
 /**
- * Two outdoor chairs in front of Kardeşler Market's entrance with Zümra and Nisa,
+ * Two outdoor chairs in front of Kardeş Payı Market's entrance with Zümra and Nisa,
  * plus the one-time "Enes Batur walk-by + Nisa freakout + photo flash" special event:
  * - Zümra: shorter than Nisa, slim/slender build, light-blonde long hair, green eyes,
  *   freckles, continuous delta-based noodle-eating animation.

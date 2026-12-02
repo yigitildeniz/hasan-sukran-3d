@@ -43,7 +43,7 @@ const MOSQUE_PLAZA = new THREE.Vector3(-102, 0, 76);
  * 10-mission chained campaign across Hasan Şükran Saruhan Ortaokulu, 6-G classroom
  * (Sefa, active teacher/blackboard, Lena & Betül, İhsan & Çınar), DUYURULAR board,
  * Atatürk Köşesi, indoor Okul Kantini, basketball court, Aktaş Kırtasiye,
- * Kardeşler Market (Zümra & Nisa + Enes Batur cameo + Kettle Noodle), Simit delivery,
+ * Kardeş Payı Market (Zümra & Nisa + Enes Batur cameo + Kettle Noodle), Simit delivery,
  * and Atakent / Etimesgut neighborhood driving.
  */
 export class MissionSystem {
@@ -139,7 +139,7 @@ export class MissionSystem {
       ['6-G Arkadaşları ve Basket Sahası', 250],
       ['Kayıp Sınav Kâğıtları', 350],
       ['Aktaş Kırtasiye Alışverişi', 250],
-      ['Kardeşler Market ve Sıcak Noodle', 400],
+      ['Kardeş Payı Market ve Sıcak Noodle', 400],
       ['Atakent Simit Operasyonu', 450],
       ['Etimesgut Mahalle Turu', 500],
     ];
@@ -286,16 +286,16 @@ export class MissionSystem {
         break;
       }
 
-      case 7: // Kardeşler Market, Zümra & Nisa ve Sıcak Noodle
+      case 7: // Kardeş Payı Market, Zümra & Nisa ve Sıcak Noodle
         this.targetColor = '#f97316';
         if (this.step === 0) {
           this.activeTarget = MARKET_DUO_POS;
-          this.interactLabel = 'Kardeşler Market önündeki Zümra & Nisa ile konuş';
+          this.interactLabel = 'Kardeş Payı Market önündeki Zümra & Nisa ile konuş';
           this.interactPos = MARKET_DUO_POS;
           this.interactRadius = 3.8;
         } else if (this.step === 1) {
           this.activeTarget = this.atakent.commercial.noodleShelf;
-          this.interactLabel = 'Kardeşler Market Noodle Rafı’ndan bardak noodle al';
+          this.interactLabel = 'Kardeş Payı Market Noodle Rafı’ndan bardak noodle al';
           this.interactPos = this.atakent.commercial.noodleShelf;
           this.interactRadius = 3.4;
         } else {
@@ -463,7 +463,7 @@ export class MissionSystem {
         this.step = 1;
         this.score += 100;
         this.cb.onPickup();
-        this.cb.onToast('Zümra & Nisa ile Görüştün', 'Şimdi Kardeşler Market içindeki Noodle Rafı’ndan noodle al!', 'gold');
+        this.cb.onToast('Zümra & Nisa ile Görüştün', 'Şimdi Kardeş Payı Market içindeki Noodle Rafı’ndan noodle al!', 'gold');
         this.refreshTarget();
         return true;
       }
@@ -475,7 +475,7 @@ export class MissionSystem {
         this.refreshTarget();
         return true;
       }
-      this.completeMission('Kardeşler Market ve Sıcak Noodle', 400);
+      this.completeMission('Kardeş Payı Market ve Sıcak Noodle', 400);
       this.setupMission(8);
       return true;
     }
@@ -668,7 +668,7 @@ export class MissionSystem {
       case 7:
         return {
           index: idx, total: TOTAL_MISSIONS,
-          title: 'Kardeşler Market & Noodle',
+          title: 'Kardeş Payı Market & Noodle',
           objective:
             this.step === 0
               ? 'Market önündeki Zümra & Nisa ile konuş [E]'

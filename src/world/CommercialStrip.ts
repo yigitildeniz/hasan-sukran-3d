@@ -33,7 +33,7 @@ export interface CommercialSpots {
  * - Left-to-right ground-floor shops facing the school / parking lot (-X):
  *   1) Aktaş Kırtasiye (walkable interior, buyable stationery items)
  *   2) Manav & Kasap (rich produce & butcher storefront, view-only / non-purchasable)
- *   3) Kardeşler Market (walkable interior, buy noodle + hot-water kettle station)
+ *   3) Kardeş Payı Market (walkable interior, buy noodle + hot-water kettle station)
  */
 export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   const M = materials();
@@ -305,7 +305,7 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   ctx.root.add(closedNote);
 
   // =================================================================
-  // SHOP 3 (RIGHT, z: +2..+18): KARDEŞLER MARKET — Walkable + Noodle + Kettle
+  // SHOP 3 (RIGHT, z: +2..+18): KARDEŞ PAYI MARKET — Walkable + Noodle + Kettle
   // =================================================================
   const mDoorZ0 = 8.2;
   const mDoorZ1 = 11.8; // 3.6 m wide clear open entrance!
@@ -314,11 +314,11 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   buildShopFrontSegment(ctx, BX0, mDoorZ1, BZ1 - W, GF_H, '#b81d2c');
   boxMM(ctx, BX0, BX0 + W, 3.1, GF_H, mDoorZ0, mDoorZ1, M.metalDark, { collide: false });
 
-  // Kardeşler Market signboard
+  // Kardeş Payı Market signboard
   const marketSign = new THREE.Mesh(
     new THREE.PlaneGeometry(15.2, 0.92),
     new THREE.MeshStandardMaterial({
-      map: signTexture(['KARDEŞLER MARKET', 'Gıda • İçecek • Sıcak Noodle Köşesi'], {
+      map: signTexture(['KARDEŞ PAYI MARKET', 'Gıda • İçecek • Sıcak Noodle Köşesi'], {
         w: 1200, h: 150, bg: '#c8102e', fg: '#ffffff', border: '#ffd166',
       }),
       emissive: '#38050d',
@@ -329,7 +329,7 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   marketSign.rotation.y = -Math.PI / 2;
   ctx.root.add(marketSign);
 
-  // Lighting inside Kardeşler Market
+  // Lighting inside Kardeş Payı Market
   const marketLight = new THREE.PointLight(0xfff7ea, 16, 22, 1.3);
   marketLight.position.set(93.5, 3.6, 10);
   ctx.root.add(marketLight);
@@ -469,7 +469,7 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   ctx.zones.push(
     { id: 'kirtasiye', label: 'Aktaş Kırtasiye', minX: BX0, maxX: BX1, minZ: BZ0, maxZ: -14 },
     { id: 'manav_kasap', label: 'Manav & Kasap', minX: 82, maxX: BX1, minZ: -14, maxZ: 2 },
-    { id: 'kardesler', label: 'Kardeşler Market', minX: BX0, maxX: BX1, minZ: 2, maxZ: BZ1 },
+    { id: 'kardesler', label: 'Kardeş Payı Market', minX: BX0, maxX: BX1, minZ: 2, maxZ: BZ1 },
     { id: 'otopark', label: 'Dükkan Önü Otopark', minX: 62, maxX: 86, minZ: -32, maxZ: 22 },
   );
 
