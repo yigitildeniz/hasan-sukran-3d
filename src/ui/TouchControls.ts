@@ -94,7 +94,7 @@ export class TouchControls {
   }
 
   private bindJoystick(): void {
-    const maxR = 42;
+    const maxR = 54;
     const updateStick = (clientX: number, clientY: number) => {
       const dx = clientX - this.joyCenterX;
       const dy = clientY - this.joyCenterY;

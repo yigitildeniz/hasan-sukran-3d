@@ -107,7 +107,7 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     id: 'fatma',
     name: 'Fatma Doğan',
     gender: 'female',
-    subjectLabel: 'Yabancı Dil (İngilizce)',
+    subjectLabel: 'İngilizce',
     accent: '#a78bfa',
     look: {
       skin: '#e6ba9c', hair: '#2a1b14', hairStyle: 'long', top: '#3b4e8c', topStyle: 'jacket',
@@ -197,7 +197,7 @@ export const COURSES: Record<string, CourseDef> = {
       'Sıra arkadaşınızla birlikte problemi tartışabilirsiniz, sessizce!',
       'Harika çözüm! Günlük hayattan örneklerle pekiştiriyoruz.',
     ],
-    studentReaction: 'MAT/B6 problem soruları eğlenceli, sıra arkadaşımla çözüyoruz!',
+    studentReaction: 'Matematik Uygulamaları problem soruları eğlenceli, sıra arkadaşımla çözüyoruz!',
   },
   REH6: {
     code: 'REH6',
@@ -285,7 +285,7 @@ export const COURSES: Record<string, CourseDef> = {
   },
   YD6: {
     code: 'YD6',
-    name: 'Yabancı Dil (İngilizce)',
+    name: 'İngilizce',
     teacherId: 'fatma',
     boardLines: ['Unit 4: Weather & Emotions', 'Present Continuous: I am studying!', 'Dialogue Practice: At the Market'],
     teacherLines: [

@@ -455,7 +455,15 @@ html, body, #app {
 }
 
 .prompt-pill[data-prompt="e"] {
-  border-color: rgba(245, 197, 66, 0.48);
+  border-color: rgba(245, 197, 66, 0.55);
+}
+
+.prompt-pill[data-prompt="f"] {
+  border-color: rgba(87, 211, 140, 0.58);
+}
+
+.prompt-pill[data-prompt="q"] {
+  border-color: rgba(255, 123, 84, 0.55);
 }
 
 .prompt-pill:active {
@@ -1444,19 +1452,19 @@ html, body, #app {
 
 .touch-mini-row {
   display: flex;
-  gap: 6px;
+  gap: 10px;
   pointer-events: auto;
 }
 
 .touch-mini {
-  padding: 5px 10px;
+  padding: 9px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(11, 14, 20, 0.66);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(11, 14, 20, 0.72);
   backdrop-filter: blur(8px);
   color: #eef2f8;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -1468,11 +1476,11 @@ html, body, #app {
 
 .joy-base {
   position: relative;
-  width: 96px;
-  height: 96px;
+  width: 128px;
+  height: 128px;
   border-radius: 50%;
-  background: rgba(11, 14, 20, 0.48);
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(11, 14, 20, 0.52);
+  border: 2px solid rgba(255, 255, 255, 0.28);
   backdrop-filter: blur(8px);
   pointer-events: auto;
   display: flex;
@@ -1482,21 +1490,21 @@ html, body, #app {
 }
 
 .joy-knob {
-  width: 40px;
-  height: 40px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   pointer-events: none;
 }
 
 .touch-right {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
+  right: max(14px, env(safe-area-inset-right));
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px);
   display: grid;
-  grid-template-columns: repeat(2, 50px);
-  gap: 10px;
+  grid-template-columns: repeat(2, 64px);
+  gap: 14px;
   align-items: end;
   justify-items: end;
   pointer-events: auto;
@@ -1504,14 +1512,14 @@ html, body, #app {
 }
 
 .touch-btn {
-  width: 50px;
-  height: 50px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.26);
-  background: rgba(11, 14, 20, 0.66);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(11, 14, 20, 0.72);
   backdrop-filter: blur(8px);
   color: #fff;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   display: flex;
   flex-direction: column;
@@ -1523,10 +1531,10 @@ html, body, #app {
 }
 
 .touch-btn span {
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
-  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.86);
+  margin-top: 2px;
 }
 
 .touch-btn.hidden {
@@ -1753,18 +1761,18 @@ html, body, #app {
     display: none;
   }
 
-  /* Prompts cleanly centered above joystick & action buttons (lifted clear of bottom badges/watermarks) */
+  /* Prompts cleanly centered above enlarged joystick & action buttons */
   .prompt-stack {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 194px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 236px);
     width: calc(100vw - 20px);
     max-width: 340px;
-    gap: 5px;
+    gap: 6px;
     z-index: 29;
   }
 
   .prompt-pill {
-    padding: 6px 12px;
-    font-size: 11.5px;
+    padding: 8px 14px;
+    font-size: 12.5px;
     max-width: calc(100vw - 20px);
     white-space: nowrap;
     overflow: hidden;
@@ -1779,7 +1787,7 @@ html, body, #app {
   /* Toasts cleanly positioned above prompts in the lower-middle open area so top HUD is never covered */
   .toast-box {
     top: auto;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 250px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 298px);
     transform: translateX(-50%) translateY(10px);
     min-width: 190px;
     max-width: calc(100vw - 20px);

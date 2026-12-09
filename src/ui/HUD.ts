@@ -140,8 +140,8 @@ export class HUD {
             <span class="weather-pill" title="Hava Durumunu Değiştir (H)">☀️</span>
             <span class="time-scale-pill">1x [T]</span>
           </div>
-          <div class="schedule-lesson">MAT6 • Matematik</div>
-          <div class="schedule-teacher">Öğrt. Mihrican</div>
+          <div class="schedule-lesson">Matematik</div>
+          <div class="schedule-teacher">Mihrican</div>
         </div>
         <div class="hud-panel bag-card">
           <div class="bag-row">
@@ -405,10 +405,10 @@ export class HUD {
     this.schedLessonEl.classList.toggle('recess', sc.isRecess);
     if (sc.isRecess) {
       this.schedLessonEl.textContent = `🔔 TENEFFÜS (${sc.minutesLeft} dk)`;
-      this.schedTeacherEl.textContent = `Sonraki: ${sc.nextCourse.code} • ${sc.nextCourse.name}`;
+      this.schedTeacherEl.textContent = `Sonraki: ${sc.nextCourse.name}`;
     } else {
-      this.schedLessonEl.textContent = `${sc.course.code} • ${sc.course.name}`;
-      this.schedTeacherEl.textContent = `Öğrt. ${sc.teacher.name} (${sc.minutesLeft} dk)`;
+      this.schedLessonEl.textContent = sc.course.name;
+      this.schedTeacherEl.textContent = `${sc.teacher.name} (${sc.minutesLeft} dk)`;
     }
 
     // Shop / pocket money / noodle kettle status

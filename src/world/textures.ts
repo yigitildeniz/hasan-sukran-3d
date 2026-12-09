@@ -373,8 +373,8 @@ export function createDynamicBlackboard(): DynamicBlackboard {
   };
 
   draw(
-    '6-G  •  MAT6 — Matematik',
-    'Öğrt. Mihrican',
+    '6-G  •  Matematik',
+    'Mihrican',
     ['1) Kesirler: 3/4 + 1/8 = 7/8', '2) Denklem: 2x + 6 = 14  →  x = 4', 'Ödev: Ders Kitabı s. 112 (1–10)'],
   );
 

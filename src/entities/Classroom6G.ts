@@ -363,7 +363,7 @@ export class Classroom6G {
         nextTeacher.mode = 'in_class';
         nextTeacher.path = [];
         nextTeacher.pathIdx = 0;
-        this.updateTeacherTag(nextTeacher, `${snap.course.code} • ${snap.course.name}`);
+        this.updateTeacherTag(nextTeacher, snap.course.name);
       }
     } else {
       // Send any teacher who shouldn't be in 6-G back to Öğretmenler Odası
@@ -381,7 +381,7 @@ export class Classroom6G {
       }
       // Dispatch active period's teacher from Öğretmenler Odası to 6-G!
       if (nextTeacher && !snap.isRecess) {
-        this.updateTeacherTag(nextTeacher, `${snap.course.code} • ${snap.course.name}`);
+        this.updateTeacherTag(nextTeacher, snap.course.name);
         if (nextTeacher.mode !== 'in_class' && nextTeacher.mode !== 'to_class') {
           nextTeacher.mode = 'to_class';
           nextTeacher.path =
@@ -488,7 +488,7 @@ export class Classroom6G {
     if (t) {
       const def = TEACHERS[t.id];
       if (t.mode === 'in_class' && this.activeSnap && t.id === this.activeSnap.teacher.id) {
-        return `${def.name} (${this.activeSnap.course.code} — Dersi Dinle)`;
+        return `${def.name} (${this.activeSnap.course.name} — Dersi Dinle)`;
       }
       return `${def.name} ile konuş (${t.mode === 'lounge' ? 'Öğretmenler Odası' : 'Koridor'})`;
     }
@@ -507,7 +507,7 @@ export class Classroom6G {
         const line = course.teacherLines[this.teacherLineIdx % course.teacherLines.length];
         this.teacherLineIdx += 1;
         this.showBubble(def.name, line, def.accent, new THREE.Vector3(t.pos.x, t.pos.y + 2.35, t.pos.z));
-        return { speaker: `${def.name} (${course.code} • ${course.name})`, line, isTeacher: true };
+        return { speaker: `${def.name} (${course.name})`, line, isTeacher: true };
       }
       const line =
         t.mode === 'to_class'

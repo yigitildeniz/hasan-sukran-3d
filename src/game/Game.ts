@@ -653,14 +653,14 @@ export class Game {
         `${snap.dayName} ${snap.timeText}`,
         [
           'Öğrenciler bahçe, koridor ve kantinde teneffüste!',
-          `Sonraki Ders: ${snap.nextCourse.code} — ${snap.nextCourse.name}`,
+          `Sonraki Ders: ${snap.nextCourse.name}`,
           'Zil çalınca herkes 6-G sırasına dönecek.',
         ],
       );
     } else {
       this.schoolSpots.blackboard.draw(
-        `6-G  •  ${snap.course.code} — ${snap.course.name}`,
-        `Öğrt. ${snap.teacher.name}`,
+        `6-G  •  ${snap.course.name}`,
+        snap.teacher.name,
         snap.course.boardLines,
       );
     }
@@ -674,14 +674,14 @@ export class Game {
       this.audio.schoolBell();
       this.hud.showToast(
         '🔔 Teneffüs Zili Çaldı!',
-        `6-G bahçeye ve kantine çıkıyor · Sonraki ders: ${snap.nextCourse.code}`,
+        `6-G bahçeye ve kantine çıkıyor · Sonraki ders: ${snap.nextCourse.name}`,
         'green',
         4.2,
       );
     } else if (tick.bellRang === 'lesson') {
       this.audio.schoolBell();
       this.hud.showToast(
-        `🔔 Ders Başladı: ${snap.course.code} — ${snap.course.name}`,
+        `🔔 Ders Başladı: ${snap.course.name}`,
         `Öğretmen: ${snap.teacher.name} · Öğrenciler 6-G’ye dönüyor!`,
         'gold',
         4.4,
