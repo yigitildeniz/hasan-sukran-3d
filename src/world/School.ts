@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { materials } from './materials';
-import { createDynamicBlackboard, facadeTextures, flagTexture, signTexture, worldUVBox, yardTexture, type DynamicBlackboard } from './textures';
+import { createDynamicBlackboard, flagTexture, signTexture, worldUVBox, yardTexture, type DynamicBlackboard } from './textures';
 import { boxMM, groundPlane, type WorldContext } from './types';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -547,7 +547,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   boxMM(ctx, doorA.x0 + 0.1, doorA.x1 - 0.1, 3.08, GF_TOP - 0.006, A.z1 - 0.17, A.z1 - 0.13, M.glass, { collide: false, cast: false });
   // signage
   const signMat = new THREE.MeshStandardMaterial({
-    map: signTexture(['HASAN ŞÜKRAN SARUHAN ORTAOKULU', '6–8. SINIFLAR ANA BİNASI • ATAKENT / ETİMESGUT'], { w: 1400, h: 220, bg: '#f6f2e8', fg: '#16326b', border: '#16326b' }),
+    map: signTexture(['HASAN ŞÜKRAN SARUHAN ORTAOKULU', 'ATAKENT MAH. • ETİMESGUT / ANKARA'], { w: 1400, h: 220, bg: '#f6f2e8', fg: '#16326b', border: '#16326b' }),
     roughness: 0.4,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -567,84 +567,6 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   );
   mebSign.position.set((E.x0 + E.x1) / 2, GF_TOP + 0.15, -12.17);
   ctx.root.add(mebSign);
-
-  // ---------------------------------------------------------------- 5. Sınıflar Bloğu (Separate compact 2-storey building)
-  // Positioned cleanly in the front-east yard (x: 19.5..35.0, z: 14.5..23.0), clear of Wing B (z <= 12),
-  // main walkway, assembly lines, basketball court, Atatürk Köşesi and patrol lanes.
-  {
-    const B5 = { x0: 19.5, x1: 35.0, z0: 14.5, z1: 23.0 };
-    const b5W = B5.x1 - B5.x0;
-    const b5D = B5.z1 - B5.z0;
-    const b5Cx = (B5.x0 + B5.x1) / 2;
-    const b5Cz = (B5.z0 + B5.z1) / 2;
-    const bandH = 2.2;
-    const upperTop = 7.0;
-
-    // Terracotta-red lower band (alt kuşak) with world-scaled brick UVs
-    const b5LowerMat = M.brick;
-    boxMM(ctx, B5.x0, B5.x1, 0, bandH, B5.z0, B5.z1, b5LowerMat, { tag: 'block-5th' }, worldUVBox(b5W, bandH, b5D, 2.2, 2.2));
-
-    // Light beige upper facade (açık bej cephe) with crisp framed windows
-    const [b5Map, b5Rough] = facadeTextures('block-5th-beige', {
-      wall: '#efe5d1',
-      wallDark: '#cbbca0',
-      frame: '#f8f6f0',
-      win: [0.22, 0.2, 0.78, 0.74],
-      band: '#d8c9ae',
-    });
-    const b5UpperMat = new THREE.MeshStandardMaterial({
-      map: b5Map,
-      roughnessMap: b5Rough,
-      roughness: 1,
-      metalness: 0.03,
-    });
-    boxMM(
-      ctx,
-      B5.x0,
-      B5.x1,
-      bandH + 0.004,
-      upperTop,
-      B5.z0,
-      B5.z1,
-      [b5UpperMat, b5UpperMat, M.roof, M.ceiling, b5UpperMat, b5UpperMat],
-      { collide: false },
-      worldUVBox(b5W, upperTop - bandH, b5D, 3.1, 2.4),
-    );
-    ctx.collision.addBox(B5.x0, B5.x1, bandH, upperTop, B5.z0, B5.z1);
-
-    // Subtle cornice trim separating lower terracotta band and upper beige facade
-    boxMM(ctx, B5.x0 - 0.1, B5.x1 + 0.1, bandH - 0.08, bandH + 0.06, B5.z0 - 0.1, B5.z1 + 0.1, M.parapet, { collide: false });
-
-    // Pitched hipped terracotta-tile roof (eğimli kiremit çatı) with clean eaves overhang
-    const roofTileMat = new THREE.MeshStandardMaterial({ color: '#a8452c', roughness: 0.76, flatShading: true });
-    const eaves = boxMM(ctx, B5.x0 - 0.45, B5.x1 + 0.45, upperTop + 0.004, upperTop + 0.22, B5.z0 - 0.45, B5.z1 + 0.45, M.parapet, { collide: false });
-    void eaves;
-    const pitchedRoof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), roofTileMat);
-    pitchedRoof.rotation.y = Math.PI / 4;
-    pitchedRoof.scale.set(b5W + 0.9, 2.6, b5D + 0.9);
-    pitchedRoof.position.set(b5Cx, upperTop + 0.22 + 1.3, b5Cz);
-    pitchedRoof.castShadow = true;
-    pitchedRoof.receiveShadow = true;
-    ctx.root.add(pitchedRoof);
-
-    // Compact west-facing entrance canopy, door & signboard
-    boxMM(ctx, B5.x0 - 1.15, B5.x0 - 0.01, 2.75, 2.98, b5Cz - 1.5, b5Cz + 1.5, M.white, { collide: false });
-    boxMM(ctx, B5.x0 - 0.06, B5.x0 - 0.01, 0.02, 2.65, b5Cz - 1.0, b5Cz + 1.0, M.metalDark, { collide: false });
-    const b5Sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 0.54),
-      new THREE.MeshStandardMaterial({
-        map: signTexture(['5. SINIFLAR BLOĞU'], { w: 640, h: 112, bg: '#9b3f2e', fg: '#fff8ec', border: '#f5c542' }),
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
-    );
-    b5Sign.position.set(B5.x0 - 1.17, 2.86, b5Cz);
-    b5Sign.rotation.y = -Math.PI / 2;
-    ctx.root.add(b5Sign);
-
-    ctx.map.push({ x0: B5.x0, z0: B5.z0, x1: B5.x1, z1: B5.z1, color: '#d48b6a', layer: 5, label: '5. SINIF' });
-  }
 
   // ---------------------------------------------------------------- kantin exterior sign (above yard door)
   const kSign = new THREE.Mesh(
