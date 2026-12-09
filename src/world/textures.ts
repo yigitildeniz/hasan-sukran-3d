@@ -327,7 +327,6 @@ export interface DynamicBlackboard {
     header: string,
     teacher: string,
     lines: [string, string, string],
-    footer?: string,
   ) => void;
 }
 
@@ -340,43 +339,35 @@ export function createDynamicBlackboard(): DynamicBlackboard {
     header: string,
     teacher: string,
     lines: [string, string, string],
-    footer = 'Yoklama / Nöbetçi: Sefa & Betül',
   ) => {
     ctx.fillStyle = '#25382e';
     ctx.fillRect(0, 0, 1024, 384);
     ctx.fillStyle = 'rgba(255,255,255,0.035)';
     for (let y = 0; y < 384; y += 16) ctx.fillRect(0, y, 1024, 2);
 
-    // Header bar
+    // Header bar (active course & teacher only — no duty student footer)
     ctx.fillStyle = 'rgba(245,245,235,0.96)';
-    ctx.font = 'bold 46px Segoe UI, Arial';
+    ctx.font = 'bold 44px Segoe UI, Arial';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(header, 32, 68);
+    ctx.fillText(header, 32, 68, 640);
 
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 30px Segoe UI, Arial';
     ctx.textAlign = 'right';
-    ctx.fillText(teacher, 990, 66);
+    ctx.fillText(teacher, 990, 66, 310);
 
     // Chalk divider
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(32, 86, 960, 3);
+    ctx.fillRect(32, 88, 960, 3);
 
-    // Lesson lines
+    // Lesson lines (clean generous vertical spacing)
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(244,244,234,0.93)';
-    ctx.font = '34px Segoe UI, Arial';
+    ctx.fillStyle = 'rgba(244,244,234,0.94)';
+    ctx.font = '35px Segoe UI, Arial';
     lines.forEach((line, idx) => {
-      ctx.fillText(line, 36, 148 + idx * 64);
+      ctx.fillText(line, 36, 158 + idx * 78, 952);
     });
-
-    // Footer
-    ctx.fillStyle = '#a7f3d0';
-    ctx.font = 'italic 28px Segoe UI, Arial';
-    ctx.textAlign = 'right';
-    ctx.fillText(footer, 990, 356);
-    ctx.textAlign = 'left';
 
     texture.needsUpdate = true;
   };

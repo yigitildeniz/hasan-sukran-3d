@@ -353,8 +353,8 @@ const TIMETABLE: readonly (readonly string[])[] = [
   ['TRK6', 'MAT6', 'YD6', 'GÖ.KN6', 'FEN6', 'MÜZ6', 'BED6'],
   // Çarşamba
   ['FEN6', 'MAT/B6', 'SOS6', 'TRK6', 'AVE6', 'GS6', 'REH6'],
-  // Perşembe
-  ['YD6', 'MAT6', 'DİN6', 'BTY6', 'TRK6', 'BED6', 'SOS6'],
+  // Perşembe (1. saat BTY6 — Kemal Yıldırım)
+  ['BTY6', 'MAT6', 'DİN6', 'YD6', 'TRK6', 'BED6', 'SOS6'],
   // Cuma
   ['MAT6', 'FEN6', 'TRK6', 'GÖ.KN6', 'MÜZ6', 'GS6', 'REH6'],
 ];
