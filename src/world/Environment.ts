@@ -11,7 +11,7 @@ export class Environment {
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
   readonly sunDir = new THREE.Vector3();
-  private sky: Sky;
+  readonly sky: Sky;
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     scene.fog = new THREE.Fog(COLORS.fog, 90, 420);

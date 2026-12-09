@@ -8,6 +8,7 @@ import type { HeatSnapshot } from '../systems/HeatSystem';
 import type { MissionHUDState } from '../systems/MissionSystem';
 import type { ShopHUDState } from '../systems/ShopSystem';
 import type { ScheduleSnapshot } from '../systems/SchoolSchedule';
+import type { WeatherSnapshot } from '../systems/WeatherSystem';
 
 export interface HUDUpdate {
   playerPos: THREE.Vector3;
@@ -21,6 +22,7 @@ export interface HUDUpdate {
   mission: MissionHUDState;
   shop: ShopHUDState;
   schedule: ScheduleSnapshot;
+  weather: WeatherSnapshot;
   interactPrompt: string | null;
   vehiclePrompt: string | null;
   consumePrompt: string | null;
@@ -82,6 +84,7 @@ export class HUD {
   private schedScaleEl: HTMLElement;
   private schedLessonEl: HTMLElement;
   private schedTeacherEl: HTMLElement;
+  private weatherPillEl: HTMLElement;
 
   private toastTimer = 0;
   private photoTimer = 0;
@@ -94,6 +97,7 @@ export class HUD {
     onMuteClick: () => void,
     onTimeScaleClick?: () => void,
     onPromptAction?: (code: 'KeyE' | 'KeyQ' | 'KeyF') => void,
+    onWeatherClick?: () => void,
   ) {
     this.minimap = new Minimap(mapFeatures);
 
@@ -132,6 +136,7 @@ export class HUD {
         <div class="hud-panel schedule-card">
           <div class="schedule-top">
             <span class="sched-time">Pazartesi 08:30</span>
+            <span class="weather-pill" title="Hava Durumunu Değiştir (H)">☀️</span>
             <span class="time-scale-pill">1x [T]</span>
           </div>
           <div class="schedule-lesson">MAT6 • Matematik</div>
@@ -275,6 +280,7 @@ export class HUD {
     this.schedScaleEl = container.querySelector('.time-scale-pill')!;
     this.schedLessonEl = container.querySelector('.schedule-lesson')!;
     this.schedTeacherEl = container.querySelector('.schedule-teacher')!;
+    this.weatherPillEl = container.querySelector('.weather-pill')!;
 
     this.playBtnEl.addEventListener('click', () => onPlayClick());
     this.muteBtnEl.addEventListener('click', (e) => {
@@ -286,6 +292,12 @@ export class HUD {
       scheduleCard.addEventListener('click', (e) => {
         e.stopPropagation();
         onTimeScaleClick();
+      });
+    }
+    if (onWeatherClick) {
+      this.weatherPillEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onWeatherClick();
       });
     }
     if (onPromptAction) {
@@ -375,10 +387,11 @@ export class HUD {
 
     this.scoreValEl.textContent = String(state.mission.score);
 
-    // School schedule & clock
+    // School schedule, clock & weather pill
     const sc = state.schedule;
     this.schedTimeEl.textContent = `${sc.dayName} ${sc.timeText}`;
     this.schedScaleEl.textContent = `${sc.timeScale}x [T]`;
+    this.weatherPillEl.textContent = `${state.weather.icon} ${state.weather.label}`;
     this.schedLessonEl.classList.toggle('recess', sc.isRecess);
     if (sc.isRecess) {
       this.schedLessonEl.textContent = `🔔 TENEFFÜS (${sc.minutesLeft} dk)`;

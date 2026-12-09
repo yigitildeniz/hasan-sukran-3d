@@ -315,12 +315,19 @@ html, body, #app {
   color: var(--accent-gold);
 }
 
-.time-scale-pill {
+.time-scale-pill,
+.weather-pill {
   font-size: 10px;
   padding: 1px 6px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
+  cursor: pointer;
+}
+
+.weather-pill {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.35);
 }
 
 .schedule-lesson {

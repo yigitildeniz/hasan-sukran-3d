@@ -1,3 +1,5 @@
+import type { WeatherKind } from '../systems/WeatherSystem';
+
 export interface ModTeleportTarget {
   id: string;
   label: string;
@@ -8,6 +10,7 @@ export interface ModMenuActions {
   onSpeedChange: (multiplier: number) => void;
   onTimeScaleChange: (scale: number) => void;
   onSkipNextBell: () => void;
+  onWeatherChange: (weather: WeatherKind) => void;
   onTeleport: (targetId: string) => void;
   onCompleteCurrentMission: () => void;
   onCompleteAllMissions: () => void;
@@ -84,6 +87,15 @@ export class ModMenu {
       </div>
 
       <div class="mod-section">
+        <div class="mod-section-title">Dinamik Hava Durumu [H]</div>
+        <div class="mod-chips" style="grid-template-columns: repeat(3, 1fr)">
+          <button type="button" class="mod-chip active" data-weather="sunny">☀️ Güneşli</button>
+          <button type="button" class="mod-chip" data-weather="cloudy">☁️ Bulutlu</button>
+          <button type="button" class="mod-chip" data-weather="rainy">🌧️ Yağmurlu</button>
+        </div>
+      </div>
+
+      <div class="mod-section">
         <div class="mod-section-title">Işınlanma (Teleport)</div>
         <div class="mod-grid">${tpButtonsHtml}</div>
       </div>
@@ -136,6 +148,12 @@ export class ModMenu {
             b.classList.toggle('active', b === btn);
           });
           this.actions.onTimeScaleChange(ts);
+        } else if (btn.dataset.weather) {
+          const w = btn.dataset.weather as WeatherKind;
+          this.root.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          this.actions.onWeatherChange(w);
         }
       });
     }

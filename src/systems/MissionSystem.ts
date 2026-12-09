@@ -28,7 +28,7 @@ interface PageItem {
   collected: boolean;
 }
 
-const TOTAL_MISSIONS = 10;
+const TOTAL_MISSIONS = 13;
 const PAGES_MISSION_IDX = 5;
 
 const NOTICE_BOARD_POS = new THREE.Vector3(15.2, 0.6, -19.6);
@@ -38,6 +38,11 @@ const BASKETBALL_COURT = new THREE.Vector3(-33.5, 0, 12.5);
 const MARKET_DUO_POS = new THREE.Vector3(84.4, 0, 13.65);
 const SHOPS_PARKING_LOT = new THREE.Vector3(73.2, 0, 4.0);
 const MOSQUE_PLAZA = new THREE.Vector3(-102, 0, 76);
+const MOSQUE_INTERIOR = new THREE.Vector3(-104, 0.4, 76.5);
+const POLICE_POST = new THREE.Vector3(38.8, 0, 42.4);
+const SCHOOL_CROSSWALK = new THREE.Vector3(-8.0, 0, 41.2);
+const FIRE_POST = new THREE.Vector3(64.8, 0, 46.8);
+const FIRE_HYDRANT = new THREE.Vector3(69.5, 0, 52.5);
 
 /**
  * 10-mission chained campaign across Hasan Şükran Saruhan Ortaokulu, 6-G classroom
@@ -142,6 +147,9 @@ export class MissionSystem {
       ['Kardeş Payı Market ve Sıcak Noodle', 400],
       ['Atakent Simit Operasyonu', 450],
       ['Etimesgut Mahalle Turu', 500],
+      ['Akıl Oyunları ve Atakent Camii', 350],
+      ['Polis ve Trafik Güvenliği', 400],
+      ['İtfaiye 112 ve Yangın Kontrolü', 450],
     ];
     if (this.missionIndex >= TOTAL_MISSIONS) return false;
     if (this.missionIndex === PAGES_MISSION_IDX) {
@@ -334,6 +342,51 @@ export class MissionSystem {
         }
         break;
 
+      case 10: // Akıl Oyunları Sınıfı (Satranç) ve Atakent Camii
+        this.targetColor = '#14b8a6';
+        if (this.step === 0) {
+          this.activeTarget = this.school.chessTable;
+          this.interactLabel = 'Akıl Oyunları Sınıfı satranç masasına uğra';
+          this.interactPos = this.school.chessTable;
+          this.interactRadius = 3.0;
+        } else {
+          this.activeTarget = MOSQUE_INTERIOR;
+          this.interactLabel = 'Atakent Camii içini ziyaret et';
+          this.interactPos = MOSQUE_INTERIOR;
+          this.interactRadius = 4.6;
+        }
+        break;
+
+      case 11: // Polis & Trafik / Hava Durumu Güvenliği
+        this.targetColor = '#3b82f6';
+        if (this.step === 0) {
+          this.activeTarget = POLICE_POST;
+          this.interactLabel = 'Polis Memuru Serkan ile trafik kontrolü yap';
+          this.interactPos = POLICE_POST;
+          this.interactRadius = 3.5;
+        } else {
+          this.activeTarget = SCHOOL_CROSSWALK;
+          this.interactLabel = 'Okul önü yaya geçidi & hava durumunu kontrol et';
+          this.interactPos = SCHOOL_CROSSWALK;
+          this.interactRadius = 4.0;
+        }
+        break;
+
+      case 12: // İtfaiye 112 & Yangın Güvenliği
+        this.targetColor = '#ef4444';
+        if (this.step === 0) {
+          this.activeTarget = FIRE_POST;
+          this.interactLabel = 'İtfaiye Eri Kaan ile güvenlik brifingi al';
+          this.interactPos = FIRE_POST;
+          this.interactRadius = 3.6;
+        } else {
+          this.activeTarget = FIRE_HYDRANT;
+          this.interactLabel = 'Atakent Parkı yangın musluğunu kontrol et';
+          this.interactPos = FIRE_HYDRANT;
+          this.interactRadius = 3.4;
+        }
+        break;
+
       default:
         this.activeTarget = null;
         break;
@@ -498,6 +551,53 @@ export class MissionSystem {
       return true;
     }
 
+    if (this.missionIndex === 10) {
+      if (this.step === 0) {
+        this.step = 1;
+        this.score += 100;
+        this.cb.onPickup();
+        this.cb.onToast('Satranç Masası İncelendi', 'Şimdi Atakent Camii’nin içine girip mihrap ve kubbeyi gör!', 'green');
+        this.refreshTarget();
+        return true;
+      }
+      this.completeMission('Akıl Oyunları ve Atakent Camii', 350);
+      this.setupMission(11);
+      return true;
+    }
+
+    if (this.missionIndex === 11) {
+      if (this.step === 0) {
+        this.step = 1;
+        this.score += 100;
+        this.cb.onPickup();
+        this.cb.onToast('Polis Kontrolü Tamam', 'Şimdi okul önü yaya geçidini ve trafik/hava koşullarını kontrol et!', 'gold');
+        this.refreshTarget();
+        return true;
+      }
+      this.completeMission('Polis ve Trafik Güvenliği', 400);
+      this.setupMission(12);
+      return true;
+    }
+
+    if (this.missionIndex === 12) {
+      if (this.step === 0) {
+        this.step = 1;
+        this.score += 100;
+        this.cb.onPickup();
+        this.cb.onToast('İtfaiye 112 Brifingi', 'Şimdi Atakent Parkı girişindeki kırmızı yangın musluğunu kontrol et!', 'gold');
+        this.refreshTarget();
+        return true;
+      }
+      this.completeMission('İtfaiye 112 ve Yangın Kontrolü', 450);
+      this.setupMission(TOTAL_MISSIONS);
+      this.cb.onToast(
+        'Tüm 13 Görev Tamamlandı!',
+        'Etimesgut Atakent’te serbest gezebilir, [H] ile havayı değiştirebilir veya [R] ile yeniden oynayabilirsin.',
+        'gold',
+      );
+      return true;
+    }
+
     return false;
   }
 
@@ -580,12 +680,8 @@ export class MissionSystem {
         this.refreshTarget();
       } else if (this.step === 3 && Math.hypot(playerPos.x - this.school.gate.x, playerPos.z - this.school.gate.z) < 7.5) {
         this.completeMission('Etimesgut Mahalle Turu', 500);
-        this.setupMission(TOTAL_MISSIONS);
-        this.cb.onToast(
-          'Tüm 10 Görev Tamamlandı!',
-          'Etimesgut Atakent’te serbest gezebilir veya [R] ile yeniden oynayabilirsin.',
-          'gold',
-        );
+        this.setupMission(10);
+        this.cb.onToast('Yeni Görev', 'Akıl Oyunları Sınıfı satranç masasına ve Atakent Camii’ne uğra!', 'gold');
       }
     }
   }
@@ -699,6 +795,39 @@ export class MissionSystem {
                   ? 'Atakent Otobüs Durağı önünden geç'
                   : 'Okul ana kapısına dön',
           hint: 'Sürüş için [F] · Kamera açısı için [V].',
+          completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
+        };
+      case 10:
+        return {
+          index: idx, total: TOTAL_MISSIONS,
+          title: 'Satranç & Atakent Camii',
+          objective:
+            this.step === 0
+              ? 'Akıl Oyunları Sınıfı satranç masasına uğra [E]'
+              : 'Atakent Camii içine girip ziyaret et [E]',
+          hint: 'Satranç masasında bilgisayara karşı oynayabilirsin.',
+          completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
+        };
+      case 11:
+        return {
+          index: idx, total: TOTAL_MISSIONS,
+          title: 'Polis & Trafik Güvenliği',
+          objective:
+            this.step === 0
+              ? 'Kavşaktaki Polis Memuru Serkan’a uğra [E]'
+              : 'Okul önü yaya geçidi ve havayı kontrol et [E]',
+          hint: '[H] ile havayı (Güneşli/Bulutlu/Yağmurlu) değiştir.',
+          completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
+        };
+      case 12:
+        return {
+          index: idx, total: TOTAL_MISSIONS,
+          title: 'İtfaiye 112 Kontrolü',
+          objective:
+            this.step === 0
+              ? 'Park yanındaki İtfaiye Eri Kaan ile konuş [E]'
+              : 'Atakent Parkı yangın musluğunu kontrol et [E]',
+          hint: 'Acil güvenlik tatbikatını tamamla!',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
       default:

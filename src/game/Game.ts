@@ -11,6 +11,8 @@ import { MissionSystem } from '../systems/MissionSystem';
 import { ShopSystem } from '../systems/ShopSystem';
 import { SchoolSchedule, type ScheduleSnapshot } from '../systems/SchoolSchedule';
 import { StreetLifeSystem } from '../systems/StreetLife';
+import { WeatherSystem } from '../systems/WeatherSystem';
+import { EmergencyServices } from '../systems/EmergencyServices';
 import { SoundEngine } from '../systems/Audio';
 import { progressService } from '../services/firebase';
 import { Environment } from '../world/Environment';
@@ -54,6 +56,8 @@ export class Game {
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
   private streetLife: StreetLifeSystem;
+  private weather: WeatherSystem;
+  private emergency: EmergencyServices;
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
@@ -225,6 +229,8 @@ export class Game {
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.syncScheduleVisuals(this.schedule.snapshot());
     this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
+    this.weather = new WeatherSystem(this.scene, this.env);
+    this.emergency = new EmergencyServices(this.scene, this.world.collision);
 
     this.marketDuo = new MarketDuo(this.scene, this.world.collision, {
       onEnesSpotted: () => {
@@ -267,6 +273,10 @@ export class Game {
       },
       (code) => {
         this.input.triggerVirtualPress(code);
+      },
+      () => {
+        const w = this.weather.cycleWeather();
+        this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, 'Değiştirmek için [H] veya saat kartındaki simgeye tıkla', 'gold', 2.0);
       },
     );
     this.hud.setMuted(this.audio.muted);
@@ -374,6 +384,8 @@ export class Game {
         { id: 'mind-games', label: 'Akıl Oyunları (Satranç)' },
         { id: 'kantin', label: 'Okul Kantini' },
         { id: 'mosque', label: 'Atakent Camii' },
+        { id: 'police', label: 'Polis Noktası (155)' },
+        { id: 'fire', label: 'İtfaiye 112' },
         { id: 'park', label: 'Atakent Parkı' },
       ],
       {
@@ -401,6 +413,10 @@ export class Game {
         onSkipNextBell: () => {
           const tick = this.schedule.skipToNextBell();
           this.handleScheduleTick(tick);
+        },
+        onWeatherChange: (kind) => {
+          const w = this.weather.setWeather(kind);
+          this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, '', 'gold', 1.8);
         },
         onTeleport: (id) => this.teleportToPreset(id),
         onCompleteCurrentMission: () => {
@@ -533,6 +549,8 @@ export class Game {
       'mind-games': { pos: new THREE.Vector3(-25.6, 0.6, -22.2), yaw: -Math.PI / 4, label: 'Akıl Oyunları (Satranç)' },
       kantin: { pos: new THREE.Vector3(23.5, 0.6, -15.5), yaw: -Math.PI / 2, label: 'Okul Kantini' },
       mosque: { pos: this.atakentSpots.mosqueEntrance.clone(), yaw: Math.PI, label: 'Atakent Camii' },
+      police: { pos: new THREE.Vector3(36.5, 0, 42.4), yaw: -Math.PI / 2, label: 'Polis Noktası (155)' },
+      fire: { pos: new THREE.Vector3(66.5, 0, 46.8), yaw: Math.PI / 2, label: 'İtfaiye 112' },
       park: { pos: new THREE.Vector3(92, 0, 78), yaw: -Math.PI / 4, label: 'Atakent Parkı' },
     };
     const dest = targets[id];
@@ -627,9 +645,13 @@ export class Game {
         const scale = this.schedule.cycleTimeScale();
         this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
       }
+      if (this.input.wasPressed('KeyH')) {
+        const w = this.weather.cycleWeather();
+        this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, '', 'gold', 1.8);
+      }
       if (this.input.wasPressed('KeyR') && this.missions.isCompletedAll) {
         this.missions.restartCampaign();
-        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/10)', 'gold');
+        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/13)', 'gold');
       }
 
       if (this.detentionLockTimer > 0) {
@@ -647,7 +669,9 @@ export class Game {
             this.audio.vehicleEnter(nearV.kind);
             this.hud.showToast(nearV.name, 'Sürmek için WASD · Fren: Space · Kamera: [V]', 'green', 2.4);
           } else {
-            const lockedV = this.streetLife.getLockedVehicleNear(this.player.pos);
+            const lockedV =
+              this.emergency.getOfficialVehicleNear(this.player.pos) ??
+              this.streetLife.getLockedVehicleNear(this.player.pos);
             if (lockedV) {
               this.audio.interact();
               this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
@@ -716,15 +740,23 @@ export class Game {
                 this.audio.interact();
                 this.chessModal.setOpen(true);
               } else {
-                const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
-                if (pedReply) {
+                const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
+                if (emergReply) {
                   this.audio.interact();
-                  this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                  this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
                 } else {
-                  const lockedV = this.streetLife.getLockedVehicleNear(this.player.pos);
-                  if (lockedV && !this.player.vehicle) {
+                  const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
+                  if (pedReply) {
                     this.audio.interact();
-                    this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                    this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                  } else {
+                    const lockedV =
+                      this.emergency.getOfficialVehicleNear(this.player.pos) ??
+                      this.streetLife.getLockedVehicleNear(this.player.pos);
+                    if (lockedV && !this.player.vehicle) {
+                      this.audio.interact();
+                      this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                    }
                   }
                 }
               }
@@ -850,6 +882,7 @@ export class Game {
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
         this.streetLife.update(dt, this.player.pos);
+        this.emergency.update(dt, this.player.pos);
         this.missions.update(this.elapsed, this.player.pos);
         if (this.shops.update(dt, this.elapsed)) {
           this.audio.boilBubble();
@@ -860,9 +893,15 @@ export class Game {
       this.input.endFrame();
     }
 
-    // Update shadow frustum & HUD
+    // Update shadow frustum, dynamic weather (hides rain while indoors) & HUD
     this.env.update(this.player.pos);
     const zone = this.currentZone();
+    const indoors =
+      !!zone &&
+      ['corridor', '6g', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'camii'].includes(
+        zone.id,
+      );
+    this.weather.update(dt, this.player.pos, indoors);
     const zoneLabel = zone
       ? zone.label
       : this.player.pos.x > 58 && this.player.pos.z > 40
@@ -872,7 +911,11 @@ export class Game {
           : 'Atakent Mahallesi • Etimesgut';
 
     const nearV = this.player.vehicle ? null : this.nearestVehicle();
-    const lockedV = this.player.vehicle || nearV ? null : this.streetLife.getLockedVehicleNear(this.player.pos);
+    const lockedV =
+      this.player.vehicle || nearV
+        ? null
+        : this.emergency.getOfficialVehicleNear(this.player.pos) ??
+          this.streetLife.getLockedVehicleNear(this.player.pos);
     const missionPrompt = this.missions.getInteractionPrompt(this.player.pos);
     const shopPrompt = missionPrompt ? null : this.shops.getPrompt(this.player.pos, !!this.player.vehicle);
     const duoPrompt =
@@ -899,13 +942,17 @@ export class Game {
             ) <= 2.6
           ? 'Satranç Oyna (Akıl Oyunları Sınıfı)'
           : null;
-    const pedPrompt =
+    const emergPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || chessPrompt
+        ? null
+        : this.emergency.getPrompt(this.player.pos, !!this.player.vehicle);
+    const pedPrompt =
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || chessPrompt || emergPrompt
         ? null
         : this.streetLife.getPedestrianPrompt(this.player.pos, !!this.player.vehicle);
     const shopState = this.shops.hudState();
     const interactPrompt =
-      missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt ?? chessPrompt ?? pedPrompt;
+      missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt ?? chessPrompt ?? emergPrompt ?? pedPrompt;
     const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
     this.touchControls.update({
       active: this.input.locked && !this.modMenu.open && !this.chessModal.open && !this.kantinMenu.open,
@@ -926,6 +973,7 @@ export class Game {
       mission: this.missions.hudState(),
       shop: shopState,
       schedule: this.schedule.snapshot(),
+      weather: this.weather.snapshot(),
       interactPrompt,
       consumePrompt,
       vehiclePrompt: this.player.vehicle
