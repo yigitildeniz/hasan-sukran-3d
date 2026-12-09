@@ -36,7 +36,23 @@ interface StreetPedestrian {
   speed: number;
   crossAxis?: 'ew_road' | 'ns_road'; // waits for pedestrian green before stepping onto asphalt
   waitTimer: number;
+  ragdollTimer: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  rotX: number;
+  rotZ: number;
+  spinX: number;
+  spinZ: number;
 }
+
+const PED_HIT_SHOUTS = [
+  'Dikkat et!',
+  'Nereye gidiyorsun!',
+  'Ah, çarptı!',
+  'Önüne baksana kardeşim!',
+  'Yavaş gel biraz, az kalsın uçuyordum!',
+];
 
 export interface LockedVehicleSpot {
   pos: THREE.Vector3;
@@ -477,6 +493,14 @@ export class StreetLifeSystem {
         speed: d.speed,
         crossAxis: d.crossAxis,
         waitTimer: 0,
+        ragdollTimer: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rotX: 0,
+        rotZ: 0,
+        spinX: 0,
+        spinZ: 0,
       });
     }
   }
@@ -541,6 +565,43 @@ export class StreetLifeSystem {
   /** Returns any locked spot (empty now that all street & traffic vehicles are stealable). */
   getLockedVehicleNear(_playerPos: THREE.Vector3): { name: string; reason: string } | null {
     void this.lockedSpots;
+    return null;
+  }
+
+  /**
+   * Checks if the player (in vehicle or running fast on foot) collides with any street pedestrian.
+   * Launches the pedestrian into the air / knocks them down with tumble physics and returns their Turkish shout.
+   */
+  checkPedestrianHit(
+    playerPos: THREE.Vector3,
+    velX: number,
+    velZ: number,
+    inVehicle: boolean,
+  ): { name: string; shout: string } | null {
+    const spd = Math.hypot(velX, velZ);
+    const minSpd = inVehicle ? 1.4 : 4.6;
+    if (spd < minSpd) return null;
+    const hitR = inVehicle ? 1.85 : 0.95;
+
+    for (const p of this.pedestrians) {
+      if (p.ragdollTimer > 0) continue;
+      const dx = p.pos.x - playerPos.x;
+      const dz = p.pos.z - playerPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < hitR) {
+        const nx = d > 0.01 ? dx / d : velX / Math.max(0.1, spd);
+        const nz = d > 0.01 ? dz / d : velZ / Math.max(0.1, spd);
+        const launch = inVehicle ? Math.min(13, 5.8 + spd * 0.52) : 4.2;
+        p.ragdollTimer = 3.8;
+        p.vx = nx * launch + velX * 0.25;
+        p.vz = nz * launch + velZ * 0.25;
+        p.vy = inVehicle ? Math.min(9.5, 5.2 + spd * 0.28) : 3.4;
+        p.spinX = (Math.random() > 0.5 ? 1 : -1) * (inVehicle ? 7.5 : 4.5);
+        p.spinZ = (Math.random() - 0.5) * 6.0;
+        const shout = PED_HIT_SHOUTS[Math.floor(Math.random() * PED_HIT_SHOUTS.length)];
+        return { name: p.name, shout };
+      }
+    }
     return null;
   }
 
@@ -656,12 +717,46 @@ export class StreetLifeSystem {
       }
     }
 
-    // 3) Advance distance-culled street pedestrians (obey crosswalk pedestrian signals!)
+    // 3) Advance distance-culled street pedestrians (ragdoll launch/fall + crosswalk pedestrian signals!)
     for (const p of this.pedestrians) {
       const distP = Math.hypot(p.pos.x - playerPos.x, p.pos.z - playerPos.z);
-      p.model.root.visible = distP < 125;
-      p.tag.visible = distP < 4.2;
+      p.model.root.visible = p.ragdollTimer > 0 || distP < 125;
+      p.tag.visible = distP < 4.2 && p.ragdollTimer <= 0;
       if (!p.model.root.visible) continue;
+
+      if (p.ragdollTimer > 0) {
+        p.ragdollTimer -= dt;
+        p.pos.x += p.vx * dt;
+        p.pos.z += p.vz * dt;
+        p.pos.y += p.vy * dt;
+        p.vy -= 17.5 * dt;
+        if (p.pos.y <= 0.16) {
+          p.pos.y = 0.16;
+          if (Math.abs(p.vy) > 1.8) {
+            p.vy = -p.vy * 0.28;
+          } else {
+            p.vy = 0;
+          }
+          p.vx *= Math.exp(-dt * 6.5);
+          p.vz *= Math.exp(-dt * 6.5);
+          p.spinX *= Math.exp(-dt * 7.0);
+          p.spinZ *= Math.exp(-dt * 7.0);
+          p.rotX += (Math.PI / 2 - p.rotX) * Math.min(1, dt * 8);
+        } else {
+          p.rotX += p.spinX * dt;
+          p.rotZ += p.spinZ * dt;
+        }
+        p.model.root.position.copy(p.pos);
+        p.model.root.rotation.set(p.rotX, p.heading, p.rotZ);
+        if (p.ragdollTimer <= 0) {
+          p.pos.y = 0;
+          p.vx = p.vy = p.vz = 0;
+          p.rotX = p.rotZ = 0;
+          p.model.root.position.copy(p.pos);
+          p.model.root.rotation.set(0, p.heading, 0);
+        }
+        continue;
+      }
 
       if (p.waitTimer > 0) {
         p.waitTimer -= dt;

@@ -403,6 +403,25 @@ export class SoundEngine {
     osc.stop(now + 0.9);
   }
 
+  /** Cute synthesized stray-cat meow when player approaches a street cat. */
+  meow(): void {
+    if (this._muted || !this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.42);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.075, now + 0.06);
+    g.gain.setValueAtTime(0.065, now + 0.22);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+    osc.connect(g).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
+
   /** Crisp camera shutter click + flash charge ping for photo moments. */
   cameraShutter(): void {
     this.noise(0.035, 'highpass', 2600, 0.16, 1.2);

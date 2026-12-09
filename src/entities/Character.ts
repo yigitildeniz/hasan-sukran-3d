@@ -286,4 +286,8 @@ export const LOOKS = {
     skin: '#dfa982', hair: '#4a4642', hairStyle: 'short', top: '#2b4a6f', topStyle: 'apron',
     shirt: '#f8fafc', bottom: '#272c36', shoes: '#1b1d22', mustache: '#4a4642', scale: 0.99,
   },
+  komageneStaff: {
+    skin: '#e2b490', hair: '#231d19', hairStyle: 'cap', capColor: '#dc1e25', top: '#dc1e25', topStyle: 'apron',
+    accent: '#facc15', bottom: '#1f2937', shoes: '#18181b', mustache: '#231d19', scale: 0.97,
+  },
 } satisfies Record<string, CharacterLook>;

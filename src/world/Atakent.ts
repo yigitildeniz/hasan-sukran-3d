@@ -44,9 +44,10 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
   groundPlane(ctx, -H - 200, H + 200, -H - 200, H + 200, 0, M.dirt, 14);
   ctx.map.push({ x0: -H, z0: -H, x1: H, z1: H, color: '#a99c7c', layer: 0 });
 
-  // world boundary
+  // world boundary (invisible collider + visible yellow-black barriers, concrete blocks & wire fences)
   for (const [x0, x1, z0, z1] of [[-H - 2, -H, -H, H], [H, H + 2, -H, H], [-H, H, -H - 2, -H], [-H, H, H, H + 2]])
     ctx.collision.addBox(x0, x1, 0, 50, z0, z1);
+  buildWorldBarricades(ctx, H);
 
   // ------------------------------------------------------------- roads + sidewalks
   const roadMat = M.asphalt;
@@ -409,4 +410,106 @@ function buildSimitCart(ctx: WorldContext, p: THREE.Vector3): void {
   sign.rotation.y = Math.PI;
   ctx.root.add(sign);
   ctx.map.push({ x0: p.x - 1, z0: p.z - 1, x1: p.x + 1, z1: p.z + 1, color: '#c8102e', layer: 6 });
+}
+
+/**
+ * Visible perimeter barricades right in front of the invisible world boundary:
+ * concrete jersey blocks, yellow-black hazard road barriers, and chain-link wire fences
+ * batched into 3 InstancedMeshes for negligible GPU overhead.
+ */
+function buildWorldBarricades(ctx: WorldContext, H: number): void {
+  const edge = H - 1.2;
+  const step = 10;
+
+  // Yellow-black diagonal hazard stripe texture
+  const hazardTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#f5c542';
+    g.fillRect(0, 0, 256, 64);
+    g.fillStyle = '#18181b';
+    for (let x = -64; x < 320; x += 36) {
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + 18, 0);
+      g.lineTo(x - 14, 64);
+      g.lineTo(x - 32, 64);
+      g.closePath();
+      g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    return t;
+  })();
+
+  // Chain-link wire mesh texture
+  const wireTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d')!;
+    g.strokeStyle = '#9ca3af';
+    g.lineWidth = 3;
+    for (let i = -64; i <= 128; i += 16) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke();
+      g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(5, 1.4);
+    return t;
+  })();
+
+  const concreteMat = new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.92 });
+  const hazardMat = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.5 });
+  const wireMat = new THREE.MeshStandardMaterial({
+    color: '#aeb6bf',
+    alphaMap: wireTex,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    metalness: 0.55,
+    roughness: 0.5,
+  });
+
+  const spots: { x: number; z: number; rotY: number }[] = [];
+  for (let p = -edge + step / 2; p < edge; p += step) {
+    spots.push({ x: p, z: -edge, rotY: 0 });
+    spots.push({ x: p, z: edge, rotY: Math.PI });
+    spots.push({ x: -edge, z: p, rotY: Math.PI / 2 });
+    spots.push({ x: edge, z: p, rotY: -Math.PI / 2 });
+  }
+
+  const blockGeo = new THREE.BoxGeometry(step - 0.6, 0.95, 0.68);
+  const barGeo = new THREE.BoxGeometry(step - 0.8, 0.42, 0.16);
+  const fenceGeo = new THREE.PlaneGeometry(step, 2.2);
+
+  const blockIM = new THREE.InstancedMesh(blockGeo, concreteMat, spots.length);
+  const barIM = new THREE.InstancedMesh(barGeo, hazardMat, spots.length);
+  const fenceIM = new THREE.InstancedMesh(fenceGeo, wireMat, spots.length);
+
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const pos = new THREE.Vector3();
+  const sc = new THREE.Vector3(1, 1, 1);
+  const up = new THREE.Vector3(0, 1, 0);
+
+  spots.forEach((s, i) => {
+    q.setFromAxisAngle(up, s.rotY);
+    m.compose(pos.set(s.x, 0.475, s.z), q, sc);
+    blockIM.setMatrixAt(i, m);
+
+    m.compose(pos.set(s.x, 1.24, s.z), q, sc);
+    barIM.setMatrixAt(i, m);
+
+    m.compose(pos.set(s.x, 2.05, s.z), q, sc);
+    fenceIM.setMatrixAt(i, m);
+  });
+
+  blockIM.instanceMatrix.needsUpdate = true;
+  barIM.instanceMatrix.needsUpdate = true;
+  fenceIM.instanceMatrix.needsUpdate = true;
+  ctx.root.add(blockIM, barIM, fenceIM);
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { materials } from './materials';
 import { facadeTextures, signTexture, worldUVBox } from './textures';
 import { boxMM, groundPlane, type WorldContext } from './types';
+import { buildKomageneShop, type KomageneSpots } from './Komagene';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -23,6 +24,7 @@ export interface CommercialSpots {
   kettleStation: THREE.Vector3;
   kettleVisuals: KettleVisuals;
   parkingCenter: THREE.Vector3;
+  komagene: KomageneSpots;
 }
 
 /**
@@ -469,6 +471,9 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
     { id: 'otopark', label: 'Dükkan Önü Otopark', minX: 62, maxX: 86, minZ: -32, maxZ: 22 },
   );
 
+  // Build Komagene Etsiz Çiğ Köfte shop right next to Kardeş Payı Market along Atakent Caddesi
+  const komagene = buildKomageneShop(ctx);
+
   return {
     stationery,
     manavKasap: V(83.8, 0, -6.0),
@@ -476,6 +481,7 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
     kettleStation: kettlePos,
     kettleVisuals,
     parkingCenter: V(73, 0, -4),
+    komagene,
   };
 }
 

@@ -27,11 +27,13 @@ import { AuthorityNPC } from '../entities/AuthorityNPC';
 import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
+import { StreetCats } from '../entities/StreetCats';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
 import { ChessGameModal } from '../ui/ChessGame';
 import { KantinMenuModal } from '../ui/KantinMenu';
+import { KomageneMenuModal } from '../ui/KomageneMenu';
 import { FullMapModal } from '../ui/FullMap';
 import { TouchControls } from '../ui/TouchControls';
 
@@ -56,6 +58,7 @@ export class Game {
   private friendlies: FriendlyNPC[] = [];
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
+  private streetCats: StreetCats;
   private streetLife: StreetLifeSystem;
   private weather: WeatherSystem;
   private emergency: EmergencyServices;
@@ -68,6 +71,7 @@ export class Game {
   private modMenu: ModMenu;
   private chessModal: ChessGameModal;
   private kantinMenu: KantinMenuModal;
+  private komageneMenu: KomageneMenuModal;
   private fullMap: FullMapModal;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
@@ -227,10 +231,24 @@ export class Game {
         },
         this.scene,
       ),
+      new FriendlyNPC(
+        {
+          id: 'komagene_usta',
+          name: 'Komagene Ustası',
+          role: 'Etsiz Çiğ Köfte • [E]',
+          color: '#dc1e25',
+          modelKey: 'komagene_usta',
+          look: LOOKS.komageneStaff,
+          pos: this.atakentSpots.commercial.komagene.staffPos.clone(),
+          heading: Math.PI / 2,
+        },
+        this.scene,
+      ),
     ];
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.syncScheduleVisuals(this.schedule.snapshot());
+    this.streetCats = new StreetCats(this.scene);
     this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
     this.weather = new WeatherSystem(this.scene, this.env);
     this.emergency = new EmergencyServices(this.scene, this.world.collision);
@@ -379,6 +397,46 @@ export class Game {
       },
     });
 
+    this.komageneMenu = new KomageneMenuModal(hudHost, {
+      getBalance: () => this.shops.money,
+      getScore: () => this.missions.score,
+      onToggleOpen: (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+      onPurchase: (item) => {
+        if (this.shops.money < item.price) {
+          this.audio.interact();
+          return {
+            ok: false,
+            message: `Yetersiz harçlık! ${item.name} için ₺${item.price} gerekiyor (Mevcut: ₺${this.shops.money}).`,
+          };
+        }
+        this.shops.addMoney(-item.price);
+        this.player.stamina = Math.min(
+          CONFIG.player.staminaMax,
+          this.player.stamina + (item.energyPct / 100) * CONFIG.player.staminaMax,
+        );
+        this.missions.score += item.scoreBonus;
+        this.audio.pickup();
+        this.persistProgress();
+        return {
+          ok: true,
+          message: `${item.icon} ${item.name} alındı! (-₺${item.price} · +%${item.energyPct} Enerji · +${item.scoreBonus} Puan)`,
+        };
+      },
+    });
+
     this.fullMap = new FullMapModal(hudHost, this.world.map, (open) => {
       if (open) {
         if (document.pointerLockElement) document.exitPointerLock();
@@ -399,6 +457,7 @@ export class Game {
       [
         { id: 'school-front', label: 'Okul Önü' },
         { id: 'shops-parking', label: 'Dükkanlar / Otopark' },
+        { id: 'komagene', label: 'Komagene Çiğ Köfte' },
         { id: 'ataturk', label: 'Atatürk Köşesi' },
         { id: 'class-6g', label: '6-G Sınıfı' },
         { id: 'teachers-room', label: 'Öğretmenler Odası' },
@@ -481,7 +540,7 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open || this.fullMap.open) {
+      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open || this.komageneMenu.open || this.fullMap.open) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
         this.hud.setPaused(!locked, this.startedOnce, this.highScore);
@@ -565,6 +624,7 @@ export class Game {
     const targets: Record<string, { pos: THREE.Vector3; yaw: number; label: string }> = {
       'school-front': { pos: new THREE.Vector3(-8, 0, 29.2), yaw: 0, label: 'Okul Önü' },
       'shops-parking': { pos: new THREE.Vector3(73, 0, -4), yaw: -Math.PI / 2, label: 'Dükkanlar / Otopark' },
+      komagene: { pos: this.atakentSpots.commercial.komagene.entrance.clone(), yaw: -Math.PI / 2, label: 'Komagene Çiğ Köfte' },
       ataturk: { pos: new THREE.Vector3(-22.2, 0, -6.2), yaw: 0, label: 'Atatürk Köşesi' },
       'class-6g': { pos: new THREE.Vector3(5.5, 0.6, -21.6), yaw: 0, label: '6-G Sınıfı' },
       'teachers-room': { pos: new THREE.Vector3(10.4, 0.6, -22.2), yaw: 0, label: 'Öğretmenler Odası' },
@@ -776,6 +836,15 @@ export class Game {
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
+                  this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
+                  this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
+                ) <= 3.2
+              ) {
+                this.audio.interact();
+                this.komageneMenu.setOpen(true);
+              } else if (
+                !this.player.vehicle &&
+                Math.hypot(
                   this.player.pos.x - this.schoolSpots.chessTable.x,
                   this.player.pos.z - this.schoolSpots.chessTable.z,
                 ) <= 2.6
@@ -783,22 +852,26 @@ export class Game {
                 this.audio.interact();
                 this.chessModal.setOpen(true);
               } else {
-                const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
-                if (emergReply) {
-                  this.audio.interact();
-                  this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
+                const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
+                if (petCat) {
+                  this.audio.meow();
+                  this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
                 } else {
-                  const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
-                  if (pedReply) {
+                  const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
+                  if (emergReply) {
                     this.audio.interact();
-                    this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                    this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
                   } else {
-                    const lockedV =
-                      this.emergency.getOfficialVehicleNear(this.player.pos) ??
-                      this.streetLife.getLockedVehicleNear(this.player.pos);
-                    if (lockedV && !this.player.vehicle) {
+                    const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
+                    if (pedReply) {
                       this.audio.interact();
-                      this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                      this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                    } else {
+                      const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
+                      if (lockedV && !this.player.vehicle) {
+                        this.audio.interact();
+                        this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                      }
                     }
                   }
                 }
@@ -959,7 +1032,26 @@ export class Game {
         }
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
+        this.streetCats.update(dt, this.player.pos, () => this.audio.meow());
         this.streetLife.update(dt, this.player.pos);
+        // Check player/vehicle collision with street pedestrians -> ragdoll launch + Turkish shout + police intervention!
+        const pvx = this.player.vehicle ? -Math.sin(this.player.vehicle.heading) * this.player.vehicle.speed : this.player.vel.x;
+        const pvz = this.player.vehicle ? -Math.cos(this.player.vehicle.heading) * this.player.vehicle.speed : this.player.vel.z;
+        const pedHit = this.streetLife.checkPedestrianHit(this.player.pos, pvx, pvz, !!this.player.vehicle);
+        if (pedHit) {
+          this.audio.crash(6);
+          this.hud.showToast(`${pedHit.name}: "${pedHit.shout}"`, 'Yayaya çarptın! Dikkatli ol!', 'red', 3.4);
+          const polDist = Math.min(
+            Math.hypot(this.player.pos.x - this.emergency.spots.policeOfficer.x, this.player.pos.z - this.emergency.spots.policeOfficer.z),
+            Math.hypot(this.player.pos.x - this.emergency.policeCarPosition.x, this.player.pos.z - this.emergency.policeCarPosition.z),
+          );
+          if (polDist < 110) {
+            this.emergency.startCarTheftChase();
+            this.heat.addHeat(2, 'Yayaya Çarptın! Polis Peşinde!');
+            this.audio.policeSiren();
+            this.hud.showToast('🚨 Polis Müdahalesi!', 'Polis yayaya çarptığını gördü, sirenle peşine düştü!', 'red', 3.6);
+          }
+        }
         this.emergency.update(dt, this.player.pos, () => this.audio.policeSiren());
         this.missions.update(this.elapsed, this.player.pos);
         if (this.shops.update(dt, this.elapsed)) {
@@ -976,7 +1068,7 @@ export class Game {
     const zone = this.currentZone();
     const indoors =
       !!zone &&
-      ['corridor', '6g', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'camii'].includes(
+      ['corridor', '6g', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'camii'].includes(
         zone.id,
       );
     this.weather.update(dt, this.player.pos, indoors);
@@ -1011,8 +1103,17 @@ export class Game {
             ) <= 3.6
           ? 'Sadık Abi ile Konuş & Kantin Menüsü'
           : null;
-    const chessPrompt =
+    const komagenePrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || this.player.vehicle
+        ? null
+        : Math.hypot(
+              this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
+              this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
+            ) <= 3.2
+          ? 'Komagene Etsiz Çiğ Köfte Menüsü'
+          : null;
+    const chessPrompt =
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || this.player.vehicle
         ? null
         : Math.hypot(
               this.player.pos.x - this.schoolSpots.chessTable.x,
@@ -1020,20 +1121,39 @@ export class Game {
             ) <= 2.6
           ? 'Satranç Oyna (Akıl Oyunları Sınıfı)'
           : null;
+    const catPrompt =
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || chessPrompt
+        ? null
+        : this.streetCats.getPrompt(this.player.pos, !!this.player.vehicle);
     const emergPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || chessPrompt
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || chessPrompt || catPrompt
         ? null
         : this.emergency.getPrompt(this.player.pos, !!this.player.vehicle);
     const pedPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || chessPrompt || emergPrompt
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || chessPrompt || catPrompt || emergPrompt
         ? null
         : this.streetLife.getPedestrianPrompt(this.player.pos, !!this.player.vehicle);
     const shopState = this.shops.hudState();
     const interactPrompt =
-      missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt ?? chessPrompt ?? emergPrompt ?? pedPrompt;
+      missionPrompt ??
+      shopPrompt ??
+      duoPrompt ??
+      classroomPrompt ??
+      kantinPrompt ??
+      komagenePrompt ??
+      chessPrompt ??
+      catPrompt ??
+      emergPrompt ??
+      pedPrompt;
     const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
     this.touchControls.update({
-      active: this.input.locked && !this.modMenu.open && !this.chessModal.open && !this.kantinMenu.open && !this.fullMap.open,
+      active:
+        this.input.locked &&
+        !this.modMenu.open &&
+        !this.chessModal.open &&
+        !this.kantinMenu.open &&
+        !this.komageneMenu.open &&
+        !this.fullMap.open,
       inVehicle: !!this.player.vehicle,
       hasInteract: !!interactPrompt,
       hasVehicle: !!nearV || !!nearTraffic,
