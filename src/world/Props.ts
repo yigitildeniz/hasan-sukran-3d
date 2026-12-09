@@ -16,7 +16,7 @@ export class PropField {
   addTree(x: number, z: number, s = 1): void {
     this.trees.push({ x, z, s, r: rand() * Math.PI * 2 });
     const t = 0.22 * s;
-    this.collision.addBox(x - t, x + t, 0, 3 * s, z - t, z + t);
+    this.collision.addBox(x - t, x + t, 0, 3 * s, z - t, z + t, { tag: 'tree' });
   }
 
   addBush(x: number, z: number, s = 1): void {

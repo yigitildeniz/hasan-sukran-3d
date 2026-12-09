@@ -32,6 +32,7 @@ import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
 import { ChessGameModal } from '../ui/ChessGame';
 import { KantinMenuModal } from '../ui/KantinMenu';
+import { FullMapModal } from '../ui/FullMap';
 import { TouchControls } from '../ui/TouchControls';
 
 /**
@@ -67,8 +68,10 @@ export class Game {
   private modMenu: ModMenu;
   private chessModal: ChessGameModal;
   private kantinMenu: KantinMenuModal;
+  private fullMap: FullMapModal;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
+  private enesCrashTriggered = false;
 
   private clock = new THREE.Clock();
   private elapsed = 0;
@@ -278,6 +281,9 @@ export class Game {
         const w = this.weather.cycleWeather();
         this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, 'Değiştirmek için [H] veya saat kartındaki simgeye tıkla', 'gold', 2.0);
       },
+      () => {
+        this.fullMap.setOpen(!this.fullMap.open);
+      },
     );
     this.hud.setMuted(this.audio.muted);
     this.audio.onMuteChange = (muted) => this.hud.setMuted(muted);
@@ -373,6 +379,21 @@ export class Game {
       },
     });
 
+    this.fullMap = new FullMapModal(hudHost, this.world.map, (open) => {
+      if (open) {
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.input.setTouchLocked(false);
+        this.hud.setPaused(false, this.startedOnce, this.highScore);
+        this.audio.silenceLoops();
+      } else {
+        if (this.startedOnce) {
+          this.input.requestLock();
+        } else {
+          this.hud.setPaused(true, false, this.highScore);
+        }
+      }
+    });
+
     this.modMenu = new ModMenu(
       hudHost,
       [
@@ -434,6 +455,7 @@ export class Game {
         },
         onClearHeat: () => {
           this.heat.clear();
+          this.emergency.stopChase();
           for (const npc of this.authorities) npc.resetToPatrol();
           this.hud.showToast('Mod Menü', 'Alarm ve takip sıfırlandı.', 'green');
         },
@@ -459,7 +481,7 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open) {
+      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open || this.fullMap.open) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
         this.hud.setPaused(!locked, this.startedOnce, this.highScore);
@@ -625,11 +647,10 @@ export class Game {
     for (const up of this.world.updaters) up(this.elapsed, dt);
 
     if (this.input.locked) {
-      // Utility toggles (avoid muting on Ctrl+Shift+M Mod Menu shortcut)
+      // Utility toggles ('M' opens top-down map; avoid triggering on Ctrl+Shift+M Mod Menu shortcut)
       const ctrlHeld = this.input.isDown('ControlLeft') || this.input.isDown('ControlRight');
       if (this.input.wasPressed('KeyM') && !ctrlHeld) {
-        const muted = this.audio.toggleMute();
-        this.hud.showToast(muted ? 'Ses Kapatıldı' : 'Ses Açıldı', '', 'gold', 1.6);
+        this.fullMap.setOpen(!this.fullMap.open);
       }
       if (this.input.wasPressed('KeyV') && this.player.vehicle) {
         this.thirdPersonVehicle = !this.thirdPersonVehicle;
@@ -646,8 +667,12 @@ export class Game {
         this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
       }
       if (this.input.wasPressed('KeyH')) {
-        const w = this.weather.cycleWeather();
-        this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, '', 'gold', 1.8);
+        if (this.player.vehicle) {
+          this.audio.horn(this.player.vehicle.kind);
+        } else {
+          const w = this.weather.cycleWeather();
+          this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, '', 'gold', 1.8);
+        }
       }
       if (this.input.wasPressed('KeyR') && this.missions.isCompletedAll) {
         this.missions.restartCampaign();
@@ -657,8 +682,9 @@ export class Game {
       if (this.detentionLockTimer > 0) {
         this.detentionLockTimer -= dt;
       } else {
-        // Vehicle enter / exit (with explicit locked/non-drivable vehicle distinction!)
+        // Vehicle enter / exit — EVERY car & traffic car can be stolen & driven (triggers police siren chase!)
         const nearV = this.nearestVehicle();
+        const nearTraffic = nearV ? null : this.streetLife.getNearestStealableTraffic(this.player.pos);
         if (this.input.wasPressed('KeyF')) {
           if (this.player.vehicle) {
             const exitedKind = this.player.vehicle.kind;
@@ -667,11 +693,28 @@ export class Game {
           } else if (nearV) {
             this.player.enterVehicle(nearV, this.thirdPersonVehicle);
             this.audio.vehicleEnter(nearV.kind);
-            this.hud.showToast(nearV.name, 'Sürmek için WASD · Fren: Space · Kamera: [V]', 'green', 2.4);
+            if (nearV.kind === 'car') {
+              this.emergency.startCarTheftChase();
+              this.heat.addHeat(2, `${nearV.name} Çalındı! Polis Peşinde!`);
+              this.audio.policeSiren();
+              this.hud.showToast(`🚨 ${nearV.name} Çalındı!`, 'Polis sirenleri çalıyor — yakalanmadan uzaklaş! · Korna: [H]', 'red', 3.4);
+            } else {
+              this.hud.showToast(nearV.name, 'Sürmek için WASD · Fren: Space · Korna: [H] · Kamera: [V]', 'green', 2.6);
+            }
+          } else if (nearTraffic) {
+            const stolenSpec = this.streetLife.stealTrafficAt(nearTraffic.index);
+            if (stolenSpec) {
+              const stolenVehicle = new Vehicle(stolenSpec, this.scene);
+              this.vehicles.push(stolenVehicle);
+              this.player.enterVehicle(stolenVehicle, this.thirdPersonVehicle);
+              this.audio.vehicleEnter(stolenVehicle.kind);
+              this.emergency.startCarTheftChase();
+              this.heat.addHeat(2, `${stolenVehicle.name} Çalındı! Polis Peşinde!`);
+              this.audio.policeSiren();
+              this.hud.showToast(`🚨 ${stolenVehicle.name} Çalındı!`, 'Polis sirenle peşine düştü! · Korna: [H]', 'red', 3.4);
+            }
           } else {
-            const lockedV =
-              this.emergency.getOfficialVehicleNear(this.player.pos) ??
-              this.streetLife.getLockedVehicleNear(this.player.pos);
+            const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
             if (lockedV) {
               this.audio.interact();
               this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
@@ -767,11 +810,28 @@ export class Game {
           this.shops.consumeHotNoodle();
         }
 
-        // Update vehicles + distance visibility culling for FPS
+        // Update vehicles + full vehicle-to-vehicle & traffic collision physics
         for (const v of this.vehicles) {
           const dist = Math.hypot(v.pos.x - this.player.pos.x, v.pos.z - this.player.pos.z);
           v.root.visible = v.occupied || dist < 175;
           v.update(dt, v.occupied ? this.input : null, this.world.collision, v.occupied ? this.speedMultiplier : 1);
+        }
+        const driven = this.player.vehicle;
+        if (driven) {
+          for (const other of this.vehicles) {
+            if (other === driven) continue;
+            const otherR = other.kind === 'car' ? 1.55 : other.kind === 'scooter' ? 0.85 : 0.55;
+            driven.collideWithCircle(other.pos.x, other.pos.z, otherR, (dx, dz) => {
+              other.pos.x += dx;
+              other.pos.z += dz;
+              other.root.position.copy(other.pos);
+            });
+          }
+          this.streetLife.forEachTraffic((tx, tz, tr) => {
+            driven.collideWithCircle(tx, tz, tr);
+          });
+          const polPos = this.emergency.policeCarPosition;
+          driven.collideWithCircle(polPos.x, polPos.z, 1.6);
         }
 
         // Update player & surface-aware footsteps
@@ -804,6 +864,24 @@ export class Game {
             this.player.addShake(Math.min(0.85, activeV.impact / 11));
           } else if (activeV.braking && Math.abs(activeV.speed) > 8) {
             this.player.addShake(0.06 * dt * 10);
+          }
+          // One-time Enes Batur tree/car crash reference on first crash!
+          if (!this.enesCrashTriggered && (activeV.hitTree || activeV.hitCar) && activeV.impact > 1.4) {
+            this.enesCrashTriggered = true;
+            this.audio.crash(Math.max(activeV.impact, 8));
+            this.audio.alert();
+            this.hud.triggerPhotoMemory(
+              '🌳 Enes Batur Referansı!',
+              'Aman dikkat! Enes Batur’un ağaca çarpma anısını yeniden canlandırdın! 😂',
+            );
+            this.hud.showToast(
+              '💥 Enes Batur Anısı Canlandı!',
+              activeV.hitTree
+                ? 'İlk kez ağaca çarptın — Enes Batur’un efsane ağaca çarpma anı gibi oldu! 😂'
+                : 'İlk kez arabaya çarptın — aman dikkat, Enes Batur gibi ağaca da girme! 😂',
+              'gold',
+              5.2,
+            );
           }
         } else {
           this.audio.setEngine(null);
@@ -882,7 +960,7 @@ export class Game {
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
         this.streetLife.update(dt, this.player.pos);
-        this.emergency.update(dt, this.player.pos);
+        this.emergency.update(dt, this.player.pos, () => this.audio.policeSiren());
         this.missions.update(this.elapsed, this.player.pos);
         if (this.shops.update(dt, this.elapsed)) {
           this.audio.boilBubble();
@@ -911,11 +989,11 @@ export class Game {
           : 'Atakent Mahallesi • Etimesgut';
 
     const nearV = this.player.vehicle ? null : this.nearestVehicle();
+    const nearTraffic = this.player.vehicle || nearV ? null : this.streetLife.getNearestStealableTraffic(this.player.pos);
     const lockedV =
-      this.player.vehicle || nearV
+      this.player.vehicle || nearV || nearTraffic
         ? null
-        : this.emergency.getOfficialVehicleNear(this.player.pos) ??
-          this.streetLife.getLockedVehicleNear(this.player.pos);
+        : this.emergency.getOfficialVehicleNear(this.player.pos);
     const missionPrompt = this.missions.getInteractionPrompt(this.player.pos);
     const shopPrompt = missionPrompt ? null : this.shops.getPrompt(this.player.pos, !!this.player.vehicle);
     const duoPrompt =
@@ -955,11 +1033,19 @@ export class Game {
       missionPrompt ?? shopPrompt ?? duoPrompt ?? classroomPrompt ?? kantinPrompt ?? chessPrompt ?? emergPrompt ?? pedPrompt;
     const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
     this.touchControls.update({
-      active: this.input.locked && !this.modMenu.open && !this.chessModal.open && !this.kantinMenu.open,
+      active: this.input.locked && !this.modMenu.open && !this.chessModal.open && !this.kantinMenu.open && !this.fullMap.open,
       inVehicle: !!this.player.vehicle,
       hasInteract: !!interactPrompt,
-      hasVehicle: !!nearV,
+      hasVehicle: !!nearV || !!nearTraffic,
       hasConsume: !!consumePrompt,
+    });
+    const missionHud = this.missions.hudState();
+    this.fullMap.render({
+      playerPos: this.player.pos,
+      playerYaw: this.player.yaw,
+      vehicles: this.vehicles,
+      missionTarget: missionHud.targetPos,
+      missionColor: missionHud.targetColor,
     });
     this.hud.update(dt, {
       playerPos: this.player.pos,
@@ -970,7 +1056,7 @@ export class Game {
       vehicle: this.player.vehicle,
       thirdPerson: this.thirdPersonVehicle,
       heat: this.heat.snapshot(),
-      mission: this.missions.hudState(),
+      mission: missionHud,
       shop: shopState,
       schedule: this.schedule.snapshot(),
       weather: this.weather.snapshot(),
@@ -980,9 +1066,11 @@ export class Game {
         ? `${this.player.vehicle.name} aracından in`
         : nearV
           ? `${nearV.name} sür`
-          : lockedV
-            ? `🔒 ${lockedV.name} (Binilemez)`
-            : null,
+          : nearTraffic
+            ? `${nearTraffic.name} çal / sür`
+            : lockedV
+              ? `🔒 ${lockedV.name} (Binilemez)`
+              : null,
       npcs: this.authorities,
       vehicles: this.vehicles,
       time: this.elapsed,

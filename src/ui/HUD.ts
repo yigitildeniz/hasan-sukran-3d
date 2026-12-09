@@ -98,6 +98,7 @@ export class HUD {
     onTimeScaleClick?: () => void,
     onPromptAction?: (code: 'KeyE' | 'KeyQ' | 'KeyF') => void,
     onWeatherClick?: () => void,
+    onMapClick?: () => void,
   ) {
     this.minimap = new Minimap(mapFeatures);
 
@@ -194,8 +195,9 @@ export class HUD {
         <span><b>C</b> Eğil/Gizlen</span>
         <span><b>E</b> Al/Etkileş</span>
         <span><b>F</b> Araç</span>
+        <span><b>H</b> Korna</span>
         <span><b>V</b> Kamera</span>
-        <span><b>M</b> Ses</span>
+        <span><b>M</b> Harita</span>
       </div>
 
       <div class="camera-flash"></div>
@@ -205,7 +207,8 @@ export class HUD {
         <div class="photo-sub"></div>
       </div>
 
-      <button type="button" class="hud-panel mute-btn" title="Sesi Aç / Kapat (M)">🔊 Ses Açık [M]</button>
+      <button type="button" class="hud-panel mute-btn" title="Sesi Aç / Kapat">🔊 Ses Açık</button>
+      <button type="button" class="hud-panel map-btn" title="Kuş Bakışı Harita (M)">🗺️ Harita [M]</button>
 
       <div class="detention-banner">
         <div class="detention-title">YAKALANDIN!</div>
@@ -287,6 +290,13 @@ export class HUD {
       e.stopPropagation();
       onMuteClick();
     });
+    const mapBtn = container.querySelector('.map-btn');
+    if (mapBtn && onMapClick) {
+      mapBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onMapClick();
+      });
+    }
     const scheduleCard = container.querySelector('.schedule-card');
     if (scheduleCard && onTimeScaleClick) {
       scheduleCard.addEventListener('click', (e) => {
@@ -318,7 +328,7 @@ export class HUD {
 
   setMuted(muted: boolean): void {
     this.muteBtnEl.classList.toggle('muted', muted);
-    this.muteBtnEl.textContent = muted ? '🔇 Sessiz [M]' : '🔊 Ses Açık [M]';
+    this.muteBtnEl.textContent = muted ? '🔇 Sessiz' : '🔊 Ses Açık';
   }
 
   /** Brief camera flash + Polaroid-style memory card notification. */

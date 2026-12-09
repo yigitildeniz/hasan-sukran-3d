@@ -74,6 +74,9 @@ export class EmergencyServices {
 
   private policeModel: CharacterModel;
   private policeTag: THREE.Sprite;
+  private policeCarGroup = new THREE.Group();
+  private policeCarPos = new THREE.Vector3();
+  private policeCarHome = new THREE.Vector3();
   private fireModel: CharacterModel;
   private fireTag: THREE.Sprite;
 
@@ -85,6 +88,8 @@ export class EmergencyServices {
   private flashTimer = 0;
   private policeLineIdx = 0;
   private fireLineIdx = 0;
+  private chaseTimer = 0;
+  private sirenAccum = 0;
 
   constructor(scene: THREE.Scene, collision: CollisionWorld) {
     this.spots = {
@@ -100,6 +105,8 @@ export class EmergencyServices {
     this.fireRedMat = new THREE.MeshStandardMaterial({ color: '#991b1b', emissive: '#ef4444', emissiveIntensity: 2.4 });
     this.fireAmberMat = new THREE.MeshStandardMaterial({ color: '#b45309', emissive: '#f59e0b', emissiveIntensity: 0.2 });
 
+    this.policeCarHome.copy(this.spots.policeCar);
+    this.policeCarPos.copy(this.spots.policeCar);
     this.buildPoliceCar(this.spots.policeCar, collision);
     this.buildFireTruck(this.spots.fireTruck, collision);
     this.buildFireHydrant(this.spots.hydrant, collision);
@@ -139,8 +146,8 @@ export class EmergencyServices {
     scene.add(this.root);
   }
 
-  private buildPoliceCar(p: THREE.Vector3, collision: CollisionWorld): void {
-    const g = new THREE.Group();
+  private buildPoliceCar(p: THREE.Vector3, _collision: CollisionWorld): void {
+    const g = this.policeCarGroup;
     g.position.copy(p);
     g.rotation.y = -Math.PI / 2; // facing east along Atakent Caddesi
 
@@ -190,7 +197,6 @@ export class EmergencyServices {
 
     g.add(body, stripe, cabin, wind, leftSign, rightSign, barBase, blueLamp, redLamp);
     this.root.add(g);
-    collision.addBox(p.x - 2.25, p.x + 2.25, 0, 1.7, p.z - 1.0, p.z + 1.0, { tag: 'police-car' });
   }
 
   private buildFireTruck(p: THREE.Vector3, collision: CollisionWorld): void {
@@ -331,17 +337,73 @@ export class EmergencyServices {
     return null;
   }
 
-  update(dt: number, playerPos: THREE.Vector3): void {
+  /** Triggers a lively siren chase when the player steals a car! */
+  startCarTheftChase(): void {
+    this.chaseTimer = 18;
+    this.sirenAccum = 0;
+  }
+
+  stopChase(): void {
+    this.chaseTimer = 0;
+  }
+
+  get isChasing(): boolean {
+    return this.chaseTimer > 0;
+  }
+
+  get policeCarPosition(): THREE.Vector3 {
+    return this.policeCarPos;
+  }
+
+  update(dt: number, playerPos: THREE.Vector3, onSirenPulse?: () => void): void {
     const dPol = Math.hypot(playerPos.x - this.spots.policeOfficer.x, playerPos.z - this.spots.policeOfficer.z);
     const dFire = Math.hypot(playerPos.x - this.spots.firefighter.x, playerPos.z - this.spots.firefighter.z);
-    this.root.visible = Math.min(dPol, dFire) < 185;
+    const dCar = Math.hypot(playerPos.x - this.policeCarPos.x, playerPos.z - this.policeCarPos.z);
+    this.root.visible = this.chaseTimer > 0 || Math.min(dPol, dFire, dCar) < 185;
     if (!this.root.visible) return;
 
-    // Alternate emergency roof beacons cleanly
-    this.flashTimer += dt;
+    // Police car siren chase behavior
+    if (this.chaseTimer > 0) {
+      this.chaseTimer -= dt;
+      this.sirenAccum -= dt;
+      if (this.sirenAccum <= 0) {
+        this.sirenAccum = 1.05;
+        onSirenPulse?.();
+      }
+      const dx = playerPos.x - this.policeCarPos.x;
+      const dz = playerPos.z - this.policeCarPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 6.5) {
+        const chaseSpd = Math.min(13.0, 7.0 + dist * 0.2);
+        const step = Math.min(dist - 6.0, chaseSpd * dt);
+        this.policeCarPos.x += (dx / dist) * step;
+        this.policeCarPos.z += (dz / dist) * step;
+        const targetYaw = Math.atan2(-dx, -dz);
+        const diff = THREE.MathUtils.euclideanModulo(targetYaw - this.policeCarGroup.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+        this.policeCarGroup.rotation.y += diff * Math.min(1, dt * 6);
+        this.policeCarGroup.position.copy(this.policeCarPos);
+      }
+    } else {
+      // Gently return police car to Atakent intersection patrol spot when chase ends
+      const dx = this.policeCarHome.x - this.policeCarPos.x;
+      const dz = this.policeCarHome.z - this.policeCarPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.4) {
+        const step = Math.min(dist, 8.0 * dt);
+        this.policeCarPos.x += (dx / dist) * step;
+        this.policeCarPos.z += (dz / dist) * step;
+        this.policeCarGroup.rotation.y = Math.atan2(-dx, -dz);
+        this.policeCarGroup.position.copy(this.policeCarPos);
+      } else {
+        this.policeCarGroup.rotation.y = -Math.PI / 2;
+      }
+    }
+
+    // Alternate emergency roof beacons cleanly (faster during siren chase!)
+    this.flashTimer += dt * (this.chaseTimer > 0 ? 1.8 : 1.0);
     const phase = Math.floor(this.flashTimer * 4.5) % 2 === 0;
-    this.policeBlueMat.emissiveIntensity = phase ? 2.6 : 0.15;
-    this.policeRedMat.emissiveIntensity = phase ? 0.15 : 2.6;
+    this.policeBlueMat.emissiveIntensity = phase ? 2.8 : 0.15;
+    this.policeRedMat.emissiveIntensity = phase ? 0.15 : 2.8;
     this.fireRedMat.emissiveIntensity = phase ? 2.6 : 0.2;
     this.fireAmberMat.emissiveIntensity = phase ? 0.2 : 2.4;
 

@@ -342,6 +342,67 @@ export class SoundEngine {
     this.tone(f, f * 1.45, 0.09, 'sine', 0.045);
   }
 
+  /** Vehicle-specific horn: scooter bell, moto high-pitched beep, car deep dual-tone horn. */
+  horn(kind: EngineKind): void {
+    if (this._muted || !this.ctx || !this.master) return;
+    if (kind === 'escooter') {
+      // Crisp metallic bicycle/scooter bell ("ding-ding!")
+      this.tone(2150, 2120, 0.24, 'sine', 0.1);
+      this.tone(3225, 3190, 0.18, 'triangle', 0.05);
+      setTimeout(() => {
+        this.tone(2150, 2120, 0.26, 'sine', 0.1);
+        this.tone(3225, 3190, 0.2, 'triangle', 0.05);
+      }, 145);
+    } else if (kind === 'scooter') {
+      // High-pitched motorcycle horn ("biip!")
+      this.tone(720, 710, 0.26, 'sawtooth', 0.065);
+      this.tone(910, 898, 0.26, 'square', 0.045);
+    } else {
+      // Deep, resonant dual-tone car horn ("daaat!")
+      const now = this.ctx.currentTime;
+      const dur = 0.38;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 920;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.11, now + 0.025);
+      g.gain.setValueAtTime(0.11, now + dur - 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      filter.connect(g).connect(this.master);
+      for (const freq of [235, 296]) {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+    }
+  }
+
+  /** Wailing police siren pulse during car-theft chase. */
+  policeSiren(): void {
+    if (this._muted || !this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(980, now + 0.42);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.85);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1600;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.055, now + 0.06);
+    g.gain.setValueAtTime(0.055, now + 0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+    osc.connect(lp).connect(g).connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.9);
+  }
+
   /** Crisp camera shutter click + flash charge ping for photo moments. */
   cameraShutter(): void {
     this.noise(0.035, 'highpass', 2600, 0.16, 1.2);

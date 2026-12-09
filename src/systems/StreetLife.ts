@@ -10,6 +10,7 @@ type Axis = 'x' | 'z';
 interface TrafficAgent {
   kind: TrafficKind;
   label: string;
+  color: string;
   axis: Axis;
   dir: 1 | -1;
   laneCoord: number; // z when axis='x', x when axis='z'
@@ -94,16 +95,7 @@ export class StreetLifeSystem {
       green: new THREE.MeshStandardMaterial({ color: '#103822', emissive: '#22e577', emissiveIntensity: 0 }),
     };
 
-    // Register the 4 commercial parking lot static cars as non-drivable locked vehicles
-    this.lockedSpots.push(
-      { pos: new THREE.Vector3(66.2, 0, -25.0), name: 'Park Halinde Otomobil', reason: 'Kilitli park aracı — binilemez.' },
-      { pos: new THREE.Vector3(66.2, 0, -14.6), name: 'Park Halinde Otomobil', reason: 'Kilitli park aracı — binilemez.' },
-      { pos: new THREE.Vector3(66.2, 0, -4.2), name: 'Park Halinde Otomobil', reason: 'Kilitli park aracı — binilemez.' },
-      { pos: new THREE.Vector3(76.2, 0, -28.4), name: 'Park Halinde Otomobil', reason: 'Kilitli park aracı — binilemez.' },
-    );
-
     this.buildTrafficLights(collision);
-    this.buildExtraLockedStreetVehicles(collision);
     this.buildFlowingTraffic();
     this.buildStreetPedestrians();
 
@@ -168,45 +160,21 @@ export class StreetLifeSystem {
       collision.addBox(x - 0.18, x + 0.18, 0, 5.0, z - 0.18, z + 0.18);
     };
 
-    // 1) School main gate zebra crossing traffic lights (Atakent Caddesi)
-    addPole(-12.2, 29.0, Math.PI / 2, 'ew', true);
-    addPole(-3.8, 41.0, -Math.PI / 2, 'ew', true);
+    // 1) School main gate zebra crossing traffic lights (overhanging road & facing oncoming E-W traffic!)
+    addPole(-12.2, 29.0, -Math.PI / 2, 'ew', true);
+    addPole(-3.8, 41.0, Math.PI / 2, 'ew', true);
 
-    // 2) Main East Intersection (x: 48..58, z: 30..40) — all 4 corners
-    addPole(46.8, 29.0, Math.PI / 2, 'ew', true);
-    addPole(59.2, 41.0, -Math.PI / 2, 'ew', true);
-    addPole(59.2, 29.0, 0, 'ns', false);
-    addPole(46.8, 41.0, Math.PI, 'ns', false);
+    // 2) Main East Intersection (x: 48..58, z: 30..40) — all 4 corners overhanging road & facing oncoming lanes!
+    addPole(46.8, 29.0, -Math.PI / 2, 'ew', true);
+    addPole(59.2, 41.0, Math.PI / 2, 'ew', true);
+    addPole(59.2, 29.0, Math.PI, 'ns', false);
+    addPole(46.8, 41.0, 0, 'ns', false);
 
     // 3) West Intersection near Mosque / School (x: -62..-52, z: 30..40)
-    addPole(-63.2, 29.0, Math.PI / 2, 'ew', true);
-    addPole(-50.8, 41.0, -Math.PI / 2, 'ew', true);
-    addPole(-50.8, 29.0, 0, 'ns', false);
-    addPole(-63.2, 41.0, Math.PI, 'ns', false);
-  }
-
-  /** Extra street-parked locked vehicles clearly marked as non-drivable. */
-  private buildExtraLockedStreetVehicles(collision: CollisionWorld): void {
-    const extras: { x: number; z: number; yaw: number; color: string; name: string }[] = [
-      { x: 24.5, z: 28.8, yaw: Math.PI / 2, color: '#475569', name: 'Kilitli Sivil Araç' },
-      { x: -74.0, z: 41.2, yaw: -Math.PI / 2, color: '#274c3b', name: 'Kilitli Mahalle Aracı' },
-      { x: 60.0, z: 72.0, yaw: 0, color: '#7c2d12', name: 'Kilitli Park Aracı' },
-    ];
-    for (const e of extras) {
-      const { group } = this.createCarMesh(e.color);
-      group.position.set(e.x, 0, e.z);
-      group.rotation.y = e.yaw;
-      this.root.add(group);
-      const alongX = Math.abs(Math.sin(e.yaw)) > 0.5;
-      const hx = alongX ? 2.15 : 0.95;
-      const hz = alongX ? 0.95 : 2.15;
-      collision.addBox(e.x - hx, e.x + hx, 0, 1.5, e.z - hz, e.z + hz, { tag: 'locked-car' });
-      this.lockedSpots.push({
-        pos: new THREE.Vector3(e.x, 0, e.z),
-        name: e.name,
-        reason: 'Bu araç kilitli (sadece açık araçlara [F] ile binebilirsin).',
-      });
-    }
+    addPole(-63.2, 29.0, -Math.PI / 2, 'ew', true);
+    addPole(-50.8, 41.0, Math.PI / 2, 'ew', true);
+    addPole(-50.8, 29.0, Math.PI, 'ns', false);
+    addPole(-63.2, 41.0, 0, 'ns', false);
   }
 
   private createCarMesh(color: string): { group: THREE.Group; wheels: THREE.Object3D[] } {
@@ -280,6 +248,7 @@ export class StreetLifeSystem {
   private buildFlowingTraffic(): void {
     const specs: {
       kind: TrafficKind;
+      name: string;
       axis: Axis;
       dir: 1 | -1;
       lane: number;
@@ -290,26 +259,26 @@ export class StreetLifeSystem {
       color: string;
     }[] = [
       // Atakent Caddesi Eastbound (+X, z = 37.5)
-      { kind: 'car', axis: 'x', dir: 1, lane: 37.5, start: -95, min: -165, max: 165, speed: 9.2, color: '#e2e8f0' },
-      { kind: 'moto', axis: 'x', dir: 1, lane: 37.5, start: -36, min: -165, max: 165, speed: 10.6, color: '#ef4444' },
-      { kind: 'car', axis: 'x', dir: 1, lane: 37.5, start: 22, min: -165, max: 165, speed: 8.8, color: '#2563eb' },
-      { kind: 'car', axis: 'x', dir: 1, lane: 37.5, start: 96, min: -165, max: 165, speed: 9.5, color: '#f59e0b' },
+      { kind: 'car', name: 'Tofaş Doğan SLX', axis: 'x', dir: 1, lane: 37.5, start: -95, min: -165, max: 165, speed: 9.2, color: '#e2e8f0' },
+      { kind: 'moto', name: 'Yamaha NMAX 155', axis: 'x', dir: 1, lane: 37.5, start: -36, min: -165, max: 165, speed: 10.6, color: '#ef4444' },
+      { kind: 'car', name: 'Renault Megane', axis: 'x', dir: 1, lane: 37.5, start: 22, min: -165, max: 165, speed: 8.8, color: '#2563eb' },
+      { kind: 'car', name: 'Fiat Linea', axis: 'x', dir: 1, lane: 37.5, start: 96, min: -165, max: 165, speed: 9.5, color: '#f59e0b' },
 
       // Atakent Caddesi Westbound (-X, z = 32.5)
-      { kind: 'car', axis: 'x', dir: -1, lane: 32.5, start: 118, min: -165, max: 165, speed: 9.0, color: '#334155' },
-      { kind: 'moto', axis: 'x', dir: -1, lane: 32.5, start: 54, min: -165, max: 165, speed: 10.4, color: '#10b981' },
-      { kind: 'car', axis: 'x', dir: -1, lane: 32.5, start: -24, min: -165, max: 165, speed: 8.6, color: '#b91c1c' },
-      { kind: 'car', axis: 'x', dir: -1, lane: 32.5, start: -98, min: -165, max: 165, speed: 9.2, color: '#cbd5e1' },
+      { kind: 'car', name: 'Toyota Corolla', axis: 'x', dir: -1, lane: 32.5, start: 118, min: -165, max: 165, speed: 9.0, color: '#334155' },
+      { kind: 'moto', name: 'Honda Dio', axis: 'x', dir: -1, lane: 32.5, start: 54, min: -165, max: 165, speed: 10.4, color: '#10b981' },
+      { kind: 'car', name: 'Dacia Duster', axis: 'x', dir: -1, lane: 32.5, start: -24, min: -165, max: 165, speed: 8.6, color: '#b91c1c' },
+      { kind: 'car', name: 'Ford Focus', axis: 'x', dir: -1, lane: 32.5, start: -98, min: -165, max: 165, speed: 9.2, color: '#cbd5e1' },
 
       // East Boulevard (x: 48..58) Southbound (+Z, x = 50.5) & Northbound (-Z, x = 55.5)
-      { kind: 'car', axis: 'z', dir: 1, lane: 50.5, start: -42, min: -135, max: 135, speed: 8.8, color: '#1d4ed8' },
-      { kind: 'moto', axis: 'z', dir: 1, lane: 50.5, start: 64, min: -135, max: 135, speed: 10.2, color: '#f97316' },
-      { kind: 'car', axis: 'z', dir: -1, lane: 55.5, start: 78, min: -135, max: 135, speed: 9.0, color: '#f8fafc' },
-      { kind: 'moto', axis: 'z', dir: -1, lane: 55.5, start: -12, min: -135, max: 135, speed: 10.5, color: '#0ea5e9' },
+      { kind: 'car', name: 'Peugeot 301', axis: 'z', dir: 1, lane: 50.5, start: -42, min: -135, max: 135, speed: 8.8, color: '#1d4ed8' },
+      { kind: 'moto', name: 'Yamaha MT-25', axis: 'z', dir: 1, lane: 50.5, start: 64, min: -135, max: 135, speed: 10.2, color: '#f97316' },
+      { kind: 'car', name: 'Renault Fluence', axis: 'z', dir: -1, lane: 55.5, start: 78, min: -135, max: 135, speed: 9.0, color: '#f8fafc' },
+      { kind: 'moto', name: 'Honda Forza', axis: 'z', dir: -1, lane: 55.5, start: -12, min: -135, max: 135, speed: 10.5, color: '#0ea5e9' },
 
       // West Boulevard (x: -62..-52) near Mosque
-      { kind: 'car', axis: 'z', dir: 1, lane: -59.5, start: -18, min: -135, max: 135, speed: 8.4, color: '#64748b' },
-      { kind: 'car', axis: 'z', dir: -1, lane: -54.5, start: 82, min: -135, max: 135, speed: 8.7, color: '#0f766e' },
+      { kind: 'car', name: 'Fiat Fiorino', axis: 'z', dir: 1, lane: -59.5, start: -18, min: -135, max: 135, speed: 8.4, color: '#64748b' },
+      { kind: 'car', name: 'Volkswagen Polo', axis: 'z', dir: -1, lane: -54.5, start: 82, min: -135, max: 135, speed: 8.7, color: '#0f766e' },
     ];
 
     for (const s of specs) {
@@ -331,7 +300,8 @@ export class StreetLifeSystem {
       this.root.add(built.group);
       this.traffic.push({
         kind: s.kind,
-        label: s.kind === 'car' ? 'Trafikteki Otomobil' : 'Trafikteki Motosiklet',
+        label: s.name,
+        color: s.color,
         axis: s.axis,
         dir: s.dir,
         laneCoord: s.lane,
@@ -524,23 +494,53 @@ export class StreetLifeSystem {
     this.pedEwMats.red.emissiveIntensity = pedGo ? 0 : 2.2;
   }
 
-  /** Returns a non-drivable (locked parked or moving traffic) vehicle if player is right next to one. */
-  getLockedVehicleNear(playerPos: THREE.Vector3): { name: string; reason: string } | null {
-    for (const spot of this.lockedSpots) {
-      if (Math.hypot(playerPos.x - spot.pos.x, playerPos.z - spot.pos.z) <= 3.3) {
-        return { name: spot.name, reason: spot.reason };
+  /** Nearest flowing traffic vehicle that can be stolen & driven with [F]. */
+  getNearestStealableTraffic(playerPos: THREE.Vector3): { name: string; index: number } | null {
+    let bestIdx = -1;
+    let bestD = 4.2;
+    for (let i = 0; i < this.traffic.length; i++) {
+      const t = this.traffic[i];
+      const tx = t.axis === 'x' ? t.posAlong : t.laneCoord;
+      const tz = t.axis === 'x' ? t.laneCoord : t.posAlong;
+      const d = Math.hypot(playerPos.x - tx, playerPos.z - tz);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = i;
       }
     }
+    return bestIdx >= 0 ? { name: this.traffic[bestIdx].label, index: bestIdx } : null;
+  }
+
+  /** Converts a flowing traffic vehicle into a drivable VehicleSpawn and removes the traffic agent. */
+  stealTrafficAt(index: number): { kind: 'car' | 'scooter'; pos: THREE.Vector3; heading: number; color: string; name: string } | null {
+    const t = this.traffic[index];
+    if (!t) return null;
+    const tx = t.axis === 'x' ? t.posAlong : t.laneCoord;
+    const tz = t.axis === 'x' ? t.laneCoord : t.posAlong;
+    const yaw = t.root.rotation.y;
+    this.root.remove(t.root);
+    this.traffic.splice(index, 1);
+    return {
+      kind: t.kind === 'car' ? 'car' : 'scooter',
+      pos: new THREE.Vector3(tx, 0, tz),
+      heading: yaw,
+      color: t.color,
+      name: t.label,
+    };
+  }
+
+  /** Iterates over active traffic vehicles for live vehicle-to-vehicle collision checks. */
+  forEachTraffic(fn: (x: number, z: number, radius: number) => void): void {
     for (const t of this.traffic) {
       const tx = t.axis === 'x' ? t.posAlong : t.laneCoord;
       const tz = t.axis === 'x' ? t.laneCoord : t.posAlong;
-      if (Math.hypot(playerPos.x - tx, playerPos.z - tz) <= 3.6) {
-        return {
-          name: t.label,
-          reason: 'Trafikte akan araçlara binilemez — kaldırım/parktaki açık araçları [F] ile sürebilirsin.',
-        };
-      }
+      fn(tx, tz, t.kind === 'car' ? 1.55 : 0.75);
     }
+  }
+
+  /** Returns any locked spot (empty now that all street & traffic vehicles are stealable). */
+  getLockedVehicleNear(_playerPos: THREE.Vector3): { name: string; reason: string } | null {
+    void this.lockedSpots;
     return null;
   }
 

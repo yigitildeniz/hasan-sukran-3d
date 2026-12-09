@@ -83,11 +83,7 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   parkBoardBack.position.z = 21.14;
   ctx.root.add(parkPole, parkBoard, parkBoardBack);
 
-  // Static parked cars neatly inside outer west & north bays (wide 11 m lane stays completely open!)
-  addParkedCar(ctx, 66.2, -25.0, Math.PI / 2, '#d5dae0');
-  addParkedCar(ctx, 66.2, -14.6, Math.PI / 2, '#2d4a72');
-  addParkedCar(ctx, 66.2, -4.2, Math.PI / 2, '#8b2935');
-  addParkedCar(ctx, 76.2, -28.4, Math.PI, '#e7e4dc');
+  // Parked vehicles in the commercial strip parking lot are now live drivable Vehicles (see Atakent.ts)
 
   // Minimap entries
   ctx.map.push(
@@ -568,42 +564,4 @@ function parkingLotTexture(): THREE.Texture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
-}
-
-const parkedBodyGeo = new THREE.BoxGeometry(1.75, 0.56, 3.9);
-const parkedCabinGeo = new THREE.BoxGeometry(1.52, 0.56, 2.0);
-const parkedWinGeo = new THREE.BoxGeometry(1.55, 0.42, 1.75);
-const parkedWheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10).rotateZ(Math.PI / 2);
-const parkedDarkMat = new THREE.MeshStandardMaterial({ color: '#1f2328', roughness: 0.8 });
-const parkedGlassMat = new THREE.MeshStandardMaterial({ color: '#263847', roughness: 0.1, metalness: 0.3 });
-
-/** Static decorative parked car with shared geometries and tight AABB collider. */
-function addParkedCar(ctx: WorldContext, x: number, z: number, heading: number, color: string): void {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = heading;
-
-  const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.25, metalness: 0.35, clearcoat: 0.7 });
-  const body = new THREE.Mesh(parkedBodyGeo, paint);
-  body.position.y = 0.56;
-  body.castShadow = body.receiveShadow = true;
-  const cabin = new THREE.Mesh(parkedCabinGeo, paint);
-  cabin.position.set(0, 1.12, 0.12);
-  cabin.castShadow = true;
-  const win = new THREE.Mesh(parkedWinGeo, parkedGlassMat);
-  win.position.set(0, 1.12, 0.12);
-  g.add(body, cabin, win);
-
-  for (const [wx, wz] of [[-0.84, -1.2], [0.84, -1.2], [-0.84, 1.2], [0.84, 1.2]]) {
-    const w = new THREE.Mesh(parkedWheelGeo, parkedDarkMat);
-    w.position.set(wx, 0.3, wz);
-    g.add(w);
-  }
-  ctx.root.add(g);
-
-  // Tight world AABB based on orientation
-  const alongX = Math.abs(Math.sin(heading)) > 0.5;
-  const hw = alongX ? 1.98 : 0.92;
-  const hd = alongX ? 0.92 : 1.98;
-  ctx.collision.addBox(x - hw, x + hw, 0, 1.45, z - hd, z + hd, { tag: 'parked-car' });
 }

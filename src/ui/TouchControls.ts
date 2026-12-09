@@ -24,6 +24,7 @@ export class TouchControls {
   private btnF: HTMLButtonElement;
   private btnJump: HTMLButtonElement;
   private btnCam: HTMLButtonElement;
+  private btnHorn: HTMLButtonElement;
   private btnNoodle: HTMLButtonElement;
   private btnSprint: HTMLButtonElement;
   private btnCrouch: HTMLButtonElement;
@@ -60,6 +61,7 @@ export class TouchControls {
 
       <div class="touch-right">
         <button type="button" class="touch-btn secondary hidden" data-act="noodle">Q<span>Noodle</span></button>
+        <button type="button" class="touch-btn secondary hidden" data-act="horn">📯<span>Korna</span></button>
         <button type="button" class="touch-btn secondary hidden" data-act="cam">V<span>Kamera</span></button>
         <button type="button" class="touch-btn vehicle hidden" data-act="vehicle">F<span>Araç</span></button>
         <button type="button" class="touch-btn interact" data-act="interact">E<span>Etkileş</span></button>
@@ -76,6 +78,7 @@ export class TouchControls {
     this.btnF = this.root.querySelector('[data-act="vehicle"]')!;
     this.btnJump = this.root.querySelector('[data-act="jump"]')!;
     this.btnCam = this.root.querySelector('[data-act="cam"]')!;
+    this.btnHorn = this.root.querySelector('[data-act="horn"]')!;
     this.btnNoodle = this.root.querySelector('[data-act="noodle"]')!;
     this.btnSprint = this.root.querySelector('[data-act="sprint"]')!;
     this.btnCrouch = this.root.querySelector('[data-act="crouch"]')!;
@@ -226,6 +229,7 @@ export class TouchControls {
     tap(this.btnE, 'KeyE');
     tap(this.btnF, 'KeyF');
     tap(this.btnCam, 'KeyV');
+    tap(this.btnHorn, 'KeyH');
     tap(this.btnNoodle, 'KeyQ');
     tap(this.btnCrouch, 'KeyC');
     hold(this.btnJump, 'Space');
@@ -250,6 +254,7 @@ export class TouchControls {
     this.btnF.classList.toggle('hidden', !state.hasVehicle && !state.inVehicle);
     this.btnF.classList.toggle('highlight', state.hasVehicle || state.inVehicle);
     this.btnCam.classList.toggle('hidden', !state.inVehicle);
+    this.btnHorn.classList.toggle('hidden', !state.inVehicle);
     this.btnNoodle.classList.toggle('hidden', !state.hasConsume);
     this.btnJump.innerHTML = state.inVehicle ? '■<span>Fren</span>' : '⤒<span>Zıpla</span>';
   }

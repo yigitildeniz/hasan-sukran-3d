@@ -208,13 +208,21 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
     mosqueEntrance,
     commercial,
     vehicles: [
-      { kind: 'scooter', pos: V(-10.5, 0, 42.6), heading: Math.PI / 2, color: '#d23b2f', name: 'Motorlu Scooter' },
-      { kind: 'escooter', pos: V(-0.5, 0, 28.6), heading: Math.PI / 2, color: '#19c37d', name: 'E-Scooter' },
+      { kind: 'scooter', pos: V(-10.5, 0, 42.6), heading: Math.PI / 2, color: '#d23b2f', name: 'Honda PCX 125' },
+      { kind: 'escooter', pos: V(-0.5, 0, 28.6), heading: Math.PI / 2, color: '#19c37d', name: 'Martı E-Scooter' },
       { kind: 'car', pos: V(30, 0, 37.6), heading: Math.PI / 2, color: '#f2f2ee', name: 'Tofaş Şahin' },
       { kind: 'car', pos: V(-40, 0, 32.4), heading: -Math.PI / 2, color: '#b8202a', name: 'Renault Toros' },
       { kind: 'car', pos: V(72.6, 0, -28.4), heading: Math.PI, color: '#2d5ea8', name: 'Fiat Doblo' },
-      { kind: 'scooter', pos: V(60.5, 0, 52), heading: 0, color: '#f2c230', name: 'Motorlu Scooter' },
+      { kind: 'scooter', pos: V(60.5, 0, 52), heading: 0, color: '#f2c230', name: 'Vespa Primavera' },
       { kind: 'car', pos: V(-54.4, 0, 70), heading: 0, color: '#3b3f44', name: 'Tofaş Kartal' },
+      // Commercial parking lot & street-parked vehicles (all stealable & drivable!)
+      { kind: 'car', pos: V(66.2, 0, -25.0), heading: Math.PI / 2, color: '#d5dae0', name: 'Fiat Egea' },
+      { kind: 'car', pos: V(66.2, 0, -14.6), heading: Math.PI / 2, color: '#2d4a72', name: 'Renault Clio' },
+      { kind: 'car', pos: V(66.2, 0, -4.2), heading: Math.PI / 2, color: '#8b2935', name: 'Hyundai Accent' },
+      { kind: 'car', pos: V(76.2, 0, -28.4), heading: Math.PI, color: '#e7e4dc', name: 'Ford Transit' },
+      { kind: 'car', pos: V(24.5, 0, 28.6), heading: Math.PI / 2, color: '#475569', name: 'Volkswagen Passat' },
+      { kind: 'car', pos: V(-74.0, 0, 41.2), heading: -Math.PI / 2, color: '#274c3b', name: 'Honda Civic' },
+      { kind: 'car', pos: V(60.0, 0, 72.0), heading: 0, color: '#7c2d12', name: 'Opel Astra' },
     ],
   };
 

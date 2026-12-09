@@ -138,6 +138,8 @@ export class Vehicle {
   /** Signed forward speed (m/s). */
   speed = 0;
   steer = 0;
+  hitTree = false;
+  hitCar = false;
   occupied = false;
 
   /** World-space planar velocity (allows lateral slide / drift). */
@@ -228,6 +230,8 @@ export class Vehicle {
       handbrake = input.isDown('Space');
     }
     this.throttle = throttle;
+    this.hitTree = false;
+    this.hitCar = false;
 
     // Parked & at rest: skip physics entirely (cheap for all idle vehicles in the world)
     if (!this.occupied && this.vel.lengthSq() < 0.0004) {
@@ -379,6 +383,10 @@ export class Vehicle {
       const p = Vehicle.tmp.set(this.pos.x + fx * off, this.pos.y, this.pos.z + fz * off);
       const bx = p.x, bz = p.z;
       if (collision.resolveCircle(p, r, 1.5, 0.3)) {
+        if (collision.lastHitTag === 'tree') this.hitTree = true;
+        if (collision.lastHitTag === 'police-car' || collision.lastHitTag === 'fire-truck' || collision.lastHitTag === 'parked-car') {
+          this.hitCar = true;
+        }
         const dx = p.x - bx, dz = p.z - bz;
         // Cap per-probe correction so a deep overlap never "launches" the vehicle
         const len = Math.hypot(dx, dz);
@@ -405,6 +413,41 @@ export class Vehicle {
       this.vel.z -= tz * scrub;
       this.impact = Math.max(this.impact, -vn);
     }
+  }
+
+  /** Collide this vehicle against another drivable or traffic vehicle (pushes apart + exchanges impulse). */
+  collideWithCircle(otherX: number, otherZ: number, otherR: number, pushOther?: (dx: number, dz: number) => void): boolean {
+    const myR = this.kind === 'car' ? 1.55 : this.kind === 'scooter' ? 0.85 : 0.55;
+    const dx = this.pos.x - otherX;
+    const dz = this.pos.z - otherZ;
+    const minDist = myR + otherR;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= minDist * minDist || d2 < 1e-6) return false;
+
+    const d = Math.sqrt(d2);
+    const nx = dx / d;
+    const nz = dz / d;
+    const overlap = minDist - d;
+    if (pushOther) {
+      this.pos.x += nx * overlap * 0.55;
+      this.pos.z += nz * overlap * 0.55;
+      pushOther(-nx * overlap * 0.45, -nz * overlap * 0.45);
+    } else {
+      this.pos.x += nx * overlap;
+      this.pos.z += nz * overlap;
+    }
+
+    const vn = this.vel.x * nx + this.vel.z * nz;
+    if (vn < 0) {
+      this.vel.x -= 1.35 * vn * nx;
+      this.vel.z -= 1.35 * vn * nz;
+      this.impact = Math.max(this.impact, -vn);
+    } else {
+      this.impact = Math.max(this.impact, Math.hypot(this.vel.x, this.vel.z) * 0.35);
+    }
+    this.hitCar = true;
+    this.root.position.copy(this.pos);
+    return true;
   }
 
   private static tmp = new THREE.Vector3();

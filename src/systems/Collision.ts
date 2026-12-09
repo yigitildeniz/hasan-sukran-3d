@@ -21,6 +21,7 @@ const CELL = 8;
  */
 export class CollisionWorld {
   readonly boxes: AABB[] = [];
+  lastHitTag: string | null = null;
   private grid = new Map<number, AABB[]>();
   private stamp = new Map<AABB, number>();
   private queryId = 0;
@@ -107,10 +108,12 @@ export class CollisionWorld {
   /** Pushes a circle (feet position) out of blocking boxes. Returns true if any collision happened. */
   resolveCircle(pos: THREE.Vector3, r: number, height: number, stepHeight: number): boolean {
     let hit = false;
+    this.lastHitTag = null;
     for (let iter = 0; iter < 4; iter++) {
       let bestPush = 0;
       let pushX = 0;
       let pushZ = 0;
+      let bestTag: string | null = null;
       const list = this.query(pos.x - r, pos.x + r, pos.z - r, pos.z + r, this.tmp);
       for (const b of list) {
         if (b.maxY <= pos.y + stepHeight) continue; // walkable / below
@@ -138,11 +141,13 @@ export class CollisionWorld {
           bestPush = pen;
           pushX = px;
           pushZ = pz;
+          bestTag = b.tag ?? null;
         }
       }
       if (bestPush <= 1e-6) break;
       pos.x += pushX;
       pos.z += pushZ;
+      if (bestTag) this.lastHitTag = bestTag;
       hit = true;
     }
     return hit;
