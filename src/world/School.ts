@@ -58,6 +58,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   ctx.map.push(
     { x0: LOT.x0, z0: LOT.z0, x1: LOT.x1, z1: LOT.z1, color: '#9a958c', layer: 2 },
     { x0: -44, z0: 2, x1: -24, z1: 24, color: '#a85a42', layer: 3 },
+    { x0: 0, z0: -4, x1: 16, z1: 16, color: '#8f969d', layer: 3, label: 'FUTBOL' },
     { x0: A.x0, z0: A.z0, x1: A.x1, z1: A.z1, color: '#c06646', layer: 5, label: 'OKUL' },
     { x0: B.x0, z0: B.z0, x1: B.x1, z1: B.z1, color: '#c06646', layer: 5 },
   );
@@ -661,6 +662,253 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   }
 
   // ---------------------------------------------------------------- yard furniture
+  // concrete football pitch (x: 0..16, z: -4..16 — clear of buildings, walkways, benches & patrols)
+  {
+    const FP = { x0: 0, x1: 16, z0: -4, z1: 16 };
+    const fpW = FP.x1 - FP.x0; // 16m
+    const fpL = FP.z1 - FP.z0; // 20m
+    const fpCx = (FP.x0 + FP.x1) / 2; // 8
+    const fpCz = (FP.z0 + FP.z1) / 2; // 6
+
+    // Procedural grey concrete slab + crisp white football pitch markings
+    const pitchCanvas = document.createElement('canvas');
+    pitchCanvas.width = 1024;
+    pitchCanvas.height = 1280;
+    const pg = pitchCanvas.getContext('2d')!;
+    // Base grey concrete
+    pg.fillStyle = '#8b9096';
+    pg.fillRect(0, 0, 1024, 1280);
+    // Subtle concrete aggregate noise & weathering
+    for (let i = 0; i < 9000; i++) {
+      const shade = 126 + Math.floor(Math.random() * 28);
+      pg.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
+      pg.fillRect(Math.random() * 1024, Math.random() * 1280, 3 + Math.random() * 4, 3 + Math.random() * 4);
+    }
+    // Concrete expansion joints
+    pg.strokeStyle = 'rgba(72, 76, 82, 0.32)';
+    pg.lineWidth = 3;
+    for (let x = 128; x < 1024; x += 128) {
+      pg.beginPath(); pg.moveTo(x, 0); pg.lineTo(x, 1280); pg.stroke();
+    }
+    for (let y = 160; y < 1280; y += 160) {
+      pg.beginPath(); pg.moveTo(0, y); pg.lineTo(1024, y); pg.stroke();
+    }
+    // Crisp white painted pitch lines
+    const padX = 56;
+    const padY = 64;
+    const innerW = 1024 - padX * 2;
+    const innerH = 1280 - padY * 2;
+    pg.strokeStyle = 'rgba(248, 250, 252, 0.94)';
+    pg.fillStyle = 'rgba(248, 250, 252, 0.94)';
+    pg.lineWidth = 10;
+    // Outer boundary
+    pg.strokeRect(padX, padY, innerW, innerH);
+    // Halfway line
+    pg.beginPath();
+    pg.moveTo(padX, 640);
+    pg.lineTo(1024 - padX, 640);
+    pg.stroke();
+    // Center circle & spot
+    pg.beginPath();
+    pg.arc(512, 640, 126, 0, Math.PI * 2);
+    pg.stroke();
+    pg.beginPath();
+    pg.arc(512, 640, 11, 0, Math.PI * 2);
+    pg.fill();
+    // Penalty areas (ceza sahası), goalkeeper boxes (kaleci alanı), penalty spots & arcs
+    const penW = 460, penH = 210;
+    const gkW = 240, gkH = 86;
+    // Top (North) end
+    pg.strokeRect(512 - penW / 2, padY, penW, penH);
+    pg.strokeRect(512 - gkW / 2, padY, gkW, gkH);
+    pg.beginPath(); pg.arc(512, padY + 148, 8, 0, Math.PI * 2); pg.fill();
+    pg.beginPath(); pg.arc(512, padY + 148, 92, 0.24 * Math.PI, 0.76 * Math.PI); pg.stroke();
+    // Bottom (South) end
+    pg.strokeRect(512 - penW / 2, 1280 - padY - penH, penW, penH);
+    pg.strokeRect(512 - gkW / 2, 1280 - padY - gkH, gkW, gkH);
+    pg.beginPath(); pg.arc(512, 1280 - padY - 148, 8, 0, Math.PI * 2); pg.fill();
+    pg.beginPath(); pg.arc(512, 1280 - padY - 148, 92, 1.24 * Math.PI, 1.76 * Math.PI); pg.stroke();
+    // Corner arcs
+    const cr = 26;
+    pg.beginPath(); pg.arc(padX, padY, cr, 0, Math.PI * 0.5); pg.stroke();
+    pg.beginPath(); pg.arc(1024 - padX, padY, cr, Math.PI * 0.5, Math.PI); pg.stroke();
+    pg.beginPath(); pg.arc(1024 - padX, 1280 - padY, cr, Math.PI, Math.PI * 1.5); pg.stroke();
+    pg.beginPath(); pg.arc(padX, 1280 - padY, cr, Math.PI * 1.5, Math.PI * 2); pg.stroke();
+
+    const pitchTex = new THREE.CanvasTexture(pitchCanvas);
+    pitchTex.colorSpace = THREE.SRGBColorSpace;
+    pitchTex.anisotropy = 4;
+    const pitchMat = new THREE.MeshStandardMaterial({
+      map: pitchTex,
+      roughness: 0.86,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const pitchMesh = new THREE.Mesh(new THREE.PlaneGeometry(fpW, fpL), pitchMat);
+    pitchMesh.rotation.x = -Math.PI / 2;
+    pitchMesh.position.set(fpCx, 0.022, fpCz);
+    pitchMesh.receiveShadow = true;
+    ctx.root.add(pitchMesh);
+
+    // Goal net procedural texture (crisp white diamond/grid mesh)
+    const netCanvas = document.createElement('canvas');
+    netCanvas.width = 128;
+    netCanvas.height = 128;
+    const ng = netCanvas.getContext('2d')!;
+    ng.clearRect(0, 0, 128, 128);
+    ng.strokeStyle = 'rgba(245, 248, 252, 0.92)';
+    ng.lineWidth = 4;
+    for (let i = 0; i <= 128; i += 24) {
+      ng.beginPath(); ng.moveTo(i, 0); ng.lineTo(i, 128); ng.stroke();
+      ng.beginPath(); ng.moveTo(0, i); ng.lineTo(128, i); ng.stroke();
+    }
+    const netTex = new THREE.CanvasTexture(netCanvas);
+    netTex.wrapS = THREE.RepeatWrapping;
+    netTex.wrapT = THREE.RepeatWrapping;
+    netTex.repeat.set(6, 3);
+    const netMat = new THREE.MeshStandardMaterial({
+      map: netTex,
+      transparent: true,
+      alphaTest: 0.25,
+      side: THREE.DoubleSide,
+      roughness: 0.85,
+    });
+    const postMat = new THREE.MeshStandardMaterial({ color: '#f3f5f8', roughness: 0.35, metalness: 0.45 });
+
+    // Build two facing goals (North goal at z = FP.z0 + 0.85, South goal at z = FP.z1 - 0.85)
+    const goalW = 4.4;
+    const goalH = 2.15;
+    const goalD = 1.1;
+    const postR = 0.055;
+    const postGeo = new THREE.CylinderGeometry(postR, postR, goalH, 10);
+    const barGeo = new THREE.CylinderGeometry(postR, postR, goalW + postR * 2, 10);
+    barGeo.rotateZ(Math.PI / 2);
+    const depthBarGeo = new THREE.CylinderGeometry(postR * 0.72, postR * 0.72, goalD, 8);
+    depthBarGeo.rotateX(Math.PI / 2);
+
+    const buildGoal = (goalZ: number, backDir: -1 | 1) => {
+      const gGroup = new THREE.Group();
+      const backZ = goalZ + backDir * goalD;
+      const midZ = (goalZ + backZ) / 2;
+
+      // Front left & right posts
+      for (const sx of [-1, 1]) {
+        const px = fpCx + sx * (goalW / 2);
+        const post = new THREE.Mesh(postGeo, postMat);
+        post.position.set(px, goalH / 2, goalZ);
+        post.castShadow = true;
+        gGroup.add(post);
+
+        // Rear support post
+        const rear = new THREE.Mesh(postGeo, postMat);
+        rear.position.set(px, goalH / 2, backZ);
+        gGroup.add(rear);
+
+        // Top & bottom side depth bars
+        const topDepth = new THREE.Mesh(depthBarGeo, postMat);
+        topDepth.position.set(px, goalH, midZ);
+        const botDepth = new THREE.Mesh(depthBarGeo, postMat);
+        botDepth.position.set(px, 0.05, midZ);
+        gGroup.add(topDepth, botDepth);
+
+        // Tight post collider
+        ctx.collision.addBox(px - 0.09, px + 0.09, 0, goalH, goalZ - 0.09, goalZ + 0.09);
+      }
+
+      // Crossbar + rear top & bottom bars
+      const crossbar = new THREE.Mesh(barGeo, postMat);
+      crossbar.position.set(fpCx, goalH, goalZ);
+      crossbar.castShadow = true;
+      const rearTop = new THREE.Mesh(barGeo, postMat);
+      rearTop.position.set(fpCx, goalH, backZ);
+      const rearBot = new THREE.Mesh(barGeo, postMat);
+      rearBot.position.set(fpCx, 0.05, backZ);
+      gGroup.add(crossbar, rearTop, rearBot);
+
+      // Net panels (back, top, left, right)
+      const backNet = new THREE.Mesh(new THREE.PlaneGeometry(goalW, goalH), netMat);
+      backNet.position.set(fpCx, goalH / 2, backZ);
+      const topNet = new THREE.Mesh(new THREE.PlaneGeometry(goalW, goalD), netMat);
+      topNet.rotation.x = Math.PI / 2;
+      topNet.position.set(fpCx, goalH, midZ);
+      const sideNetGeo = new THREE.PlaneGeometry(goalD, goalH);
+      const leftNet = new THREE.Mesh(sideNetGeo, netMat);
+      leftNet.rotation.y = Math.PI / 2;
+      leftNet.position.set(fpCx - goalW / 2, goalH / 2, midZ);
+      const rightNet = new THREE.Mesh(sideNetGeo, netMat);
+      rightNet.rotation.y = Math.PI / 2;
+      rightNet.position.set(fpCx + goalW / 2, goalH / 2, midZ);
+      gGroup.add(backNet, topNet, leftNet, rightNet);
+
+      // Back net collider so player/vehicles can't clip through the back of the goal
+      ctx.collision.addBox(
+        fpCx - goalW / 2,
+        fpCx + goalW / 2,
+        0,
+        goalH,
+        Math.min(backZ - 0.08, backZ + 0.08),
+        Math.max(backZ - 0.08, backZ + 0.08),
+        { seeThrough: true },
+      );
+      ctx.root.add(gGroup);
+    };
+
+    buildGoal(FP.z0 + 1.0, -1); // North goal (net extends toward z = -4.1)
+    buildGoal(FP.z1 - 1.0, 1);  // South goal (net extends toward z = 16.1)
+
+    // Classic football resting on the center spot
+    const ballMat = new THREE.MeshStandardMaterial({ color: '#f5f6f8', roughness: 0.45 });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), ballMat);
+    ball.position.set(fpCx, 0.18, fpCz);
+    ball.castShadow = true;
+    ctx.root.add(ball);
+
+    // Low concrete curb border + low end-zone/corner perimeter railing (wide 12m open entrances on both E/W sides!)
+    const curbH = 0.08;
+    const curbT = 0.16;
+    boxMM(ctx, FP.x0 - curbT, FP.x1 + curbT, 0, curbH, FP.z0 - curbT, FP.z0, M.concrete, { collide: false });
+    boxMM(ctx, FP.x0 - curbT, FP.x1 + curbT, 0, curbH, FP.z1, FP.z1 + curbT, M.concrete, { collide: false });
+    boxMM(ctx, FP.x0 - curbT, FP.x0, 0, curbH, FP.z0, FP.z1, M.concrete, { collide: false });
+    boxMM(ctx, FP.x1, FP.x1 + curbT, 0, curbH, FP.z0, FP.z1, M.concrete, { collide: false });
+
+    const railMat = new THREE.MeshStandardMaterial({ color: '#2f4c3f', roughness: 0.5, metalness: 0.55 });
+    const addLowRail = (x0: number, z0: number, x1: number, z1: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+      const bx0 = alongX ? Math.min(x0, x1) : x0 - 0.06;
+      const bx1 = alongX ? Math.max(x0, x1) : x0 + 0.06;
+      const bz0 = alongX ? z0 - 0.06 : Math.min(z0, z1);
+      const bz1 = alongX ? z0 + 0.06 : Math.max(z0, z1);
+      // Top & mid horizontal bars
+      boxMM(ctx, bx0, bx1, 0.96, 1.04, bz0, bz1, railMat, { collide: false });
+      boxMM(ctx, bx0, bx1, 0.48, 0.54, bz0, bz1, railMat, { collide: false });
+      // Posts every ~2.5m
+      const steps = Math.max(1, Math.round(len / 2.6));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = x0 + (x1 - x0) * t;
+        const pz = z0 + (z1 - z0) * t;
+        boxMM(ctx, px - 0.045, px + 0.045, 0, 1.06, pz - 0.045, pz + 0.045, railMat, { collide: false });
+      }
+      // Subtle chain-link mesh panel using the existing yard fence texture
+      const meshPanel = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.92), fenceMat);
+      meshPanel.position.set((x0 + x1) / 2, 0.52, (z0 + z1) / 2);
+      if (!alongX) meshPanel.rotation.y = Math.PI / 2;
+      ctx.root.add(meshPanel);
+      ctx.collision.addBox(bx0, bx1, 0, 1.06, bz0, bz1, { seeThrough: true });
+    };
+    // Behind North & South goals (leaves full open entrances along west/east sides between z: 0..12)
+    addLowRail(FP.x0 - 0.25, FP.z0 - 0.35, FP.x1 + 0.25, FP.z0 - 0.35);
+    addLowRail(FP.x0 - 0.25, FP.z1 + 0.35, FP.x1 + 0.25, FP.z1 + 0.35);
+    // Short corner returns (3.6m each) on both sidelines
+    addLowRail(FP.x0 - 0.25, FP.z0 - 0.35, FP.x0 - 0.25, FP.z0 + 3.2);
+    addLowRail(FP.x0 - 0.25, FP.z1 - 3.2, FP.x0 - 0.25, FP.z1 + 0.35);
+    addLowRail(FP.x1 + 0.25, FP.z0 - 0.35, FP.x1 + 0.25, FP.z0 + 3.2);
+    addLowRail(FP.x1 + 0.25, FP.z1 - 3.2, FP.x1 + 0.25, FP.z1 + 0.35);
+  }
+
   // basketball hoops
   for (const [z, dir] of [[1.6, 1], [24.4, -1]] as const) {
     boxMM(ctx, -34.1, -33.9, 0, 3.4, z - 0.1, z + 0.1, M.metal);
