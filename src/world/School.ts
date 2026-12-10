@@ -120,7 +120,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
   // corridor wall with classroom doors
   const rooms = [
-    { x0: -40, x1: -28, name: '6-A' },
+    { x0: -40, x1: -28, name: '6-H' },
     { x0: -28, x1: -16, name: 'AKIL OYUNLARI' },
     { x0: -16, x1: -4, name: 'MÜDÜR ODASI' },
     { x0: -4, x1: 8, name: '6-G' },
@@ -169,7 +169,9 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   corridorLight.position.set(-10, 3.6, -18.6);
   const classLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
   classLight.position.set(2, 3.6, -25.5);
-  ctx.root.add(corridorLight, classLight);
+  const class6HLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
+  class6HLight.position.set(-34, 3.6, -25.5);
+  ctx.root.add(corridorLight, classLight, class6HLight);
 
   // lockers + notice board along the corridor
   for (let x = -38; x < -15; x += 1.0) {
@@ -213,15 +215,19 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   const g6Cols = [-2.4, 1.8, 5.8]; // Cam Kenarı (Sol), Orta Sıra, Duvar Kenarı (Sağ)
   const g6Rows = [-27.2, -26.05, -24.9, -23.75, -22.6];
   const g6Desks: THREE.Vector3[] = [];
-  const otherDesks: THREE.Vector3[] = [];
+  // 6-H classroom (rooms[0]: x -40..-28, 3 cols x 4 rows, double chairs)
+  const h6 = rooms[0];
+  const h6Cols = [-37.6, -34.0, -30.4];
+  const h6Rows = [-27.2, -25.85, -24.5, -23.15];
+  const h6Desks: THREE.Vector3[] = [];
   const addDeskCol = (x: number, z: number, list: THREE.Vector3[]) => {
     list.push(V(x, 0, z));
     ctx.collision.addBox(x - 0.56, x + 0.56, FLOOR, FLOOR + 0.77, z - 0.24, z + 0.24);
   };
   for (const cx of g6Cols) for (const rz of g6Rows) addDeskCol(cx, rz, g6Desks);
-  for (const col of [3, 6, 9]) for (const row of [-26.2, -24.2]) addDeskCol(rooms[0].x0 + col, row, otherDesks);
+  for (const cx of h6Cols) for (const rz of h6Rows) addDeskCol(cx, rz, h6Desks);
 
-  const allDesks = [...g6Desks, ...otherDesks];
+  const allDesks = [...g6Desks, ...h6Desks];
   const dtGeo = new THREE.BoxGeometry(1.16, 0.05, 0.5);
   const dfGeo = new THREE.BoxGeometry(1.06, 0.7, 0.05);
   const seatGeo = new THREE.BoxGeometry(0.4, 0.04, 0.38);
@@ -239,12 +245,14 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   buildInst(dtGeo, M.deskTop, allDesks, (p, out) => out.set(p.x, FLOOR + 0.745, p.z));
   buildInst(dfGeo, M.metalDark, allDesks, (p, out) => out.set(p.x, FLOOR + 0.37, p.z - 0.2));
 
-  // Two chairs per 6-G double desk + one chair per other classroom desk
+  // Two chairs per double desk in 6-G and 6-H
   const chairPts: THREE.Vector3[] = [];
   for (const p of g6Desks) {
     chairPts.push(V(p.x - 0.28, 0, p.z + 0.52), V(p.x + 0.28, 0, p.z + 0.52));
   }
-  for (const p of otherDesks) chairPts.push(V(p.x - 0.25, 0, p.z + 0.56));
+  for (const p of h6Desks) {
+    chairPts.push(V(p.x - 0.28, 0, p.z + 0.52), V(p.x + 0.28, 0, p.z + 0.52));
+  }
   buildInst(seatGeo, M.chairBlue, chairPts, (p, out) => out.set(p.x, FLOOR + 0.44, p.z));
   buildInst(backGeo, M.chairBlue, chairPts, (p, out) => out.set(p.x, FLOOR + 0.66, p.z + 0.18));
   buildInst(legGeo, M.metalDark, chairPts, (p, out) => out.set(p.x, FLOOR + 0.21, p.z));
@@ -262,6 +270,23 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   ctx.root.add(portrait);
   // Teacher desk on the LEFT side of 6-G (x: -3.4..-1.6, z: -29.0..-28.3)
   boxMM(ctx, g6.x0 + 0.6, g6.x0 + 2.4, FLOOR, FLOOR + 0.78, -29.0, -28.3, M.wood);
+  // 6-H classroom blackboard, Atatürk portrait & teacher desk
+  const bb6H = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.4, 1.5),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['6-H SINIFI', 'Hasan Şükran Saruhan Ortaokulu'], {
+        w: 880, h: 300, bg: '#163c2c', fg: '#f4f8f5', border: '#8c6239',
+      }),
+      roughness: 0.9,
+    }),
+  );
+  bb6H.position.set(h6.x0 + 6, 2.1, A.z0 + W + 0.02);
+  ctx.root.add(bb6H);
+  boxMM(ctx, h6.x0 + 3.7, h6.x0 + 8.3, 1.3, 1.35, A.z0 + W, A.z0 + W + 0.1, M.wood, { collide: false });
+  const portrait6H = portrait.clone();
+  portrait6H.position.set(h6.x0 + 6, 3.4, A.z0 + W + 0.02);
+  ctx.root.add(portrait6H);
+  boxMM(ctx, h6.x0 + 9.2, h6.x0 + 11.0, FLOOR, FLOOR + 0.78, -29.0, -28.3, M.wood);
   // principal office furniture
   const po = rooms[2];
   boxMM(ctx, po.x0 + 4, po.x0 + 8, FLOOR, FLOOR + 0.8, -27.6, -26.6, M.wood);
@@ -762,6 +787,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
   // ---------------------------------------------------------------- zones
   ctx.zones.push(
+    { id: '6h', label: '6-H Sınıfı', minX: -40, maxX: -28, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'office', label: 'Müdür Odası', minX: -16, maxX: -4, minZ: A.z0, maxZ: CZ, restricted: true, school: true },
     { id: 'mind_games', label: 'Akıl Oyunları Sınıfı', minX: -28, maxX: -16, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 20, minZ: A.z0, maxZ: CZ, school: true },

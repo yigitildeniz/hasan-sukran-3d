@@ -27,6 +27,7 @@ import { AuthorityNPC } from '../entities/AuthorityNPC';
 import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
+import { Classroom6H } from '../entities/Classroom6H';
 import { StreetCats } from '../entities/StreetCats';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
@@ -58,6 +59,7 @@ export class Game {
   private friendlies: FriendlyNPC[] = [];
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
+  private classroom6H: Classroom6H;
   private streetCats: StreetCats;
   private streetLife: StreetLifeSystem;
   private weather: WeatherSystem;
@@ -247,6 +249,7 @@ export class Game {
     ];
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
+    this.classroom6H = new Classroom6H(this.scene);
     this.syncScheduleVisuals(this.schedule.snapshot());
     this.streetCats = new StreetCats(this.scene);
     this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
@@ -824,53 +827,59 @@ export class Game {
                   classReply.isTeacher ? 'green' : 'gold',
                   4.4,
                 );
-              } else if (
-                !this.player.vehicle &&
-                Math.hypot(
-                  this.player.pos.x - this.schoolSpots.kantin.x,
-                  this.player.pos.z - this.schoolSpots.kantin.z,
-                ) <= 3.6
-              ) {
-                this.audio.interact();
-                this.kantinMenu.setOpen(true);
-              } else if (
-                !this.player.vehicle &&
-                Math.hypot(
-                  this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
-                  this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
-                ) <= 3.2
-              ) {
-                this.audio.interact();
-                this.komageneMenu.setOpen(true);
-              } else if (
-                !this.player.vehicle &&
-                Math.hypot(
-                  this.player.pos.x - this.schoolSpots.chessTable.x,
-                  this.player.pos.z - this.schoolSpots.chessTable.z,
-                ) <= 2.6
-              ) {
-                this.audio.interact();
-                this.chessModal.setOpen(true);
               } else {
-                const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
-                if (petCat) {
-                  this.audio.meow();
-                  this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
+                const class6HReply = this.classroom6H.tryInteract(this.player.pos, !!this.player.vehicle);
+                if (class6HReply) {
+                  this.audio.interact();
+                  this.hud.showToast(class6HReply.speaker, `"${class6HReply.line}"`, 'gold', 4.2);
+                } else if (
+                  !this.player.vehicle &&
+                  Math.hypot(
+                    this.player.pos.x - this.schoolSpots.kantin.x,
+                    this.player.pos.z - this.schoolSpots.kantin.z,
+                  ) <= 3.6
+                ) {
+                  this.audio.interact();
+                  this.kantinMenu.setOpen(true);
+                } else if (
+                  !this.player.vehicle &&
+                  Math.hypot(
+                    this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
+                    this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
+                  ) <= 3.2
+                ) {
+                  this.audio.interact();
+                  this.komageneMenu.setOpen(true);
+                } else if (
+                  !this.player.vehicle &&
+                  Math.hypot(
+                    this.player.pos.x - this.schoolSpots.chessTable.x,
+                    this.player.pos.z - this.schoolSpots.chessTable.z,
+                  ) <= 2.6
+                ) {
+                  this.audio.interact();
+                  this.chessModal.setOpen(true);
                 } else {
-                  const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
-                  if (emergReply) {
-                    this.audio.interact();
-                    this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
+                  const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
+                  if (petCat) {
+                    this.audio.meow();
+                    this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
                   } else {
-                    const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
-                    if (pedReply) {
+                    const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
+                    if (emergReply) {
                       this.audio.interact();
-                      this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                      this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
                     } else {
-                      const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
-                      if (lockedV && !this.player.vehicle) {
+                      const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
+                      if (pedReply) {
                         this.audio.interact();
-                        this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                        this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                      } else {
+                        const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
+                        if (lockedV && !this.player.vehicle) {
+                          this.audio.interact();
+                          this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                        }
                       }
                     }
                   }
@@ -1032,6 +1041,7 @@ export class Game {
         }
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
+        this.classroom6H.update(dt, this.player.pos);
         this.streetCats.update(dt, this.player.pos, () => this.audio.meow());
         this.streetLife.update(dt, this.player.pos);
         // Check player/vehicle collision with street pedestrians -> ragdoll launch + Turkish shout + police intervention!
@@ -1068,7 +1078,7 @@ export class Game {
     const zone = this.currentZone();
     const indoors =
       !!zone &&
-      ['corridor', '6g', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'camii'].includes(
+      ['corridor', '6g', '6h', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'camii'].includes(
         zone.id,
       );
     this.weather.update(dt, this.player.pos, indoors);
@@ -1093,7 +1103,8 @@ export class Game {
     const classroomPrompt =
       missionPrompt || shopPrompt || duoPrompt
         ? null
-        : this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle);
+        : this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle) ??
+          this.classroom6H.getPrompt(this.player.pos, !!this.player.vehicle);
     const kantinPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
         ? null
