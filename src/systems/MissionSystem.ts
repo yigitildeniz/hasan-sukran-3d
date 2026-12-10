@@ -31,8 +31,8 @@ interface PageItem {
 const TOTAL_MISSIONS = 13;
 const PAGES_MISSION_IDX = 5;
 
-const NOTICE_BOARD_POS = new THREE.Vector3(15.2, 0.6, -19.6);
-const INDOOR_ATATURK = new THREE.Vector3(-8.6, 0.6, -19.6);
+const NOTICE_BOARD_POS = new THREE.Vector3(3.5, 0.6, -20.5);
+const INDOOR_ATATURK = new THREE.Vector3(-23.0, 0.6, -20.5);
 const YARD_ATATURK = new THREE.Vector3(-22.2, 0, -9.2);
 const BASKETBALL_COURT = new THREE.Vector3(-33.5, 0, 12.5);
 const MARKET_DUO_POS = new THREE.Vector3(84.4, 0, 13.65);
@@ -147,7 +147,7 @@ export class MissionSystem {
       ['Kardeş Payı Market ve Sıcak Noodle', 400],
       ['Atakent Simit Operasyonu', 450],
       ['Etimesgut Mahalle Turu', 500],
-      ['Akıl Oyunları ve Atakent Camii', 350],
+      ['Bilişim Teknolojileri ve Atakent Camii', 350],
       ['Polis ve Trafik Güvenliği', 400],
       ['İtfaiye 112 ve Yangın Kontrolü', 450],
     ];
@@ -342,13 +342,13 @@ export class MissionSystem {
         }
         break;
 
-      case 10: // Akıl Oyunları Sınıfı (Satranç) ve Atakent Camii
+      case 10: // Bilişim Teknolojileri Sınıfı ve Atakent Camii
         this.targetColor = '#14b8a6';
         if (this.step === 0) {
-          this.activeTarget = this.school.chessTable;
-          this.interactLabel = 'Akıl Oyunları Sınıfı satranç masasına uğra';
-          this.interactPos = this.school.chessTable;
-          this.interactRadius = 3.0;
+          this.activeTarget = this.school.bilisimSpot;
+          this.interactLabel = 'Bilişim Teknolojileri bilgisayarlarını incele';
+          this.interactPos = this.school.bilisimSpot;
+          this.interactRadius = 4.2;
         } else {
           this.activeTarget = MOSQUE_INTERIOR;
           this.interactLabel = 'Atakent Camii içini ziyaret et';
@@ -408,12 +408,14 @@ export class MissionSystem {
 
   getInteractionPrompt(playerPos: THREE.Vector3): string | null {
     if (!this.interactLabel || !this.interactPos) return null;
+    if (Math.abs(playerPos.y - this.interactPos.y) > 2.2) return null;
     const d = Math.hypot(playerPos.x - this.interactPos.x, playerPos.z - this.interactPos.z);
     return d <= this.interactRadius ? this.interactLabel : null;
   }
 
   tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): boolean {
     if (!this.interactLabel || !this.interactPos) return false;
+    if (Math.abs(playerPos.y - this.interactPos.y) > 2.2) return false;
     const d = Math.hypot(playerPos.x - this.interactPos.x, playerPos.z - this.interactPos.z);
     if (d > this.interactRadius) return false;
 
@@ -556,11 +558,11 @@ export class MissionSystem {
         this.step = 1;
         this.score += 100;
         this.cb.onPickup();
-        this.cb.onToast('Satranç Masası İncelendi', 'Şimdi Atakent Camii’nin içine girip mihrap ve kubbeyi gör!', 'green');
+        this.cb.onToast('Bilişim Teknolojileri İncelendi', 'Şimdi Atakent Camii’nin içine girip mihrap ve kubbeyi gör!', 'green');
         this.refreshTarget();
         return true;
       }
-      this.completeMission('Akıl Oyunları ve Atakent Camii', 350);
+      this.completeMission('Bilişim Teknolojileri ve Atakent Camii', 350);
       this.setupMission(11);
       return true;
     }
@@ -681,7 +683,7 @@ export class MissionSystem {
       } else if (this.step === 3 && Math.hypot(playerPos.x - this.school.gate.x, playerPos.z - this.school.gate.z) < 7.5) {
         this.completeMission('Etimesgut Mahalle Turu', 500);
         this.setupMission(10);
-        this.cb.onToast('Yeni Görev', 'Akıl Oyunları Sınıfı satranç masasına ve Atakent Camii’ne uğra!', 'gold');
+        this.cb.onToast('Yeni Görev', 'Bilişim Teknolojileri Sınıfına ve Atakent Camii’ne uğra!', 'gold');
       }
     }
   }
@@ -726,7 +728,7 @@ export class MissionSystem {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Okul Kantini Molası',
           objective: 'Koridordan Okul Kantini’ne gir ve tezgâha ulaş [E]',
-          hint: 'Koridorun doğu kemerinden kantine doğrudan geçilir.',
+          hint: 'Girişten içeri girer girmez karşıda Okul Kantini var.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
       case 4:
@@ -800,12 +802,12 @@ export class MissionSystem {
       case 10:
         return {
           index: idx, total: TOTAL_MISSIONS,
-          title: 'Satranç & Atakent Camii',
+          title: 'Bilişim Teknolojileri & Camii',
           objective:
             this.step === 0
-              ? 'Akıl Oyunları Sınıfı satranç masasına uğra [E]'
+              ? 'Bilişim Teknolojileri Sınıfı bilgisayarlarını incele [E]'
               : 'Atakent Camii içine girip ziyaret et [E]',
-          hint: 'Satranç masasında bilgisayara karşı oynayabilirsin.',
+          hint: 'Zemin kat sol koridorda Kemal Hoca ve 25 bilgisayar seni bekliyor.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
       case 11:

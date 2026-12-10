@@ -11,7 +11,8 @@ export type TeacherId =
   | 'yasemin_t'
   | 'ergun'
   | 'kemal'
-  | 'muharrem';
+  | 'muharrem'
+  | 'cagla';
 
 export interface TeacherDef {
   id: TeacherId;
@@ -45,7 +46,7 @@ export interface ScheduleSnapshot {
 
 export const DAYS_TR = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'] as const;
 
-/** Gender-accurate teacher definitions (8 female, 3 male). */
+/** Gender-accurate teacher definitions (9 female, 3 male — single Çağla Yıldırım). */
 export const TEACHERS: Record<TeacherId, TeacherDef> = {
   // ---- Kadın Öğretmenler
   mihrican: {
@@ -171,6 +172,17 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
       shirt: '#f5f1e6', bottom: '#36322b', shoes: '#241e18', mustache: '#4a4643', scale: 0.99,
     },
   },
+  cagla: {
+    id: 'cagla',
+    name: 'Çağla Yıldırım',
+    gender: 'female',
+    subjectLabel: 'Rehberlik ve Psikolojik Danışmanlık',
+    accent: '#ec4899',
+    look: {
+      skin: '#ecc5a7', hair: '#3b2416', hairStyle: 'long', top: '#a83e6c', topStyle: 'jacket',
+      shirt: '#fff5f8', bottom: '#262b38', shoes: '#1f1b18', scale: 0.95,
+    },
+  },
 };
 
 /** All 14 courses in the 6-G curriculum. */
@@ -191,7 +203,7 @@ export const COURSES: Record<string, CourseDef> = {
     code: 'MAT/B6',
     name: 'Matematik Uygulamaları',
     teacherId: 'mihrican',
-    boardLines: ['Problem Çözme Atölyesi', 'Oran-Orantı: 3 kalem ₺60 ise 5 kalem = ?', 'Grup Çalışması: Akıl Oyunları'],
+    boardLines: ['Problem Çözme Atölyesi', 'Oran-Orantı: 3 kalem ₺60 ise 5 kalem = ?', 'Grup Çalışması: Problem Çözme'],
     teacherLines: [
       'Matematik uygulamalarında pratik düşünme zamanı! Orantıyı kuralım.',
       'Sıra arkadaşınızla birlikte problemi tartışabilirsiniz, sessizce!',
