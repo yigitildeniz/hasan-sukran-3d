@@ -28,6 +28,7 @@ import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
 import { Classroom6H } from '../entities/Classroom6H';
+import { Football } from '../entities/Football';
 import { StreetCats } from '../entities/StreetCats';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
@@ -60,6 +61,7 @@ export class Game {
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
   private classroom6H: Classroom6H;
+  private football: Football;
   private streetCats: StreetCats;
   private streetLife: StreetLifeSystem;
   private weather: WeatherSystem;
@@ -250,6 +252,7 @@ export class Game {
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.classroom6H = new Classroom6H(this.scene);
+    this.football = new Football(this.scene, this.schoolSpots.footballCenter);
     this.syncScheduleVisuals(this.schedule.snapshot());
     this.streetCats = new StreetCats(this.scene);
     this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
@@ -737,9 +740,29 @@ export class Game {
           this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, '', 'gold', 1.8);
         }
       }
-      if (this.input.wasPressed('KeyR') && this.missions.isCompletedAll) {
-        this.missions.restartCampaign();
-        this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/13)', 'gold');
+      if (this.input.wasPressed('KeyR')) {
+        if (this.missions.isCompletedAll && Math.hypot(this.player.pos.x - this.schoolSpots.footballCenter.x, this.player.pos.z - this.schoolSpots.footballCenter.z) > 25) {
+          this.missions.restartCampaign();
+          this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/13)', 'gold');
+        } else {
+          this.football.reset();
+          this.audio.interact();
+          this.hud.showToast('⚽ Futbol Topu', 'Top beton sahanın ortasına (santraya) alındı!', 'green', 2.2);
+        }
+      }
+      // Left-click shoots the football when standing near it on foot
+      if (this.input.wasPressed('Mouse0')) {
+        if (
+          this.football.tryShootNear(
+            this.player.pos,
+            this.player.yaw,
+            this.player.pitch,
+            this.player.sprinting,
+            !!this.player.vehicle,
+          )
+        ) {
+          this.audio.ballKick(this.player.sprinting ? 1.25 : 0.95);
+        }
       }
 
       if (this.detentionLockTimer > 0) {
@@ -832,53 +855,67 @@ export class Game {
                 if (class6HReply) {
                   this.audio.interact();
                   this.hud.showToast(class6HReply.speaker, `"${class6HReply.line}"`, 'gold', 4.2);
-                } else if (
-                  !this.player.vehicle &&
-                  Math.hypot(
-                    this.player.pos.x - this.schoolSpots.kantin.x,
-                    this.player.pos.z - this.schoolSpots.kantin.z,
-                  ) <= 3.6
-                ) {
-                  this.audio.interact();
-                  this.kantinMenu.setOpen(true);
-                } else if (
-                  !this.player.vehicle &&
-                  Math.hypot(
-                    this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
-                    this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
-                  ) <= 3.2
-                ) {
-                  this.audio.interact();
-                  this.komageneMenu.setOpen(true);
-                } else if (
-                  !this.player.vehicle &&
-                  Math.hypot(
-                    this.player.pos.x - this.schoolSpots.chessTable.x,
-                    this.player.pos.z - this.schoolSpots.chessTable.z,
-                  ) <= 2.6
-                ) {
-                  this.audio.interact();
-                  this.chessModal.setOpen(true);
                 } else {
-                  const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
-                  if (petCat) {
-                    this.audio.meow();
-                    this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
+                  const ballAction = this.football.tryInteract(
+                    this.player.pos,
+                    this.player.yaw,
+                    this.player.pitch,
+                    this.player.sprinting,
+                    !!this.player.vehicle,
+                  );
+                  if (ballAction === 'kick') {
+                    this.audio.ballKick(this.player.sprinting ? 1.25 : 0.95);
+                  } else if (ballAction === 'reset') {
+                    this.audio.interact();
+                    this.hud.showToast('⚽ Futbol Topu', 'Top santraya çağrıldı!', 'green', 2.2);
+                  } else if (
+                    !this.player.vehicle &&
+                    Math.hypot(
+                      this.player.pos.x - this.schoolSpots.kantin.x,
+                      this.player.pos.z - this.schoolSpots.kantin.z,
+                    ) <= 3.6
+                  ) {
+                    this.audio.interact();
+                    this.kantinMenu.setOpen(true);
+                  } else if (
+                    !this.player.vehicle &&
+                    Math.hypot(
+                      this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
+                      this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
+                    ) <= 3.2
+                  ) {
+                    this.audio.interact();
+                    this.komageneMenu.setOpen(true);
+                  } else if (
+                    !this.player.vehicle &&
+                    Math.hypot(
+                      this.player.pos.x - this.schoolSpots.chessTable.x,
+                      this.player.pos.z - this.schoolSpots.chessTable.z,
+                    ) <= 2.6
+                  ) {
+                    this.audio.interact();
+                    this.chessModal.setOpen(true);
                   } else {
-                    const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
-                    if (emergReply) {
-                      this.audio.interact();
-                      this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
+                    const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
+                    if (petCat) {
+                      this.audio.meow();
+                      this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
                     } else {
-                      const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
-                      if (pedReply) {
+                      const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
+                      if (emergReply) {
                         this.audio.interact();
-                        this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                        this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
                       } else {
-                        const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
-                        if (lockedV && !this.player.vehicle) {
+                        const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
+                        if (pedReply) {
                           this.audio.interact();
-                          this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                          this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                        } else {
+                          const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
+                          if (lockedV && !this.player.vehicle) {
+                            this.audio.interact();
+                            this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                          }
                         }
                       }
                     }
@@ -1042,6 +1079,21 @@ export class Game {
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
         this.classroom6H.update(dt, this.player.pos);
+        this.football.update(
+          dt,
+          this.player.pos,
+          this.player.vel,
+          this.player.yaw,
+          !!this.player.vehicle,
+          this.world.collision,
+          {
+            onBounce: (spd) => this.audio.ballBounce(spd),
+            onGoal: (side) => {
+              this.audio.missionComplete();
+              this.hud.showToast('⚽ GOOOOL!', `${side} ağlarla buluştu! Topu santraya almak için [R]`, 'green', 3.6);
+            },
+          },
+        );
         this.streetCats.update(dt, this.player.pos, () => this.audio.meow());
         this.streetLife.update(dt, this.player.pos);
         // Check player/vehicle collision with street pedestrians -> ragdoll launch + Turkish shout + police intervention!
@@ -1104,7 +1156,8 @@ export class Game {
       missionPrompt || shopPrompt || duoPrompt
         ? null
         : this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle) ??
-          this.classroom6H.getPrompt(this.player.pos, !!this.player.vehicle);
+          this.classroom6H.getPrompt(this.player.pos, !!this.player.vehicle) ??
+          this.football.getPrompt(this.player.pos, !!this.player.vehicle);
     const kantinPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
         ? null

@@ -19,6 +19,7 @@ export interface SchoolSpots {
   blackboard: DynamicBlackboard;
   kantin: THREE.Vector3;
   chessTable: THREE.Vector3;
+  footballCenter: THREE.Vector3;
   detention: THREE.Vector3;
   pages: THREE.Vector3[];
   patrolPrincipal: THREE.Vector3[];
@@ -842,7 +843,17 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
       rightNet.position.set(fpCx + goalW / 2, goalH / 2, midZ);
       gGroup.add(backNet, topNet, leftNet, rightNet);
 
-      // Back net collider so player/vehicles can't clip through the back of the goal
+      // Crossbar collider so high shots can hit the crossbar and bounce realistically!
+      ctx.collision.addBox(
+        fpCx - goalW / 2,
+        fpCx + goalW / 2,
+        goalH - 0.08,
+        goalH + 0.08,
+        goalZ - 0.08,
+        goalZ + 0.08,
+        { seeThrough: true, tag: 'goalpost' },
+      );
+      // Back net collider so player/vehicles/ball can't clip through the back of the goal
       ctx.collision.addBox(
         fpCx - goalW / 2,
         fpCx + goalW / 2,
@@ -850,63 +861,13 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
         goalH,
         Math.min(backZ - 0.08, backZ + 0.08),
         Math.max(backZ - 0.08, backZ + 0.08),
-        { seeThrough: true },
+        { seeThrough: true, tag: 'goalnet' },
       );
       ctx.root.add(gGroup);
     };
 
     buildGoal(FP.z0 + 1.0, -1); // North goal (net extends toward z = -4.1)
     buildGoal(FP.z1 - 1.0, 1);  // South goal (net extends toward z = 16.1)
-
-    // Classic football resting on the center spot
-    const ballMat = new THREE.MeshStandardMaterial({ color: '#f5f6f8', roughness: 0.45 });
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), ballMat);
-    ball.position.set(fpCx, 0.18, fpCz);
-    ball.castShadow = true;
-    ctx.root.add(ball);
-
-    // Low concrete curb border + low end-zone/corner perimeter railing (wide 12m open entrances on both E/W sides!)
-    const curbH = 0.08;
-    const curbT = 0.16;
-    boxMM(ctx, FP.x0 - curbT, FP.x1 + curbT, 0, curbH, FP.z0 - curbT, FP.z0, M.concrete, { collide: false });
-    boxMM(ctx, FP.x0 - curbT, FP.x1 + curbT, 0, curbH, FP.z1, FP.z1 + curbT, M.concrete, { collide: false });
-    boxMM(ctx, FP.x0 - curbT, FP.x0, 0, curbH, FP.z0, FP.z1, M.concrete, { collide: false });
-    boxMM(ctx, FP.x1, FP.x1 + curbT, 0, curbH, FP.z0, FP.z1, M.concrete, { collide: false });
-
-    const railMat = new THREE.MeshStandardMaterial({ color: '#2f4c3f', roughness: 0.5, metalness: 0.55 });
-    const addLowRail = (x0: number, z0: number, x1: number, z1: number) => {
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-      const bx0 = alongX ? Math.min(x0, x1) : x0 - 0.06;
-      const bx1 = alongX ? Math.max(x0, x1) : x0 + 0.06;
-      const bz0 = alongX ? z0 - 0.06 : Math.min(z0, z1);
-      const bz1 = alongX ? z0 + 0.06 : Math.max(z0, z1);
-      // Top & mid horizontal bars
-      boxMM(ctx, bx0, bx1, 0.96, 1.04, bz0, bz1, railMat, { collide: false });
-      boxMM(ctx, bx0, bx1, 0.48, 0.54, bz0, bz1, railMat, { collide: false });
-      // Posts every ~2.5m
-      const steps = Math.max(1, Math.round(len / 2.6));
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const px = x0 + (x1 - x0) * t;
-        const pz = z0 + (z1 - z0) * t;
-        boxMM(ctx, px - 0.045, px + 0.045, 0, 1.06, pz - 0.045, pz + 0.045, railMat, { collide: false });
-      }
-      // Subtle chain-link mesh panel using the existing yard fence texture
-      const meshPanel = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.92), fenceMat);
-      meshPanel.position.set((x0 + x1) / 2, 0.52, (z0 + z1) / 2);
-      if (!alongX) meshPanel.rotation.y = Math.PI / 2;
-      ctx.root.add(meshPanel);
-      ctx.collision.addBox(bx0, bx1, 0, 1.06, bz0, bz1, { seeThrough: true });
-    };
-    // Behind North & South goals (leaves full open entrances along west/east sides between z: 0..12)
-    addLowRail(FP.x0 - 0.25, FP.z0 - 0.35, FP.x1 + 0.25, FP.z0 - 0.35);
-    addLowRail(FP.x0 - 0.25, FP.z1 + 0.35, FP.x1 + 0.25, FP.z1 + 0.35);
-    // Short corner returns (3.6m each) on both sidelines
-    addLowRail(FP.x0 - 0.25, FP.z0 - 0.35, FP.x0 - 0.25, FP.z0 + 3.2);
-    addLowRail(FP.x0 - 0.25, FP.z1 - 3.2, FP.x0 - 0.25, FP.z1 + 0.35);
-    addLowRail(FP.x1 + 0.25, FP.z0 - 0.35, FP.x1 + 0.25, FP.z0 + 3.2);
-    addLowRail(FP.x1 + 0.25, FP.z1 - 3.2, FP.x1 + 0.25, FP.z1 + 0.35);
   }
 
   // basketball hoops
@@ -1058,6 +1019,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     blackboard: dynamicBoard,
     kantin: V(27.4, FLOOR, -15.5), // Inside the walkable indoor Kantin counter!
     chessTable: chessCenter,
+    footballCenter: V(8, 0, 6),
     detention: V(-10, FLOOR, -18.8),
     pages: [V(-22, 0, -35.5), V(39.5, 0, -18), V(-40.5, 0, 21.5)],
     patrolPrincipal: [V(-10, 0, -8.2), V(-26, 0, -7.0), V(-22, 0, 12), V(-8, 0, 21), V(10, 0, 19), V(14, 0, -6)],

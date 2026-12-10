@@ -275,6 +275,20 @@ export class SoundEngine {
     this.noise(0.03, 'bandpass', 3000, 0.03);
   }
 
+  /** Punchy leather thump for kicking the football. */
+  ballKick(power = 1): void {
+    const p = Math.max(0.4, Math.min(1.4, power));
+    this.tone(155 * p, 52, 0.11, 'sine', 0.14 * p);
+    this.noise(0.045, 'lowpass', 950, 0.07 * p);
+  }
+
+  /** Crisp bounce sound when the football hits concrete or goalposts. */
+  ballBounce(speed = 5): void {
+    const v = Math.min(1, speed / 12);
+    if (v < 0.08) return;
+    this.tone(180 + v * 60, 72, 0.065, 'sine', 0.03 + v * 0.07);
+  }
+
   /** Classic electric school bell (~2 s). */
   schoolBell(): void {
     if (this._muted || !this.ctx || !this.master) return;
