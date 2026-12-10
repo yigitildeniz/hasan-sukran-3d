@@ -36,28 +36,18 @@ interface StudentSpec {
   tagColor: string;
 }
 
-const COL_X = [0.0, 4.2, 8.2] as const;
-const ROW_Z = [-27.4, -26.3, -25.2, -24.1, -23.0] as const;
-const ZEMIN_Y = 0.6;
-const FLOOR_Y = 4.0; // Kat 1 — 6. Sınıflar Katı
-const TEACHERS_Y = 7.4; // Kat 2 — 7. Sınıflar Katı & Öğretmenler Odası
+const COL_X = [-2.4, 1.8, 5.8] as const;
+const ROW_Z = [-27.2, -26.05, -24.9, -23.75, -22.6] as const;
+const FLOOR_Y = 0.6;
 
-// Multi-floor waypoints (Kat 1 6-G <-> Right Stairwell <-> Zemin Kat Kantin/Yard <-> Kat 2 Öğretmenler Odası)
-const DOOR_IN = new THREE.Vector3(8.3, FLOOR_Y, -22.2);
-const CORRIDOR_G6 = new THREE.Vector3(8.3, FLOOR_Y, -20.4);
-const STAIR_R_1_TOP = new THREE.Vector3(-3.4, FLOOR_Y, -28.6);
-const STAIR_R_0_BOT = new THREE.Vector3(-3.4, ZEMIN_Y, -22.4);
-const STAIR_R_2_TOP = new THREE.Vector3(-3.4, TEACHERS_Y, -28.6);
-const STAIR_R_1_BOT = new THREE.Vector3(-3.4, FLOOR_Y, -22.4);
-const STAIR_L_0_BOT = new THREE.Vector3(-16.6, ZEMIN_Y, -22.4);
-const STAIR_L_1_TOP = new THREE.Vector3(-16.6, FLOOR_Y, -28.6);
-const CORRIDOR_MAIN = new THREE.Vector3(-10.0, ZEMIN_Y, -20.4);
+// Waypoints out of 6-G right-corner door -> corridor -> main entrance stairs -> yard / teachers' room
+const DOOR_IN = new THREE.Vector3(5.6, FLOOR_Y, -21.8);
+const CORRIDOR_G6 = new THREE.Vector3(5.6, FLOOR_Y, -18.6);
+const CORRIDOR_MAIN = new THREE.Vector3(-10.0, FLOOR_Y, -18.6);
 const ENTRANCE_OUT = new THREE.Vector3(-10.0, 0, -11.5);
-const KANTIN_DOOR = new THREE.Vector3(-10.0, ZEMIN_Y, -23.2);
-const BILISIM_CORR = new THREE.Vector3(-26.7, ZEMIN_Y, -20.4);
-const BILISIM_DOOR = new THREE.Vector3(-26.7, ZEMIN_Y, -22.2);
-const TR_CORRIDOR = new THREE.Vector3(10.4, TEACHERS_Y, -20.4);
-const TR_DOOR_IN = new THREE.Vector3(10.4, TEACHERS_Y, -22.2);
+const KANTIN_DOOR = new THREE.Vector3(21.5, FLOOR_Y, -18.6);
+const TR_CORRIDOR = new THREE.Vector3(10.4, FLOOR_Y, -18.8);
+const TR_DOOR_IN = new THREE.Vector3(10.4, FLOOR_Y, -22.2);
 
 interface TeacherEntry {
   id: TeacherId;
@@ -69,16 +59,7 @@ interface TeacherEntry {
   loungeHeading: number;
   path: THREE.Vector3[];
   pathIdx: number;
-  mode: 'lounge' | 'stroll' | 'to_class' | 'in_class' | 'to_lounge';
-  roamTimer: number;
-}
-
-interface LabStudentEntry {
-  name: string;
-  pos: THREE.Vector3;
-  model: CharacterModel;
-  tag: THREE.Sprite;
-  line: string;
+  mode: 'lounge' | 'to_class' | 'in_class' | 'to_lounge';
 }
 
 const TEACHER_IDS: TeacherId[] = [
@@ -93,23 +74,21 @@ const TEACHER_IDS: TeacherId[] = [
   'ergun',
   'kemal',
   'muharrem',
-  'cagla',
 ];
 
-// 12 neat seats around the Kat 2 Öğretmenler Odası conference table (x: 10..18, z: -26.5..-24.5)
+// 11 neat seats around the Öğretmenler Odası conference table (x: 10..18, z: -26.5..-24.5)
 const TEACHER_LOUNGE_SEATS: { pos: THREE.Vector3; heading: number }[] = [
-  { pos: new THREE.Vector3(10.6, TEACHERS_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(12.2, TEACHERS_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(13.8, TEACHERS_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(15.4, TEACHERS_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(17.0, TEACHERS_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(10.6, TEACHERS_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(12.2, TEACHERS_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(13.8, TEACHERS_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(15.4, TEACHERS_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(17.0, TEACHERS_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(18.6, TEACHERS_Y, -25.5), heading: Math.PI / 2 },
-  { pos: new THREE.Vector3(9.4, TEACHERS_Y, -25.5), heading: -Math.PI / 2 },
+  { pos: new THREE.Vector3(10.8, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(12.4, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(14.0, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(15.6, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(17.2, FLOOR_Y, -27.2), heading: Math.PI },
+  { pos: new THREE.Vector3(10.8, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(12.4, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(14.0, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(15.6, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(17.2, FLOOR_Y, -23.8), heading: 0 },
+  { pos: new THREE.Vector3(18.6, FLOOR_Y, -25.5), heading: Math.PI / 2 },
 ];
 
 function boy(top: string, hair: string, bottom = '#2b3445', accent?: string): CharacterLook {
@@ -205,7 +184,6 @@ export class Classroom6G {
   readonly teacherSpot: THREE.Vector3;
 
   private students: StudentEntry[] = [];
-  private labStudents: LabStudentEntry[] = [];
   private teachers = new Map<TeacherId, TeacherEntry>();
   private activeSnap: ScheduleSnapshot | null = null;
   private teacherLineIdx = 0;
@@ -215,12 +193,7 @@ export class Classroom6G {
   private bubbleTimer = 0;
   private isRecess = false;
 
-  constructor(
-    scene: THREE.Scene,
-    teacherSpot: THREE.Vector3,
-    kemalLabPos: THREE.Vector3,
-    bilisimStudents: THREE.Vector3[],
-  ) {
+  constructor(scene: THREE.Scene, teacherSpot: THREE.Vector3) {
     this.teacherSpot = teacherSpot.clone();
 
     // Assign neat spaced recess hangout spots for each group
@@ -294,15 +267,13 @@ export class Classroom6G {
     this.speechBubble.visible = false;
     this.root.add(this.speechBubble);
 
-    // Spawn all 12 gender-accurate teachers (including single Çağla Yıldırım on Kat 2 & Kemal Hoca in Bilişim Lab!)
+    // Spawn all 11 gender-accurate teachers in Öğretmenler Odası (active teacher moves to 6-G!)
     TEACHER_IDS.forEach((id, idx) => {
       const def = TEACHERS[id];
-      const isKemal = id === 'kemal';
-      const seatPos = isKemal ? kemalLabPos.clone() : TEACHER_LOUNGE_SEATS[idx % TEACHER_LOUNGE_SEATS.length].pos.clone();
-      const seatHeading = isKemal ? Math.PI : TEACHER_LOUNGE_SEATS[idx % TEACHER_LOUNGE_SEATS.length].heading;
+      const seat = TEACHER_LOUNGE_SEATS[idx % TEACHER_LOUNGE_SEATS.length];
       const model = new CharacterModel(def.look);
-      model.root.position.copy(seatPos);
-      model.root.rotation.y = seatHeading;
+      model.root.position.copy(seat.pos);
+      model.root.rotation.y = seat.heading;
       model.update(0.016, 0, { sit: true });
       model.root.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -329,61 +300,14 @@ export class Classroom6G {
         id,
         model,
         tag,
-        pos: seatPos.clone(),
-        heading: seatHeading,
-        loungeSeat: seatPos.clone(),
-        loungeHeading: seatHeading,
+        pos: seat.pos.clone(),
+        heading: seat.heading,
+        loungeSeat: seat.pos.clone(),
+        loungeHeading: seat.heading,
         path: [],
         pathIdx: 0,
         mode: 'lounge',
-        roamTimer: 8 + idx * 3.5,
       });
-    });
-
-    // Spawn 3 students beside Kemal Hoca's desk in Bilişim Teknolojileri Sınıfı
-    const labSpecs: { name: string; look: CharacterLook; line: string }[] = [
-      {
-        name: 'Arda',
-        look: boy('#0284c7', '#1f1916', '#242b38', '#38bdf8'),
-        line: 'Kemal Hoca ile yeni bilgisayarda blok kodlama yapıyoruz, köşedeki 20 bilgisayar çok hızlı!',
-      },
-      {
-        name: 'Ece',
-        look: girl('#ec4899', '#3d2418'),
-        line: 'Ortadaki 5 eski bilgisayar hâlâ çalışıyor ama yeni monitörlerde algoritma yazmak harika!',
-      },
-      {
-        name: 'Kerem',
-        look: boy('#16a34a', '#2b1e16', '#1f2937'),
-        line: '5. sınıfları soruyorsan okulun hemen karşısındaki daha küçük ayrı binadalar!',
-      },
-    ];
-    bilisimStudents.forEach((p, idx) => {
-      const sp = labSpecs[idx % labSpecs.length];
-      const model = new CharacterModel(sp.look);
-      model.root.position.copy(p);
-      model.root.rotation.y = Math.PI * 0.25 * (idx - 1);
-      model.update(0.016, 0, {});
-      model.root.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.castShadow = false;
-          m.receiveShadow = true;
-        }
-      });
-      const tag = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: nameTagTexture(sp.name, 'Bilişim Teknolojileri', '#38bdf8'),
-          transparent: true,
-          depthTest: false,
-        }),
-      );
-      tag.scale.set(1.25, 0.28, 1);
-      tag.position.set(0, 1.85, 0);
-      tag.visible = false;
-      model.root.add(tag);
-      this.root.add(model.root);
-      this.labStudents.push({ name: sp.name, pos: p.clone(), model, tag, line: sp.line });
     });
 
     scene.add(this.root);
@@ -395,16 +319,16 @@ export class Classroom6G {
       return new THREE.Vector3(-33 + Math.cos(a) * 4.8, 0, 11 + Math.sin(a) * 5.6);
     }
     if (group === 'kantin') {
-      // Spread cleanly INSIDE the new central Zemin Kat Kantin (facing main entrance)
+      // Spread cleanly INSIDE the indoor Kantin (away from corridor DUYURULAR board!)
       const spots: [number, number][] = [
-        [-12.2, -25.4],
-        [-10.8, -24.6],
-        [-9.2, -24.6],
-        [-7.8, -25.4],
-        [-10.0, -23.6],
+        [23.2, -18.4],
+        [25.8, -18.2],
+        [23.0, -15.4],
+        [25.6, -14.8],
+        [24.4, -12.8],
       ];
       const [kx, kz] = spots[idx % spots.length];
-      return new THREE.Vector3(kx, ZEMIN_Y, kz);
+      return new THREE.Vector3(kx, FLOOR_Y, kz);
     }
     // Yard friend circles (well spaced, clear of entrance steps and Atatürk bust)
     const cluster = idx % 3;
@@ -442,66 +366,71 @@ export class Classroom6G {
         this.updateTeacherTag(nextTeacher, snap.course.name);
       }
     } else {
-      // Send any teacher who shouldn't be in 6-G back to Kat 2 Öğretmenler Odası (or Bilişim Lab for Kemal Hoca)
+      // Send any teacher who shouldn't be in 6-G back to Öğretmenler Odası
       for (const t of this.teachers.values()) {
         const shouldTeach = !snap.isRecess && t.id === nextTeacherId;
         if (!shouldTeach && (t.mode === 'in_class' || t.mode === 'to_class')) {
           t.mode = 'to_lounge';
-          if (t.id === 'kemal') {
-            t.path = [DOOR_IN, CORRIDOR_G6, STAIR_L_1_TOP, STAIR_L_0_BOT, BILISIM_CORR, BILISIM_DOOR, t.loungeSeat];
-          } else {
-            t.path = [DOOR_IN, CORRIDOR_G6, STAIR_R_1_BOT, STAIR_R_2_TOP, TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat];
-          }
+          t.path =
+            t.pos.z < -20.5 && t.pos.x < 8
+              ? [DOOR_IN, CORRIDOR_G6, TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat]
+              : [TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat];
           t.pathIdx = 0;
           this.updateTeacherTag(t, TEACHERS[t.id].subjectLabel);
         }
       }
-      // Dispatch active period's teacher to Kat 1 6-G!
+      // Dispatch active period's teacher from Öğretmenler Odası to 6-G!
       if (nextTeacher && !snap.isRecess) {
         this.updateTeacherTag(nextTeacher, snap.course.name);
         if (nextTeacher.mode !== 'in_class' && nextTeacher.mode !== 'to_class') {
           nextTeacher.mode = 'to_class';
-          if (nextTeacher.id === 'kemal') {
-            nextTeacher.path = [BILISIM_DOOR, BILISIM_CORR, STAIR_L_0_BOT, STAIR_L_1_TOP, CORRIDOR_G6, DOOR_IN, this.teacherSpot];
-          } else {
-            nextTeacher.path = [TR_DOOR_IN, TR_CORRIDOR, STAIR_R_2_TOP, STAIR_R_1_BOT, CORRIDOR_G6, DOOR_IN, this.teacherSpot];
-          }
+          nextTeacher.path =
+            nextTeacher.pos.x > 8 && nextTeacher.pos.z < -20.5
+              ? [TR_DOOR_IN, TR_CORRIDOR, CORRIDOR_G6, DOOR_IN, this.teacherSpot]
+              : [CORRIDOR_G6, DOOR_IN, this.teacherSpot];
           nextTeacher.pathIdx = 0;
         }
       }
     }
 
-    // 2) Dispatch 6-G students (Kat 1 <-> Right Stairwell <-> Zemin Kat Kantin / Yard)
+    // 2) Dispatch students out with staggered delays & corridor lanes so they never bunch up
     if (recessChanged) {
       this.students.forEach((s, idx) => {
-        const laneZ = -20.8 + (idx % 4) * 0.35;
-        const corrG6 = new THREE.Vector3(CORRIDOR_G6.x + ((idx % 3) - 1) * 0.35, FLOOR_Y, laneZ);
-        const stairTop = new THREE.Vector3(STAIR_R_1_TOP.x + ((idx % 3) - 1) * 0.4, FLOOR_Y, STAIR_R_1_TOP.z);
-        const stairBot = new THREE.Vector3(STAIR_R_0_BOT.x + ((idx % 3) - 1) * 0.4, ZEMIN_Y, STAIR_R_0_BOT.z);
-        const corrMain = new THREE.Vector3(CORRIDOR_MAIN.x + ((idx % 3) - 1) * 0.8, ZEMIN_Y, laneZ);
+        const laneZ = -19.1 + (idx % 4) * 0.45; // spread across corridor width, away from DUYURULAR wall
+        const corrG6 = new THREE.Vector3(CORRIDOR_G6.x + ((idx % 3) - 1) * 0.4, FLOOR_Y, laneZ);
+        const corrMain = new THREE.Vector3(CORRIDOR_MAIN.x + ((idx % 3) - 1) * 0.8, FLOOR_Y, laneZ);
         const entOut = new THREE.Vector3(ENTRANCE_OUT.x + ((idx % 5) - 2) * 0.9, 0, ENTRANCE_OUT.z);
+        const kDoor = new THREE.Vector3(KANTIN_DOOR.x, FLOOR_Y, laneZ);
 
-        s.exitDelay = (idx % 8) * 0.22;
+        s.exitDelay = (idx % 8) * 0.24;
         if (snap.isRecess) {
           s.seated = false;
           s.recessTarget.copy(s.recessHome);
           if (s.recessGroup === 'kantin') {
-            s.path = s.pos.y > 2.2
-              ? [DOOR_IN, corrG6, stairTop, stairBot, KANTIN_DOOR, s.recessHome]
-              : [KANTIN_DOOR, s.recessHome];
-          } else if (s.pos.y < 0.3) {
+            if (s.pos.x > 20.5) {
+              s.path = [s.recessHome];
+            } else if (s.pos.z > -20.5) {
+              s.path = [kDoor, s.recessHome];
+            } else {
+              s.path = [DOOR_IN, corrG6, kDoor, s.recessHome];
+            }
+          } else if (s.pos.z > -15.5) {
             s.path = [s.recessHome];
+          } else if (s.pos.z > -20.5) {
+            s.path = [corrMain, entOut, s.recessHome];
           } else {
-            s.path = [DOOR_IN, corrG6, stairTop, stairBot, corrMain, entOut, s.recessHome];
+            s.path = [DOOR_IN, corrG6, corrMain, entOut, s.recessHome];
           }
           s.pathIdx = 0;
         } else {
-          if (s.pos.y > 2.2 && s.pos.z < -22.0) {
+          if (s.pos.z < -21.2 && s.pos.x > -4 && s.pos.x < 8) {
             s.path = [s.seatPos];
-          } else if (s.pos.y > 0.3 && s.pos.z < -16.0) {
-            s.path = [stairBot, stairTop, corrG6, DOOR_IN, s.seatPos];
+          } else if (s.pos.x > 20.2) {
+            s.path = [kDoor, corrG6, DOOR_IN, s.seatPos];
+          } else if (s.pos.z < -15.8) {
+            s.path = [corrG6, DOOR_IN, s.seatPos];
           } else {
-            s.path = [entOut, corrMain, stairBot, stairTop, corrG6, DOOR_IN, s.seatPos];
+            s.path = [entOut, corrMain, corrG6, DOOR_IN, s.seatPos];
           }
           s.pathIdx = 0;
         }
@@ -553,19 +482,6 @@ export class Classroom6G {
     return best;
   }
 
-  private nearestLabStudent(playerPos: THREE.Vector3): LabStudentEntry | null {
-    let best: LabStudentEntry | null = null;
-    let bestD = 2.4;
-    for (const s of this.labStudents) {
-      const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      if (d < bestD && Math.abs(playerPos.y - s.pos.y) < 1.3) {
-        bestD = d;
-        best = s;
-      }
-    }
-    return best;
-  }
-
   getPrompt(playerPos: THREE.Vector3, inVehicle: boolean): string | null {
     if (inVehicle) return null;
     const t = this.nearestTeacher(playerPos);
@@ -574,16 +490,8 @@ export class Classroom6G {
       if (t.mode === 'in_class' && this.activeSnap && t.id === this.activeSnap.teacher.id) {
         return `${def.name} (${this.activeSnap.course.name} — Dersi Dinle)`;
       }
-      const loc =
-        t.id === 'kemal' && t.mode === 'lounge'
-          ? 'Bilişim Teknolojileri Sınıfı'
-          : t.mode === 'lounge'
-            ? 'Öğretmenler Odası'
-            : 'Okul Koridoru';
-      return `${def.name} ile konuş (${loc})`;
+      return `${def.name} ile konuş (${t.mode === 'lounge' ? 'Öğretmenler Odası' : 'Koridor'})`;
     }
-    const ls = this.nearestLabStudent(playerPos);
-    if (ls) return `${ls.name} ile konuş (Bilişim Teknolojileri)`;
     const s = this.nearestStudent(playerPos);
     return s ? `${s.name} ile konuş` : null;
   }
@@ -602,25 +510,13 @@ export class Classroom6G {
         return { speaker: `${def.name} (${course.name})`, line, isTeacher: true };
       }
       const line =
-        t.id === 'kemal' && t.mode === 'lounge'
-          ? 'Bilişim Teknolojileri Sınıfına hoş geldin! Ortada 5 eski, köşelerde 20 yeni bilgisayarımız var.'
-          : t.id === 'cagla'
-            ? 'Merhaba! Ben Çağla Yıldırım. 5. sınıfları soruyorsan okulun karşısındaki daha küçük ayrı binadalar!'
-            : t.mode === 'to_class'
-              ? 'Ders zili çaldı çocuklar, 1. kattaki 6-G sınıfına geçiyorum!'
-              : t.mode === 'to_lounge'
-                ? 'Güzel bir dersti, şimdi 2. kattaki Öğretmenler Odası’nda kısa bir mola!'
-                : t.mode === 'stroll'
-                  ? `Koridorda biraz dolaşıyorum! 5. sınıflar okulun karşısındaki ayrı küçük binada, 6-7-8. sınıflar burada.`
-                  : `Merhaba! ${def.subjectLabel} dersine hazırlanıyorum, Öğretmenler Odası’nda çay molasındayız.`;
+        t.mode === 'to_class'
+          ? `Ders zili çaldı çocuklar, 6-G sınıfına geçiyorum!`
+          : t.mode === 'to_lounge'
+            ? `Güzel bir dersti, şimdi Öğretmenler Odası’nda kısa bir mola!`
+            : `Merhaba! ${def.subjectLabel} dersine hazırlanıyorum, Öğretmenler Odası’nda çay molasındayız.`;
       this.showBubble(def.name, line, def.accent, new THREE.Vector3(t.pos.x, t.pos.y + 2.2, t.pos.z));
       return { speaker: `${def.name} (${def.subjectLabel})`, line, isTeacher: true };
-    }
-
-    const ls = this.nearestLabStudent(playerPos);
-    if (ls) {
-      this.showBubble(ls.name, ls.line, '#38bdf8', new THREE.Vector3(ls.pos.x, ls.pos.y + 1.92, ls.pos.z));
-      return { speaker: `Bilişim Teknolojileri • ${ls.name}`, line: ls.line, isTeacher: false };
     }
 
     const s = this.nearestStudent(playerPos);
@@ -650,19 +546,18 @@ export class Classroom6G {
     this.root.visible = schoolDist < 105;
     if (!this.root.visible) return;
 
-    // Update all 12 teachers (walking between Kat 2 Öğretmenler Odası, Kat 1 6-G, Zemin Kat Bilişim Lab + active corridor strolling!)
+    // Update all 11 teachers (walking between Öğretmenler Odası and 6-G, sitting in lounge, teaching in 6-G)
     for (const t of this.teachers.values()) {
       const td = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
-      const sameFloor = Math.abs(playerPos.y - t.pos.y) < 1.8;
-      t.tag.visible = sameFloor && td < 4.5 && !(this.speechBubble.visible && td < 2.2);
+      t.tag.visible = td < 4.5 && !(this.speechBubble.visible && td < 2.2);
 
       if (t.pathIdx < t.path.length) {
         const target = t.path[t.pathIdx];
         const dx = target.x - t.pos.x;
         const dz = target.z - t.pos.z;
         const d = Math.hypot(dx, dz);
-        const spd = t.mode === 'stroll' ? 1.65 : 3.2;
-        if (d < 0.34) {
+        const spd = 3.1;
+        if (d < 0.32) {
           t.pos.copy(target);
           t.pathIdx += 1;
           if (t.pathIdx >= t.path.length) {
@@ -670,18 +565,16 @@ export class Classroom6G {
               t.mode = 'in_class';
               t.heading = Math.PI;
               t.model.root.rotation.y = Math.PI;
-            } else if (t.mode === 'to_lounge' || t.mode === 'stroll') {
+            } else if (t.mode === 'to_lounge') {
               t.mode = 'lounge';
               t.heading = t.loungeHeading;
               t.model.root.rotation.y = t.loungeHeading;
-              t.roamTimer = 14 + Math.random() * 18;
             }
           }
         } else {
           const step = Math.min(d, spd * dt);
           t.pos.x += (dx / d) * step;
           t.pos.z += (dz / d) * step;
-          t.pos.y += (target.y - t.pos.y) * Math.min(1, dt * 8);
           t.heading = Math.atan2(-dx, -dz);
           t.model.root.position.copy(t.pos);
           t.model.root.rotation.y = t.heading;
@@ -690,45 +583,19 @@ export class Classroom6G {
       } else if (t.mode === 'lounge') {
         t.model.root.position.copy(t.loungeSeat);
         t.model.root.rotation.y = t.loungeHeading;
-        if (td < 32 && sameFloor) t.model.update(dt, 0, { sit: true });
-        // Active strolling/roaming behavior for teachers in Kat 2 Öğretmenler Odası!
-        if (t.id !== 'kemal') {
-          t.roamTimer -= dt;
-          if (t.roamTimer <= 0) {
-            t.mode = 'stroll';
-            const strollX = -14 + Math.random() * 28;
-            t.path = [
-              TR_DOOR_IN,
-              TR_CORRIDOR,
-              new THREE.Vector3(strollX, TEACHERS_Y, -20.4),
-              TR_CORRIDOR,
-              TR_DOOR_IN,
-              t.loungeSeat,
-            ];
-            t.pathIdx = 0;
-          }
-        }
+        if (td < 32) t.model.update(dt, 0, { sit: true });
       } else {
         t.model.root.position.copy(t.pos);
-        if (td < 32 && sameFloor) t.model.update(dt, 0, { wave: td < 5.5 && td > 1.8 });
+        if (td < 32) t.model.update(dt, 0, { wave: td < 5.5 && td > 1.8 });
       }
-    }
-
-    // Update the 3 Bilişim Teknolojileri students beside Kemal Hoca
-    for (const ls of this.labStudents) {
-      const ld = Math.hypot(playerPos.x - ls.pos.x, playerPos.z - ls.pos.z);
-      const sameFloor = Math.abs(playerPos.y - ls.pos.y) < 1.6;
-      ls.tag.visible = sameFloor && ld < 3.4 && !(this.speechBubble.visible && ld < 1.8);
-      if (sameFloor && ld < 24) ls.model.update(dt, 0, { wave: ld < 3.5 });
     }
 
     // Update all 26 students (staggered exits, separation during recess, clean non-overlapping labels)
     for (let i = 0; i < this.students.length; i++) {
       const s = this.students[i];
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.6;
-      const nearNoticeBoard = s.pos.y < 1.5 && s.pos.x > 1.0 && s.pos.x < 6.0 && s.pos.z < -19.2 && s.pos.z > -21.5;
-      s.tag.visible = sameFloor && sd < 2.9 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);
+      const nearNoticeBoard = s.pos.x > 12.5 && s.pos.x < 17.8 && s.pos.z < -19.2 && s.pos.z > -21.2;
+      s.tag.visible = sd < 2.9 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);
 
       if (s.exitDelay > 0) {
         s.exitDelay -= dt;
@@ -800,8 +667,8 @@ export class Classroom6G {
             let tx = s.recessHome.x + (Math.random() - 0.5) * spread * 2;
             let tz = s.recessHome.z + (Math.random() - 0.5) * spread * 2;
             if (s.recessGroup === 'kantin') {
-              tx = THREE.MathUtils.clamp(tx, -13.0, -7.0);
-              tz = THREE.MathUtils.clamp(tz, -26.2, -23.0);
+              tx = THREE.MathUtils.clamp(tx, 21.8, 27.3);
+              tz = THREE.MathUtils.clamp(tz, -19.8, -11.4);
             }
             s.recessTarget.set(tx, s.recessHome.y, tz);
           }

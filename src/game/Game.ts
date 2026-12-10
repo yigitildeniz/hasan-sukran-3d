@@ -31,6 +31,7 @@ import { StreetCats } from '../entities/StreetCats';
 import { LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
+import { ChessGameModal } from '../ui/ChessGame';
 import { KantinMenuModal } from '../ui/KantinMenu';
 import { KomageneMenuModal } from '../ui/KomageneMenu';
 import { FullMapModal } from '../ui/FullMap';
@@ -68,13 +69,13 @@ export class Game {
   private audio = new SoundEngine();
   private hud: HUD;
   private modMenu: ModMenu;
+  private chessModal: ChessGameModal;
   private kantinMenu: KantinMenuModal;
   private komageneMenu: KomageneMenuModal;
   private fullMap: FullMapModal;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
   private enesCrashTriggered = false;
-  private bilisimInspectIdx = 0;
 
   private clock = new THREE.Clock();
   private elapsed = 0;
@@ -225,8 +226,8 @@ export class Game {
           color: '#f5c542',
           modelKey: 'sadik_abi',
           look: LOOKS.sadikAbi,
-          pos: this.schoolSpots.sadikPos.clone(),
-          heading: 0,
+          pos: new THREE.Vector3(30.35, 0.6, -15.5),
+          heading: Math.PI / 2,
         },
         this.scene,
       ),
@@ -245,12 +246,7 @@ export class Game {
       ),
     ];
 
-    this.classroom6G = new Classroom6G(
-      this.scene,
-      this.schoolSpots.teacherSpot,
-      this.schoolSpots.kemalLabPos,
-      this.schoolSpots.bilisimStudents,
-    );
+    this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.syncScheduleVisuals(this.schedule.snapshot());
     this.streetCats = new StreetCats(this.scene);
     this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
@@ -341,6 +337,25 @@ export class Game {
         this.player.stamina = CONFIG.player.staminaMax;
       },
     });
+
+    this.chessModal = new ChessGameModal(
+      hudHost,
+      (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+      () => this.audio.interact(),
+    );
 
     this.kantinMenu = new KantinMenuModal(hudHost, {
       getBalance: () => this.shops.money,
@@ -444,11 +459,10 @@ export class Game {
         { id: 'shops-parking', label: 'Dükkanlar / Otopark' },
         { id: 'komagene', label: 'Komagene Çiğ Köfte' },
         { id: 'ataturk', label: 'Atatürk Köşesi' },
-        { id: 'class-6g', label: '6-G Sınıfı (1. Kat)' },
-        { id: 'teachers-room', label: 'Öğretmenler Odası (2. Kat)' },
-        { id: 'bilisim', label: 'Bilişim Teknolojileri Sınıfı' },
-        { id: 'kantin', label: 'Okul Kantini (Zemin Kat)' },
-        { id: 'mescit', label: 'Mescit (En Üst Kat)' },
+        { id: 'class-6g', label: '6-G Sınıfı' },
+        { id: 'teachers-room', label: 'Öğretmenler Odası' },
+        { id: 'mind-games', label: 'Akıl Oyunları (Satranç)' },
+        { id: 'kantin', label: 'Okul Kantini' },
         { id: 'mosque', label: 'Atakent Camii' },
         { id: 'police', label: 'Polis Noktası (155)' },
         { id: 'fire', label: 'İtfaiye 112' },
@@ -526,7 +540,7 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (this.modMenu.open || this.kantinMenu.open || this.komageneMenu.open || this.fullMap.open) {
+      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open || this.komageneMenu.open || this.fullMap.open) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
         this.hud.setPaused(!locked, this.startedOnce, this.highScore);
@@ -612,11 +626,10 @@ export class Game {
       'shops-parking': { pos: new THREE.Vector3(73, 0, -4), yaw: -Math.PI / 2, label: 'Dükkanlar / Otopark' },
       komagene: { pos: this.atakentSpots.commercial.komagene.entrance.clone(), yaw: -Math.PI / 2, label: 'Komagene Çiğ Köfte' },
       ataturk: { pos: new THREE.Vector3(-22.2, 0, -6.2), yaw: 0, label: 'Atatürk Köşesi' },
-      'class-6g': { pos: new THREE.Vector3(8.3, 4.0, -21.0), yaw: 0, label: '6-G Sınıfı (1. Kat)' },
-      'teachers-room': { pos: new THREE.Vector3(10.4, 7.4, -21.0), yaw: 0, label: 'Öğretmenler Odası (2. Kat)' },
-      bilisim: { pos: new THREE.Vector3(-26.7, 0.6, -21.0), yaw: 0, label: 'Bilişim Teknolojileri Sınıfı' },
-      kantin: { pos: new THREE.Vector3(-10.0, 0.6, -22.6), yaw: 0, label: 'Okul Kantini' },
-      mescit: { pos: new THREE.Vector3(-10.0, 14.2, -21.0), yaw: 0, label: 'Mescit (En Üst Kat)' },
+      'class-6g': { pos: new THREE.Vector3(5.5, 0.6, -21.6), yaw: 0, label: '6-G Sınıfı' },
+      'teachers-room': { pos: new THREE.Vector3(10.4, 0.6, -22.2), yaw: 0, label: 'Öğretmenler Odası' },
+      'mind-games': { pos: new THREE.Vector3(-25.6, 0.6, -22.2), yaw: -Math.PI / 4, label: 'Akıl Oyunları (Satranç)' },
+      kantin: { pos: new THREE.Vector3(23.5, 0.6, -15.5), yaw: -Math.PI / 2, label: 'Okul Kantini' },
       mosque: { pos: this.atakentSpots.mosqueEntrance.clone(), yaw: Math.PI, label: 'Atakent Camii' },
       police: { pos: new THREE.Vector3(36.5, 0, 42.4), yaw: -Math.PI / 2, label: 'Polis Noktası (155)' },
       fire: { pos: new THREE.Vector3(66.5, 0, 46.8), yaw: Math.PI / 2, label: 'İtfaiye 112' },
@@ -813,7 +826,6 @@ export class Game {
                 );
               } else if (
                 !this.player.vehicle &&
-                Math.abs(this.player.pos.y - this.schoolSpots.kantin.y) < 1.6 &&
                 Math.hypot(
                   this.player.pos.x - this.schoolSpots.kantin.x,
                   this.player.pos.z - this.schoolSpots.kantin.z,
@@ -832,55 +844,13 @@ export class Game {
                 this.komageneMenu.setOpen(true);
               } else if (
                 !this.player.vehicle &&
-                this.schoolSpots.elevatorSpots.some(
-                  (el) =>
-                    Math.abs(this.player.pos.y - el.y) < 1.3 &&
-                    Math.hypot(this.player.pos.x - el.x, this.player.pos.z - el.z) <= 2.3,
-                )
-              ) {
-                this.audio.interact();
-                this.hud.showToast(
-                  '🔒 Asansör — Sadece Öğretmenler Kullanır',
-                  'Öğrenciler asansöre binemez! Üst katlara çıkmak için merdivenleri kullan.',
-                  'red',
-                  3.4,
-                );
-              } else if (
-                !this.player.vehicle &&
-                Math.abs(this.player.pos.y - this.schoolSpots.bilisimSpot.y) < 1.6 &&
                 Math.hypot(
-                  this.player.pos.x - this.schoolSpots.bilisimSpot.x,
-                  this.player.pos.z - this.schoolSpots.bilisimSpot.z,
-                ) <= 4.4
+                  this.player.pos.x - this.schoolSpots.chessTable.x,
+                  this.player.pos.z - this.schoolSpots.chessTable.z,
+                ) <= 2.6
               ) {
                 this.audio.interact();
-                const notes = [
-                  'Ortada 5 adet klasik eski masaüstü bilgisayar çalışıyor — Scratch ve algoritma pratiği açık!',
-                  'Köşelerdeki 20 adet yeni geniş ekran bilgisayarda Python ve blok kodlama projeleri yüklü!',
-                  'Kemal Yıldırım Hoca: "Bilgisayarlara dikkatli bakın çocuklar, kablolarla oynamayın!"',
-                ];
-                this.hud.showToast(
-                  '💻 Bilişim Teknolojileri Bilgisayarları',
-                  notes[this.bilisimInspectIdx % notes.length],
-                  'green',
-                  4.2,
-                );
-                this.bilisimInspectIdx += 1;
-              } else if (
-                !this.player.vehicle &&
-                Math.abs(this.player.pos.y - this.schoolSpots.infoBoardSpot.y) < 1.6 &&
-                Math.hypot(
-                  this.player.pos.x - this.schoolSpots.infoBoardSpot.x,
-                  this.player.pos.z - this.schoolSpots.infoBoardSpot.z,
-                ) <= 3.2
-              ) {
-                this.audio.interact();
-                this.hud.showToast(
-                  '5. Sınıflar Nerede?',
-                  '5. sınıflar okulun hemen karşısındaki daha küçük ayrı binada eğitim görüyor!',
-                  'gold',
-                  4.4,
-                );
+                this.chessModal.setOpen(true);
               } else {
                 const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
                 if (petCat) {
@@ -1098,23 +1068,9 @@ export class Game {
     const zone = this.currentZone();
     const indoors =
       !!zone &&
-      (zone.id === 'corridor' ||
-        zone.id === '6g' ||
-        zone.id === 'office' ||
-        zone.id === 'teachers' ||
-        zone.id === 'kantin' ||
-        zone.id === 'bilisim' ||
-        zone.id === 'kutuphane' ||
-        zone.id === 'mescit' ||
-        zone.id === 'fen_lab' ||
-        zone.id === 'tek_tasarim' ||
-        zone.id === 'ozel_egitim' ||
-        zone.id === 'ana_sinifi' ||
-        zone.id === 'kirtasiye' ||
-        zone.id === 'kardesler' ||
-        zone.id === 'komagene' ||
-        zone.id === 'camii' ||
-        Boolean(zone.school && this.player.pos.z <= -16.0));
+      ['corridor', '6g', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'camii'].includes(
+        zone.id,
+      );
     this.weather.update(dt, this.player.pos, indoors);
     const zoneLabel = zone
       ? zone.label
@@ -1141,8 +1097,7 @@ export class Game {
     const kantinPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
         ? null
-        : Math.abs(this.player.pos.y - this.schoolSpots.kantin.y) < 1.6 &&
-            Math.hypot(
+        : Math.hypot(
               this.player.pos.x - this.schoolSpots.kantin.x,
               this.player.pos.z - this.schoolSpots.kantin.z,
             ) <= 3.6
@@ -1157,46 +1112,25 @@ export class Game {
             ) <= 3.2
           ? 'Komagene Etsiz Çiğ Köfte Menüsü'
           : null;
-    const elevatorPrompt =
+    const chessPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || this.player.vehicle
         ? null
-        : this.schoolSpots.elevatorSpots.some(
-              (el) =>
-                Math.abs(this.player.pos.y - el.y) < 1.3 &&
-                Math.hypot(this.player.pos.x - el.x, this.player.pos.z - el.z) <= 2.3,
-            )
-          ? 'Asansör (Sadece Öğretmenler Kullanır)'
-          : null;
-    const bilisimPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || elevatorPrompt || this.player.vehicle
-        ? null
-        : Math.abs(this.player.pos.y - this.schoolSpots.bilisimSpot.y) < 1.6 &&
-            Math.hypot(
-              this.player.pos.x - this.schoolSpots.bilisimSpot.x,
-              this.player.pos.z - this.schoolSpots.bilisimSpot.z,
-            ) <= 4.4
-          ? 'Bilgisayarları İncele (Bilişim Teknolojileri)'
-          : null;
-    const infoBoardPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || elevatorPrompt || bilisimPrompt || this.player.vehicle
-        ? null
-        : Math.abs(this.player.pos.y - this.schoolSpots.infoBoardSpot.y) < 1.6 &&
-            Math.hypot(
-              this.player.pos.x - this.schoolSpots.infoBoardSpot.x,
-              this.player.pos.z - this.schoolSpots.infoBoardSpot.z,
-            ) <= 3.2
-          ? '5. Sınıflar Nerede? (Okul Bilgi Panosu)'
+        : Math.hypot(
+              this.player.pos.x - this.schoolSpots.chessTable.x,
+              this.player.pos.z - this.schoolSpots.chessTable.z,
+            ) <= 2.6
+          ? 'Satranç Oyna (Akıl Oyunları Sınıfı)'
           : null;
     const catPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || elevatorPrompt || bilisimPrompt || infoBoardPrompt
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || chessPrompt
         ? null
         : this.streetCats.getPrompt(this.player.pos, !!this.player.vehicle);
     const emergPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || elevatorPrompt || bilisimPrompt || infoBoardPrompt || catPrompt
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || chessPrompt || catPrompt
         ? null
         : this.emergency.getPrompt(this.player.pos, !!this.player.vehicle);
     const pedPrompt =
-      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || elevatorPrompt || bilisimPrompt || infoBoardPrompt || catPrompt || emergPrompt
+      missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || chessPrompt || catPrompt || emergPrompt
         ? null
         : this.streetLife.getPedestrianPrompt(this.player.pos, !!this.player.vehicle);
     const shopState = this.shops.hudState();
@@ -1207,9 +1141,7 @@ export class Game {
       classroomPrompt ??
       kantinPrompt ??
       komagenePrompt ??
-      elevatorPrompt ??
-      bilisimPrompt ??
-      infoBoardPrompt ??
+      chessPrompt ??
       catPrompt ??
       emergPrompt ??
       pedPrompt;
@@ -1218,6 +1150,7 @@ export class Game {
       active:
         this.input.locked &&
         !this.modMenu.open &&
+        !this.chessModal.open &&
         !this.kantinMenu.open &&
         !this.komageneMenu.open &&
         !this.fullMap.open,
