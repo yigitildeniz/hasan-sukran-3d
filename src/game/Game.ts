@@ -646,6 +646,41 @@ export class Game {
     // Initial render so the player sees the vibrant Atakent world behind the start screen
     this.player.update(0.016, this.input, this.world.collision, this.world.hideSpots, this.camera, false);
     this.env.update(this.player.pos);
+
+    // Optional clean camera-shot mode (?reelShot=1..4) for capturing promo visuals without HUD
+    const reelShot = new URLSearchParams(window.location.search).get('reelShot');
+    if (reelShot) {
+      hudHost.style.display = 'none';
+      const shots: Record<string, { pos: [number, number, number]; look: [number, number, number]; fov?: number }> = {
+        '1': { pos: [-9.2, 4.0, 12.8], look: [-15.0, 4.4, -8.0], fov: 66 },
+        '2': { pos: [5.4, 2.3, -22.0], look: [0.6, 1.8, -28.8], fov: 64 },
+        '3': { pos: [14.8, 3.8, 17.8], look: [6.5, 1.2, 1.5], fov: 62 },
+        '4': { pos: [-12.2, 2.5, 34.2], look: [-19.8, 1.9, 27.6], fov: 58 },
+      };
+      const cfg = shots[reelShot] ?? shots['1'];
+      this.camera.fov = cfg.fov ?? 64;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.set(...cfg.pos);
+      this.camera.lookAt(...cfg.look);
+      this.player.pos.set(...cfg.pos);
+      this.env.update(this.player.pos);
+      this.classroom6G.update(0.016, this.player.pos);
+      this.campusBots.update(0.016, this.player.pos);
+      this.football.update(0.016, this.player.pos, new THREE.Vector3(), 0, false, this.world.collision);
+      this.composer.render();
+      const shotLoop = () => {
+        this.rafId = requestAnimationFrame(shotLoop);
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+        this.elapsed += dt;
+        this.world.viewer.copy(this.camera.position);
+        for (const up of this.world.updaters) up(this.elapsed, dt);
+        this.campusBots.update(dt, this.player.pos);
+        this.composer.render();
+      };
+      shotLoop();
+      return;
+    }
+
     this.startLoop();
   }
 
