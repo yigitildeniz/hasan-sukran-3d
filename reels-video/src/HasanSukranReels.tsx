@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   AbsoluteFill,
-  Audio,
   Img,
   interpolate,
   spring,
@@ -9,8 +8,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import { TransitionSeries, linearTiming } from '@remotion/transitions';
+import { TransitionSeries, springTiming } from '@remotion/transitions';
 import { slide } from '@remotion/transitions/slide';
+import { fade } from '@remotion/transitions/fade';
 import { wipe } from '@remotion/transitions/wipe';
 
 interface SlideSceneProps {
@@ -35,35 +35,36 @@ const SlideScene: React.FC<SlideSceneProps> = ({
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  // Smooth Ken Burns zoom + pan (1.10 -> 1.22 cleanly crops any outer capture margin)
-  const scale = interpolate(frame, [0, durationInFrames], [1.1, 1.22], {
+  // Edge-to-edge Ken Burns zoom + gentle pan (1.16 -> 1.25 guarantees zero capture border on any edge)
+  const scale = interpolate(frame, [0, durationInFrames], [1.16, 1.25], {
     extrapolateRight: 'clamp',
   });
   const panX =
     panDir === 'left'
-      ? interpolate(frame, [0, durationInFrames], [20, -20])
+      ? interpolate(frame, [0, durationInFrames], [14, -14])
       : panDir === 'right'
-        ? interpolate(frame, [0, durationInFrames], [-20, 20])
+        ? interpolate(frame, [0, durationInFrames], [-14, 14])
         : 0;
   const panY =
-    panDir === 'up' ? interpolate(frame, [0, durationInFrames], [22, -22]) : -10;
+    panDir === 'up' ? interpolate(frame, [0, durationInFrames], [12, -16]) : -8;
 
-  const kickerSpring = spring({ frame: frame - 2, fps, config: { damping: 14, stiffness: 185 } });
-  const textSpring = spring({ frame: frame - 6, fps, config: { damping: 13, stiffness: 165 } });
-  const ctaSpring = spring({ frame: frame - 14, fps, config: { damping: 13, stiffness: 160 } });
-  const ctaPulse = 1 + Math.sin(frame * 0.24) * 0.035;
+  const kickerSpring = spring({ frame: frame - 3, fps, config: { damping: 16, stiffness: 170 } });
+  const textSpring = spring({ frame: frame - 7, fps, config: { damping: 15, stiffness: 155 } });
+  const ctaSpring = spring({ frame: frame - 15, fps, config: { damping: 14, stiffness: 150 } });
+  const ctaPulse = 1 + Math.sin(frame * 0.22) * 0.03;
 
   const isLongHeadline = headline.length > 44;
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#070b14', overflow: 'hidden', fontFamily: FONT_STACK }}>
-      {/* Live 3D Game Visual */}
+      {/* Live 3D Game Visual (positioned to crop capture edge cleanly) */}
       <Img
         src={staticFile(image)}
         style={{
           width: '100%',
           height: '100%',
           objectFit: 'cover',
+          objectPosition: '46% 42%',
           transform: `scale(${scale}) translate(${panX}px, ${panY}px)`,
         }}
       />
@@ -72,7 +73,7 @@ const SlideScene: React.FC<SlideSceneProps> = ({
       <AbsoluteFill
         style={{
           background:
-            'linear-gradient(180deg, rgba(6,10,20,0.78) 0%, rgba(6,10,20,0.12) 30%, rgba(6,10,20,0.12) 52%, rgba(6,10,20,0.92) 100%)',
+            'linear-gradient(180deg, rgba(6,10,20,0.76) 0%, rgba(6,10,20,0.10) 28%, rgba(6,10,20,0.10) 52%, rgba(6,10,20,0.92) 100%)',
         }}
       />
 
@@ -80,12 +81,12 @@ const SlideScene: React.FC<SlideSceneProps> = ({
       <div
         style={{
           position: 'absolute',
-          top: 135,
-          left: 60,
-          right: 60,
+          top: 136,
+          left: 64,
+          right: 64,
           display: 'flex',
           justifyContent: 'center',
-          transform: `translateY(${(1 - kickerSpring) * -40}px) scale(${0.86 + kickerSpring * 0.14})`,
+          transform: `translateY(${(1 - kickerSpring) * -36}px) scale(${0.88 + kickerSpring * 0.12})`,
           opacity: kickerSpring,
         }}
       >
@@ -96,10 +97,11 @@ const SlideScene: React.FC<SlideSceneProps> = ({
             background: 'rgba(10, 15, 28, 0.86)',
             border: `3px solid ${accent}`,
             color: accent,
-            fontSize: 33,
+            fontSize: 32,
             fontWeight: 900,
-            letterSpacing: 2.5,
+            letterSpacing: 2.4,
             textTransform: 'uppercase',
+            textAlign: 'center',
             boxShadow: `0 12px 34px rgba(0,0,0,0.5), 0 0 24px ${accent}44`,
           }}
         >
@@ -111,8 +113,8 @@ const SlideScene: React.FC<SlideSceneProps> = ({
       <div
         style={{
           position: 'absolute',
-          left: 56,
-          right: 56,
+          left: 64,
+          right: 64,
           bottom: 185,
           display: 'flex',
           flexDirection: 'column',
@@ -123,15 +125,16 @@ const SlideScene: React.FC<SlideSceneProps> = ({
       >
         <div
           style={{
-            fontSize: isLongHeadline ? 64 : 76,
-            lineHeight: 1.12,
+            maxWidth: 952,
+            fontSize: isLongHeadline ? 62 : 74,
+            lineHeight: 1.14,
             fontWeight: 900,
-            letterSpacing: -1,
+            letterSpacing: -0.8,
             color: '#ffffff',
+            wordWrap: 'break-word',
             textShadow: '0 10px 32px rgba(0, 0, 0, 0.92), 0 3px 8px rgba(0, 0, 0, 0.98)',
-            transform: `translateY(${(1 - textSpring) * 70}px) scale(${0.9 + textSpring * 0.1})`,
+            transform: `translateY(${(1 - textSpring) * 60}px) scale(${0.92 + textSpring * 0.08})`,
             opacity: textSpring,
-            padding: '0 8px',
           }}
         >
           {headline}
@@ -165,15 +168,17 @@ export const HasanSukranReels: React.FC = () => {
   const { durationInFrames } = useVideoConfig();
   const progress = Math.min(1, frame / durationInFrames);
 
+  const smoothTransition = springTiming({
+    config: { damping: 200 },
+    durationInFrames: 12,
+  });
+
   return (
     <AbsoluteFill style={{ backgroundColor: '#050811' }}>
-      {/* Synced Turkish edge-tts Voiceover (tr-TR-AhmetNeural, +10%) */}
-      <Audio src={staticFile('audio/voiceover.mp3')} />
-
-      {/* 5 scenes x 98f - 4 transitions x 10f = 450 frames = exactly 15.0s @ 30fps */}
+      {/* 4 x 99f + 102f - 4 x 12f = 450 frames = exactly 15.0s @ 30fps (100% silent, no voiceover) */}
       <TransitionSeries>
         {/* 0-3 sn: Okul dış görünümü / giriş */}
-        <TransitionSeries.Sequence durationInFrames={98}>
+        <TransitionSeries.Sequence durationInFrames={99}>
           <SlideScene
             image="shots/shot_school.png"
             kicker="🏫 HASAN ŞÜKRAN SARUHAN"
@@ -185,11 +190,11 @@ export const HasanSukranReels: React.FC = () => {
 
         <TransitionSeries.Transition
           presentation={slide({ direction: 'from-right' })}
-          timing={linearTiming({ durationInFrames: 10 })}
+          timing={smoothTransition}
         />
 
         {/* 3-6 sn: Komagene ve Kardeş Payı Market sahnesi */}
-        <TransitionSeries.Sequence durationInFrames={98}>
+        <TransitionSeries.Sequence durationInFrames={99}>
           <SlideScene
             image="shots/shot_shops.png"
             kicker="🍜 KOMAGENE & KARDEŞ PAYI"
@@ -200,12 +205,12 @@ export const HasanSukranReels: React.FC = () => {
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
-          presentation={wipe({ direction: 'from-bottom' })}
-          timing={linearTiming({ durationInFrames: 10 })}
+          presentation={fade()}
+          timing={smoothTransition}
         />
 
-        {/* 6-9 sn: Enes Batur sürpriz sahnesi */}
-        <TransitionSeries.Sequence durationInFrames={98}>
+        {/* 6-9 sn: Enes Batur'un geldiği sahne */}
+        <TransitionSeries.Sequence durationInFrames={99}>
           <SlideScene
             image="shots/shot_enes.png"
             kicker="⭐ SÜRPRİZ MİSAFİR"
@@ -217,11 +222,11 @@ export const HasanSukranReels: React.FC = () => {
 
         <TransitionSeries.Transition
           presentation={slide({ direction: 'from-left' })}
-          timing={linearTiming({ durationInFrames: 10 })}
+          timing={smoothTransition}
         />
 
-        {/* 9-12 sn: Müdür kovalama / yakalama ve görev anı */}
-        <TransitionSeries.Sequence durationInFrames={98}>
+        {/* 9-12 sn: Müdürün kovalama / yakalama sahnesi ve görev yapma anları */}
+        <TransitionSeries.Sequence durationInFrames={99}>
           <SlideScene
             image="shots/shot_mudur.png"
             kicker="🚨 DİKKAT ET!"
@@ -232,12 +237,12 @@ export const HasanSukranReels: React.FC = () => {
         </TransitionSeries.Sequence>
 
         <TransitionSeries.Transition
-          presentation={wipe({ direction: 'from-right' })}
-          timing={linearTiming({ durationInFrames: 10 })}
+          presentation={wipe({ direction: 'from-bottom' })}
+          timing={smoothTransition}
         />
 
         {/* 12-15 sn: Geniş açı kapanış & çift 'n' ile link */}
-        <TransitionSeries.Sequence durationInFrames={98}>
+        <TransitionSeries.Sequence durationInFrames={102}>
           <SlideScene
             image="shots/shot_wide.png"
             kicker="🎮 HEMEN OYNA • MOBİL & PC"
