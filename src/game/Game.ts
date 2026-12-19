@@ -647,18 +647,30 @@ export class Game {
     this.player.update(0.016, this.input, this.world.collision, this.world.hideSpots, this.camera, false);
     this.env.update(this.player.pos);
 
-    // Optional clean camera-shot mode (?reelShot=1..4) for capturing promo visuals without HUD
+    // Optional clean camera-shot mode (?reelShot=1..5) for capturing promo visuals without HUD
     const reelShot = new URLSearchParams(window.location.search).get('reelShot');
     if (reelShot) {
       hudHost.style.display = 'none';
+      const nyTree = this.world.root.getObjectByName('newyear-tree');
+      if (nyTree) nyTree.visible = false;
       const shots: Record<string, { pos: [number, number, number]; look: [number, number, number]; fov?: number }> = {
-        '1': { pos: [-9.2, 4.0, 12.8], look: [-15.0, 4.4, -8.0], fov: 66 },
-        '2': { pos: [5.4, 2.3, -22.0], look: [0.6, 1.8, -28.8], fov: 64 },
-        '3': { pos: [14.8, 3.8, 17.8], look: [6.5, 1.2, 1.5], fov: 62 },
-        '4': { pos: [-12.2, 2.5, 34.2], look: [-19.8, 1.9, 27.6], fov: 58 },
+        '1': { pos: [-1.5, 4.1, 14.2], look: [-9.2, 4.4, -14.0], fov: 62 },
+        '2': { pos: [74.5, 3.2, 23.4], look: [86.8, 2.3, 17.5], fov: 60 },
+        '3': { pos: [80.2, 2.0, 16.5], look: [84.3, 1.5, 13.7], fov: 56 },
+        '4': { pos: [-8.6, 2.1, 1.6], look: [-9.6, 1.8, -11.5], fov: 62 },
+        '5': { pos: [21.5, 13.5, 29.0], look: [-6.0, 2.5, -6.5], fov: 64 },
       };
       const cfg = shots[reelShot] ?? shots['1'];
-      this.camera.fov = cfg.fov ?? 64;
+      if (reelShot === '3') {
+        this.marketDuo.poseEnesPromo();
+      } else if (reelShot === '4' && this.authorities[0]) {
+        const principal = this.authorities[0];
+        principal.pos.set(-9.5, 0, -4.4);
+        principal.model.root.position.set(-9.5, 0, -4.4);
+        principal.model.root.rotation.y = Math.PI;
+        principal.model.update(0.25, 5.2, {});
+      }
+      this.camera.fov = cfg.fov ?? 62;
       this.camera.updateProjectionMatrix();
       this.camera.position.set(...cfg.pos);
       this.camera.lookAt(...cfg.look);
@@ -674,7 +686,6 @@ export class Game {
         this.elapsed += dt;
         this.world.viewer.copy(this.camera.position);
         for (const up of this.world.updaters) up(this.elapsed, dt);
-        this.campusBots.update(dt, this.player.pos);
         this.composer.render();
       };
       shotLoop();

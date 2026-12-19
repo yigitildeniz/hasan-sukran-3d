@@ -877,6 +877,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     const tx = -17.2;
     const tz = -2.2;
     const treeGroup = new THREE.Group();
+    treeGroup.name = 'newyear-tree';
     treeGroup.position.set(tx, 0, tz);
 
     // Festive red base skirt & wooden trunk

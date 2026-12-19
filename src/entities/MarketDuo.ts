@@ -731,6 +731,22 @@ export class MarketDuo {
     mat.map = speechBubbleTexture(speaker, text, accent);
     mat.needsUpdate = true;
   }
+
+  /** Poses Enes Batur right in front of Zümra & Nisa for promo/Reels photography. */
+  poseEnesPromo(): void {
+    this.enesPhase = 'photo';
+    this.enesRoot.visible = true;
+    this.enesRoot.position.set(83.25, 0, 13.75);
+    this.enesRoot.rotation.y = -Math.PI / 2;
+    this.enesRightArm.rotation.x = -2.1;
+    this.enesBubble.position.set(83.25, 2.55, 13.75);
+    this.setBubbleText(this.enesBubble, 'Enes Batur', 'Selam arkadaşlar! Fotoğraf çekilelim! 📸', '#38bdf8');
+    this.enesBubble.visible = true;
+    this.nisaBubble.position.set(this.chairX, 2.45, this.chairZ2);
+    this.setBubbleText(this.nisaBubble, 'Nisa', 'Aha inanamıyorum! Enes Batur!!', '#e11d48');
+    this.nisaBubble.visible = true;
+    this.nisaThoughtSprite.visible = false;
+  }
 }
 
 function thoughtBubbleTexture(text: string): THREE.Texture {
