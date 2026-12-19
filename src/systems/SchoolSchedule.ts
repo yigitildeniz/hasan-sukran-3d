@@ -34,9 +34,12 @@ export interface CourseDef {
 export interface ScheduleSnapshot {
   dayName: string;
   timeText: string;
+  dayPhase: 'Sabah' | 'Öğle' | 'İkindi' | 'Akşam' | 'Gece';
   timeScale: number;
   period: number; // 1..7
   isRecess: boolean;
+  isSchoolHours: boolean;
+  eveningBusActive: boolean;
   course: CourseDef;
   teacher: TeacherDef;
   nextCourse: CourseDef;
@@ -366,8 +369,8 @@ const SLOT_MIN = LESSON_MIN + RECESS_MIN; // 50 min per period+recess
 const PERIODS_PER_DAY = 7;
 const DAY_END_MIN = START_MIN + PERIODS_PER_DAY * SLOT_MIN; // 14:20
 
-// At timeScale = 1.0: 1 real second = 1.15 game minutes (40 min lesson ~ 35s, 10 min recess ~ 9s? Let's make recess feel nice: 0.75 min/s => 40 min lesson ~ 53s, 10 min recess ~ 13s, or 1.0 min/s!)
-const BASE_MIN_PER_SEC = 0.85;
+// 1 real day cycle = 20 real minutes (1440 game minutes / 1200 real seconds = 1.2 min/s)
+const BASE_MIN_PER_SEC = 1.2;
 
 export const TIME_SCALES = [0.5, 1, 2, 4, 8] as const;
 
@@ -377,16 +380,18 @@ export interface ScheduleTick {
 }
 
 /**
- * Delta-driven school clock, 5-day timetable (all 14 courses), lesson/recess bell events
- * and adjustable time speed.
+ * Full 24-hour school & neighborhood clock (1 day = 20 real minutes at 1x).
+ * Can be driven either by Firebase shared `worldState` (multiplayer single truth)
+ * or local delta fallback.
  */
 export class SchoolSchedule {
   dayIndex = 0; // 0..4
-  minutesOfDay = START_MIN; // starts at 08:30 (MAT6 with Mihrican)
+  minutesOfDay = START_MIN; // 0..1440
   timeScale = 1;
 
   private lastPeriod = 0;
   private lastRecess = false;
+  private lastSchoolHours = true;
 
   cycleTimeScale(): number {
     const idx = TIME_SCALES.findIndex((s) => Math.abs(s - this.timeScale) < 0.01);
@@ -398,32 +403,49 @@ export class SchoolSchedule {
     this.timeScale = Math.max(0.25, Math.min(12, scale));
   }
 
-  /** Instantly jump to the next bell (lesson -> recess or recess -> next lesson) for quick testing. */
-  skipToNextBell(): ScheduleTick {
-    const offset = Math.max(0, this.minutesOfDay - START_MIN);
+  /** Sync directly from shared Firebase `worldState` clock so all players agree. */
+  syncExternal(dayIndex: number, minutesOfDay: number): ScheduleTick {
+    this.dayIndex = ((dayIndex % DAYS_TR.length) + DAYS_TR.length) % DAYS_TR.length;
+    this.minutesOfDay = ((minutesOfDay % 1440) + 1440) % 1440;
+    return this.detectTransition();
+  }
+
+  /** Compute how many minutes to jump to reach the next school bell (for shared worldState). */
+  minutesToNextBell(): number {
+    if (this.minutesOfDay < START_MIN) {
+      return START_MIN - this.minutesOfDay + 0.2;
+    }
+    if (this.minutesOfDay >= DAY_END_MIN) {
+      return 1440 - this.minutesOfDay + START_MIN + 0.2;
+    }
+    const offset = this.minutesOfDay - START_MIN;
     const slotIdx = Math.floor(offset / SLOT_MIN);
     const inSlot = offset % SLOT_MIN;
-
     if (inSlot < LESSON_MIN) {
-      // Jump straight to recess bell!
-      this.minutesOfDay = START_MIN + slotIdx * SLOT_MIN + LESSON_MIN + 0.1;
-    } else {
-      // Jump straight to next period lesson bell!
-      const nextSlot = slotIdx + 1;
-      if (nextSlot >= PERIODS_PER_DAY) {
-        this.dayIndex = (this.dayIndex + 1) % DAYS_TR.length;
-        this.minutesOfDay = START_MIN + 0.1;
-      } else {
-        this.minutesOfDay = START_MIN + nextSlot * SLOT_MIN + 0.1;
-      }
+      return LESSON_MIN - inSlot + 0.2;
+    }
+    const nextSlot = slotIdx + 1;
+    if (nextSlot >= PERIODS_PER_DAY) {
+      return DAY_END_MIN - this.minutesOfDay + 0.2;
+    }
+    return SLOT_MIN - inSlot + 0.2;
+  }
+
+  /** Instantly jump to the next bell (lesson -> recess or recess -> next lesson) for quick testing. */
+  skipToNextBell(): ScheduleTick {
+    const delta = this.minutesToNextBell();
+    this.minutesOfDay += delta;
+    if (this.minutesOfDay >= 1440) {
+      this.minutesOfDay -= 1440;
+      this.dayIndex = (this.dayIndex + 1) % DAYS_TR.length;
     }
     return this.detectTransition();
   }
 
   update(dt: number): ScheduleTick {
     this.minutesOfDay += dt * BASE_MIN_PER_SEC * this.timeScale;
-    if (this.minutesOfDay >= DAY_END_MIN) {
-      this.minutesOfDay = START_MIN;
+    if (this.minutesOfDay >= 1440) {
+      this.minutesOfDay -= 1440;
       this.dayIndex = (this.dayIndex + 1) % DAYS_TR.length;
     }
     return this.detectTransition();
@@ -431,21 +453,30 @@ export class SchoolSchedule {
 
   private detectTransition(): ScheduleTick {
     const snap = this.snapshot();
-    const changed = snap.period !== this.lastPeriod || snap.isRecess !== this.lastRecess;
+    const changed =
+      snap.period !== this.lastPeriod ||
+      snap.isRecess !== this.lastRecess ||
+      snap.isSchoolHours !== this.lastSchoolHours;
     let bellRang: 'recess' | 'lesson' | null = null;
     if (changed) {
-      bellRang = snap.isRecess ? 'recess' : 'lesson';
+      if (snap.isSchoolHours) {
+        bellRang = snap.isRecess ? 'recess' : 'lesson';
+      } else if (this.lastSchoolHours) {
+        bellRang = 'recess'; // dismissal bell!
+      }
       this.lastPeriod = snap.period;
       this.lastRecess = snap.isRecess;
+      this.lastSchoolHours = snap.isSchoolHours;
     }
     return { bellRang, changed };
   }
 
   snapshot(): ScheduleSnapshot {
+    const isSchoolHours = this.minutesOfDay >= START_MIN && this.minutesOfDay < DAY_END_MIN;
     const offset = Math.max(0, this.minutesOfDay - START_MIN);
     const slotIdx = Math.min(PERIODS_PER_DAY - 1, Math.floor(offset / SLOT_MIN));
     const inSlot = offset - slotIdx * SLOT_MIN;
-    const isRecess = inSlot >= LESSON_MIN;
+    const isRecess = !isSchoolHours || inSlot >= LESSON_MIN;
 
     const dayPlan = TIMETABLE[this.dayIndex];
     const code = dayPlan[slotIdx];
@@ -458,17 +489,31 @@ export class SchoolSchedule {
     const nextCourse = COURSES[nextCode] ?? COURSES.MAT6;
     const teacher = TEACHERS[course.teacherId];
 
-    const totalMin = Math.floor(this.minutesOfDay);
+    const totalMin = Math.floor(this.minutesOfDay) % 1440;
     const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
     const mm = String(totalMin % 60).padStart(2, '0');
-    const minutesLeft = Math.max(1, Math.ceil(isRecess ? SLOT_MIN - inSlot : LESSON_MIN - inSlot));
+    const minutesLeft = isSchoolHours
+      ? Math.max(1, Math.ceil(isRecess ? SLOT_MIN - inSlot : LESSON_MIN - inSlot))
+      : 0;
+
+    let dayPhase: ScheduleSnapshot['dayPhase'] = 'Öğle';
+    if (this.minutesOfDay >= 360 && this.minutesOfDay < 630) dayPhase = 'Sabah';
+    else if (this.minutesOfDay >= 630 && this.minutesOfDay < 930) dayPhase = 'Öğle';
+    else if (this.minutesOfDay >= 930 && this.minutesOfDay < 1110) dayPhase = 'İkindi';
+    else if (this.minutesOfDay >= 1110 && this.minutesOfDay < 1230) dayPhase = 'Akşam';
+    else dayPhase = 'Gece';
+
+    const eveningBusActive = this.minutesOfDay >= 16 * 60 && this.minutesOfDay < 20 * 60;
 
     return {
       dayName: DAYS_TR[this.dayIndex],
       timeText: `${hh}:${mm}`,
+      dayPhase,
       timeScale: this.timeScale,
       period: slotIdx + 1,
       isRecess,
+      isSchoolHours,
+      eveningBusActive,
       course,
       teacher,
       nextCourse,

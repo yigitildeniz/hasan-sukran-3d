@@ -414,8 +414,12 @@ export class MultiplayerSystem {
     const entry = this.remotes.get(id);
     if (!entry) return;
     this.root.remove(entry.model.root);
-    (entry.tag.material as THREE.SpriteMaterial).map?.dispose();
-    (entry.chatBubble.material as THREE.SpriteMaterial).map?.dispose();
+    const tagMat = entry.tag.material as THREE.SpriteMaterial;
+    tagMat.map?.dispose();
+    tagMat.dispose();
+    const chatMat = entry.chatBubble.material as THREE.SpriteMaterial;
+    chatMat.map?.dispose();
+    chatMat.dispose();
     this.remotes.delete(id);
     this.emitOnlineCount();
   }

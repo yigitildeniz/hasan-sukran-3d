@@ -14,6 +14,7 @@ import { StreetLifeSystem } from '../systems/StreetLife';
 import { WeatherSystem } from '../systems/WeatherSystem';
 import { EmergencyServices } from '../systems/EmergencyServices';
 import { MultiplayerSystem } from '../systems/Multiplayer';
+import { WorldStateSync } from '../systems/WorldStateSync';
 import { SoundEngine } from '../systems/Audio';
 import { progressService } from '../services/firebase';
 import { Environment } from '../world/Environment';
@@ -38,6 +39,8 @@ import { ModMenu } from '../ui/ModMenu';
 import { ChessGameModal } from '../ui/ChessGame';
 import { KantinMenuModal } from '../ui/KantinMenu';
 import { KomageneMenuModal } from '../ui/KomageneMenu';
+import { PideMenuModal } from '../ui/PideMenu';
+import { ElevatorModal } from '../ui/ElevatorModal';
 import { FullMapModal } from '../ui/FullMap';
 import { ChatUI } from '../ui/ChatUI';
 import { TouchControls } from '../ui/TouchControls';
@@ -71,6 +74,7 @@ export class Game {
   private weather: WeatherSystem;
   private emergency: EmergencyServices;
   private multiplayer: MultiplayerSystem;
+  private worldState: WorldStateSync;
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
@@ -81,6 +85,8 @@ export class Game {
   private chessModal: ChessGameModal;
   private kantinMenu: KantinMenuModal;
   private komageneMenu: KomageneMenuModal;
+  private pideMenu: PideMenuModal;
+  private elevatorModal: ElevatorModal;
   private fullMap: FullMapModal;
   private chatUI: ChatUI;
   private touchControls: TouchControls;
@@ -92,6 +98,7 @@ export class Game {
   private startedOnce = false;
   private thirdPersonVehicle = false;
   private detentionLockTimer = 0;
+  private trafficHitCooldown = 0;
   private highScore = 0;
   private rafId = 0;
 
@@ -254,11 +261,46 @@ export class Game {
         },
         this.scene,
       ),
+      new FriendlyNPC(
+        {
+          id: 'hatice_abla',
+          name: 'Hatice Abla',
+          role: 'Has Atakent Pide Kebab • [E]',
+          color: '#f59e0b',
+          modelKey: 'hatice_abla',
+          look: LOOKS.haticeAbla,
+          pos: this.atakentSpots.commercial.pideKebab.staffPos.clone(),
+          heading: Math.PI / 2,
+        },
+        this.scene,
+      ),
     ];
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.classroom6H = new Classroom6H(this.scene);
-    this.campusBots = new CampusBots(this.scene, this.world.collision);
+    this.campusBots = new CampusBots(this.scene, {
+      onBusArrived: () => {
+        this.audio.schoolBell();
+        this.hud.showToast(
+          '🚌 Akşam Okul Servisi Geldi!',
+          'Kerem Ömer okul önünde ön koltuğu kapmaya çalışıyor — [E] ile servise binebilirsin!',
+          'gold',
+          4.8,
+        );
+      },
+      onEnesEventStart: () => {
+        this.audio.schoolBell();
+        this.hud.showToast(
+          '⭐ SÜRPRİZ! Enes Batur Okula Geldi!',
+          'Herkes okul bahçesine toplanıyor — yanına gidip [E] ile fotoğraf çekil!',
+          'green',
+          5.5,
+        );
+      },
+      onEnesEventEnd: () => {
+        this.hud.showToast('Enes Batur Okuldan Ayrıldı', 'Bir sonraki sürpriz ziyarette görüşmek üzere!', 'gold', 3.2);
+      },
+    });
     this.football = new Football(this.scene, this.schoolSpots.footballCenter);
     this.syncScheduleVisuals(this.schedule.snapshot());
     this.streetCats = new StreetCats(this.scene);
@@ -474,6 +516,77 @@ export class Game {
       },
     });
 
+    this.pideMenu = new PideMenuModal(hudHost, {
+      getBalance: () => this.shops.money,
+      getScore: () => this.missions.score,
+      onToggleOpen: (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+      onPurchase: (item) => {
+        if (this.shops.money < item.price) {
+          this.audio.interact();
+          return {
+            ok: false,
+            message: `Hatice Abla: "Kuzum ${item.name} için ${item.price} TL gerekiyor (Cüzdan: ₺${this.shops.money})."`,
+          };
+        }
+        this.shops.addMoney(-item.price);
+        this.player.stamina = Math.min(
+          CONFIG.player.staminaMax,
+          this.player.stamina + (item.energyPct / 100) * CONFIG.player.staminaMax,
+        );
+        this.missions.score += item.scoreBonus;
+        this.audio.pickup();
+        this.persistProgress();
+        return {
+          ok: true,
+          message: `Hatice Abla: "Afiyet olsun! ${item.icon} ${item.name} hazır!" (-₺${item.price} · +%${item.energyPct} Enerji · +${item.scoreBonus} Puan)`,
+        };
+      },
+    });
+
+    this.elevatorModal = new ElevatorModal(hudHost, {
+      getCurrentFloor: () => (this.player.pos.y > 6.2 ? 3 : this.player.pos.y > 2.8 ? 2 : 1),
+      onSelectFloor: (floor) => {
+        const dest = this.schoolSpots.elevatorSpots[floor - 1];
+        if (!dest) return;
+        this.player.teleport(dest, 0);
+        this.audio.elevatorDing();
+        const desc =
+          floor === 1
+            ? '1. Kat (Zemin / Kantin & 6. Sınıflar)'
+            : floor === 2
+              ? '2. Kat (7. Sınıflar: 7-A..7-E)'
+              : '3. Kat (8. Sınıflar: 8-A..8-E)';
+        this.hud.showToast(`🛗 ${floor}. Kata Geldin`, desc, 'green', 2.8);
+      },
+      onToggleOpen: (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+    });
+
     this.fullMap = new FullMapModal(hudHost, this.world.map, (open) => {
       if (open) {
         if (document.pointerLockElement) document.exitPointerLock();
@@ -497,24 +610,15 @@ export class Game {
         this.chatUI?.setOnlineCount(count);
       },
     });
+    this.worldState = new WorldStateSync(this.multiplayer.selfId, (remoteWeather) => {
+      this.weather.setWeather(remoteWeather);
+    });
     this.chatUI = new ChatUI(hudHost, {
       initialName: this.multiplayer.getPlayerName(),
       onSend: (text) => {
         if (this.multiplayer.sendChat(text)) {
           this.audio.interact();
         }
-      },
-      onRename: (name) => {
-        const next = this.multiplayer.setPlayerName(name);
-        const claimed = this.classroom6G.claimStudentByName(next);
-        if (claimed) {
-          this.player.setLook(claimed.look);
-          this.schoolSpots.desk6G.copy(claimed.seatPos);
-          this.hud.showToast(`✨ ${claimed.name} Oldun!`, `6-G sıran (${claimed.colLabel}) güncellendi.`, 'green', 3.0);
-        } else {
-          this.hud.showToast('👤 Oyuncu Adı', `Yeni adın: ${next}`, 'green', 2.4);
-        }
-        return next;
       },
       onToggleOpen: (open) => {
         if (open) {
@@ -572,11 +676,13 @@ export class Game {
           this.hud.showToast('Zaman Hızı', `${scale}x olarak ayarlandı`, 'gold', 1.8);
         },
         onSkipNextBell: () => {
-          const tick = this.schedule.skipToNextBell();
-          this.handleScheduleTick(tick);
+          this.worldState.shiftMinutes(this.schedule.minutesToNextBell());
+          const c = this.worldState.getClock();
+          this.handleScheduleTick(this.schedule.syncExternal(c.dayIndex, c.minutesOfDay));
         },
         onWeatherChange: (kind) => {
           const w = this.weather.setWeather(kind);
+          this.worldState.setWeather(kind);
           this.hud.showToast(`Hava Durumu: ${w.icon} ${w.label}`, '', 'gold', 1.8);
         },
         onTeleport: (id) => this.teleportToPreset(id),
@@ -626,6 +732,8 @@ export class Game {
         this.chessModal.open ||
         this.kantinMenu.open ||
         this.komageneMenu.open ||
+        this.pideMenu.open ||
+        this.elevatorModal.open ||
         this.fullMap.open ||
         this.chatUI.open
       ) {
@@ -677,7 +785,7 @@ export class Game {
       this.player.pos.set(...cfg.pos);
       this.env.update(this.player.pos);
       this.classroom6G.update(0.016, this.player.pos);
-      this.campusBots.update(0.016, this.player.pos);
+      this.campusBots.update(0.016, this.player.pos, false, false);
       this.football.update(0.016, this.player.pos, new THREE.Vector3(), 0, false, this.world.collision);
       this.composer.render();
       const shotLoop = () => {
@@ -989,8 +1097,28 @@ export class Game {
                 } else {
                   const botReply = this.campusBots.tryInteract(this.player.pos, !!this.player.vehicle);
                   if (botReply) {
-                    this.audio.interact();
-                    this.hud.showToast(botReply.speaker, `"${botReply.line}"`, 'gold', 4.4);
+                    if (botReply.kind === 'board_bus') {
+                      this.audio.vehicleEnter('car');
+                      this.player.sitAt(botReply.seatPos, botReply.yaw);
+                      this.hud.showToast(
+                        '🚌 Akşam Okul Servisine Bindin!',
+                        'Kerem Ömer en ön koltukta! İnme: WASD veya Space.',
+                        'green',
+                        4.0,
+                      );
+                    } else if (botReply.kind === 'enes_selfie') {
+                      this.audio.cameraShutter();
+                      this.missions.score += 100;
+                      this.persistProgress();
+                      this.hud.triggerPhotoMemory(
+                        '📸 Enes Batur ile Hatıra!',
+                        'Okul bahçesindeki sürpriz buluşmada fotoğraf çektirdin! (+100 Puan)',
+                      );
+                      this.hud.showToast('⭐ Enes Batur Etkinliği!', '+100 Puan kazandın!', 'green', 3.6);
+                    } else {
+                      this.audio.interact();
+                      this.hud.showToast(botReply.speaker, `"${botReply.line}"`, 'gold', 4.4);
+                    }
                   } else if (
                     !this.player.vehicle &&
                     Math.hypot(
@@ -1027,6 +1155,12 @@ export class Game {
                       this.hud.showToast('⚽ Futbol Topu', 'Top santraya çağrıldı!', 'green', 2.2);
                     } else if (
                       !this.player.vehicle &&
+                      this.isNearElevator(this.player.pos)
+                    ) {
+                      this.audio.interact();
+                      this.elevatorModal.setOpen(true);
+                    } else if (
+                      !this.player.vehicle &&
                       Math.hypot(
                         this.player.pos.x - this.schoolSpots.kantin.x,
                         this.player.pos.z - this.schoolSpots.kantin.z,
@@ -1043,6 +1177,15 @@ export class Game {
                     ) {
                       this.audio.interact();
                       this.komageneMenu.setOpen(true);
+                    } else if (
+                      !this.player.vehicle &&
+                      Math.hypot(
+                        this.player.pos.x - this.atakentSpots.commercial.pideKebab.counterSpot.x,
+                        this.player.pos.z - this.atakentSpots.commercial.pideKebab.counterSpot.z,
+                      ) <= 3.4
+                    ) {
+                      this.audio.interact();
+                      this.pideMenu.setOpen(true);
                     } else if (
                       !this.player.vehicle &&
                       Math.hypot(
@@ -1165,8 +1308,10 @@ export class Game {
           this.audio.setSkid(0);
         }
 
-        // Advance school clock & bell events (lessons / recess)
-        this.handleScheduleTick(this.schedule.update(dt));
+        // Shared deterministic 24-hour clock (1 day = 20 real minutes) & daylight cycle via Firebase worldState
+        const sharedClock = this.worldState.getClock();
+        this.handleScheduleTick(this.schedule.syncExternal(sharedClock.dayIndex, sharedClock.minutesOfDay));
+        this.env.setTimeOfDay(sharedClock.minutesOfDay);
 
         // Zone & infractions
         const zone = this.currentZone();
@@ -1192,7 +1337,19 @@ export class Game {
         let chasers = 0;
         let caughtBy: AuthorityNPC | null = null;
 
-        for (const npc of this.authorities) {
+        const syncedPrincipal = this.worldState.getSyncedPrincipal();
+        for (let aIdx = 0; aIdx < this.authorities.length; aIdx++) {
+          const npc = this.authorities[aIdx];
+          if (aIdx === 0 && syncedPrincipal) {
+            // Non-host clients smoothly follow the host's Principal pose so everyone sees the same Principal!
+            npc.pos.x += (syncedPrincipal.x - npc.pos.x) * Math.min(1, dt * 8);
+            npc.pos.y += (syncedPrincipal.y - npc.pos.y) * Math.min(1, dt * 8);
+            npc.pos.z += (syncedPrincipal.z - npc.pos.z) * Math.min(1, dt * 8);
+            npc.model.root.position.copy(npc.pos);
+            npc.model.root.rotation.y = syncedPrincipal.yaw;
+            npc.model.update(dt, syncedPrincipal.state === 'chase' ? 4.8 : 2.1, {});
+            continue;
+          }
           const res = npc.update(
             dt,
             {
@@ -1217,6 +1374,16 @@ export class Game {
           }
           if (res.caught) caughtBy = npc;
         }
+        if (this.authorities[0]) {
+          const pNpc = this.authorities[0];
+          this.worldState.updateHost(dt, {
+            x: pNpc.pos.x,
+            y: pNpc.pos.y,
+            z: pNpc.pos.z,
+            yaw: pNpc.model.root.rotation.y,
+            state: pNpc.state,
+          });
+        }
 
         if (chasers >= 2 && this.heat.stars < 3) {
           this.heat.addHeat(3, 'Disiplin Alarmı!');
@@ -1237,7 +1404,7 @@ export class Game {
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
         this.classroom6H.update(dt, this.player.pos);
-        this.campusBots.update(dt, this.player.pos);
+        this.campusBots.update(dt, this.player.pos, sharedClock.eveningBusActive, sharedClock.enesEventActive);
         this.football.update(
           dt,
           this.player.pos,
@@ -1255,22 +1422,60 @@ export class Game {
         );
         this.streetCats.update(dt, this.player.pos, () => this.audio.meow());
         this.streetLife.update(dt, this.player.pos);
-        // Check player/vehicle collision with street pedestrians -> ragdoll launch + Turkish shout + police intervention!
-        const pvx = this.player.vehicle ? -Math.sin(this.player.vehicle.heading) * this.player.vehicle.speed : this.player.vel.x;
-        const pvz = this.player.vehicle ? -Math.cos(this.player.vehicle.heading) * this.player.vehicle.speed : this.player.vel.z;
-        const pedHit = this.streetLife.checkPedestrianHit(this.player.pos, pvx, pvz, !!this.player.vehicle);
-        if (pedHit) {
-          this.audio.crash(6);
-          this.hud.showToast(`${pedHit.name}: "${pedHit.shout}"`, 'Yayaya çarptın! Dikkatli ol!', 'red', 3.4);
-          const polDist = Math.min(
-            Math.hypot(this.player.pos.x - this.emergency.spots.policeOfficer.x, this.player.pos.z - this.emergency.spots.policeOfficer.z),
-            Math.hypot(this.player.pos.x - this.emergency.policeCarPosition.x, this.player.pos.z - this.emergency.policeCarPosition.z),
-          );
-          if (polDist < 110) {
-            this.emergency.startCarTheftChase();
-            this.heat.addHeat(2, 'Yayaya Çarptın! Polis Peşinde!');
-            this.audio.policeSiren();
-            this.hud.showToast('🚨 Polis Müdahalesi!', 'Polis yayaya çarptığını gördü, sirenle peşine düştü!', 'red', 3.6);
+        // Non-lethal gentle body separation from human NPCs (never kills, knocks out, or darkens screen!)
+        if (!this.player.vehicle) {
+          for (const f of this.friendlies) {
+            if (Math.abs(this.player.pos.y - f.pos.y) > 1.2) continue;
+            const dx = this.player.pos.x - f.pos.x;
+            const dz = this.player.pos.z - f.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.001 && d < 0.68) {
+              const push = 0.68 - d;
+              this.player.pos.x += (dx / d) * push;
+              this.player.pos.z += (dz / d) * push;
+            }
+          }
+          this.campusBots.separatePlayerFromBots(this.player.pos);
+          this.streetLife.separatePlayerFromPedestrians(this.player.pos);
+        }
+
+        // Only MOVING vehicles on the road can knock down the player on foot (never human NPCs!)
+        if (this.trafficHitCooldown > 0) this.trafficHitCooldown -= dt;
+        if (!this.player.vehicle && this.trafficHitCooldown <= 0) {
+          const hitByVehicle = this.streetLife.checkMovingTrafficHitPlayer(this.player.pos);
+          if (hitByVehicle) {
+            this.trafficHitCooldown = 3.0;
+            this.audio.crash(8);
+            this.player.addShake(0.75);
+            const safeZ = this.player.pos.z < 35 ? 27.6 : 42.2;
+            this.player.teleport(new THREE.Vector3(this.player.pos.x, 0, safeZ));
+            this.hud.showToast(
+              `💥 ${hitByVehicle} Çarptı!`,
+              'Yola çıkarken hareketli araçlara dikkat et — kaldırıma alındın!',
+              'red',
+              3.4,
+            );
+          }
+        }
+
+        // Check VEHICLE collision with street pedestrians -> ragdoll launch + Turkish shout + police intervention!
+        if (this.player.vehicle) {
+          const pvx = -Math.sin(this.player.vehicle.heading) * this.player.vehicle.speed;
+          const pvz = -Math.cos(this.player.vehicle.heading) * this.player.vehicle.speed;
+          const pedHit = this.streetLife.checkPedestrianHit(this.player.pos, pvx, pvz, true);
+          if (pedHit) {
+            this.audio.crash(6);
+            this.hud.showToast(`${pedHit.name}: "${pedHit.shout}"`, 'Yayaya çarptın! Dikkatli ol!', 'red', 3.4);
+            const polDist = Math.min(
+              Math.hypot(this.player.pos.x - this.emergency.spots.policeOfficer.x, this.player.pos.z - this.emergency.spots.policeOfficer.z),
+              Math.hypot(this.player.pos.x - this.emergency.policeCarPosition.x, this.player.pos.z - this.emergency.policeCarPosition.z),
+            );
+            if (polDist < 110) {
+              this.emergency.startCarTheftChase();
+              this.heat.addHeat(2, 'Yayaya Çarptın! Polis Peşinde!');
+              this.audio.policeSiren();
+              this.hud.showToast('🚨 Polis Müdahalesi!', 'Polis yayaya çarptığını gördü, sirenle peşine düştü!', 'red', 3.6);
+            }
           }
         }
         this.emergency.update(dt, this.player.pos, () => this.audio.policeSiren());
@@ -1292,7 +1497,7 @@ export class Game {
     const zone = this.currentZone();
     const indoors =
       !!zone &&
-      ['corridor', '6g', '6h', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'camii'].includes(
+      ['corridor', '6g', '6h', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii'].includes(
         zone.id,
       );
     this.weather.update(dt, this.player.pos, indoors);
@@ -1336,12 +1541,14 @@ export class Game {
     const kantinPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle
         ? null
-        : Math.hypot(
-              this.player.pos.x - this.schoolSpots.kantin.x,
-              this.player.pos.z - this.schoolSpots.kantin.z,
-            ) <= 3.6
-          ? 'Sadık Abi ile Konuş & Kantin Menüsü'
-          : null;
+        : this.isNearElevator(this.player.pos)
+          ? '🛗 Okul Asansörü — Kat Seç (1. / 2. / 3. Kat)'
+          : Math.hypot(
+                this.player.pos.x - this.schoolSpots.kantin.x,
+                this.player.pos.z - this.schoolSpots.kantin.z,
+              ) <= 3.6
+            ? 'Sadık Abi ile Konuş & Kantin Menüsü'
+            : null;
     const komagenePrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || this.player.vehicle
         ? null
@@ -1350,7 +1557,12 @@ export class Game {
               this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
             ) <= 3.2
           ? 'Komagene Etsiz Çiğ Köfte Menüsü'
-          : null;
+          : Math.hypot(
+                this.player.pos.x - this.atakentSpots.commercial.pideKebab.counterSpot.x,
+                this.player.pos.z - this.atakentSpots.commercial.pideKebab.counterSpot.z,
+              ) <= 3.4
+            ? 'Hatice Abla — Has Atakent Pide Kebab Menüsü'
+            : null;
     const chessPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || kantinPrompt || komagenePrompt || this.player.vehicle
         ? null
@@ -1392,12 +1604,16 @@ export class Game {
         !this.chessModal.open &&
         !this.kantinMenu.open &&
         !this.komageneMenu.open &&
+        !this.pideMenu.open &&
+        !this.elevatorModal.open &&
         !this.fullMap.open &&
         !this.chatUI.open,
       inVehicle: !!this.player.vehicle,
       hasInteract: !!interactPrompt,
       hasVehicle: !!nearV || !!nearTraffic,
       hasConsume: !!consumePrompt,
+      crouching: this.player.crouching,
+      sprinting: this.player.sprinting,
     });
     const missionHud = this.missions.hudState();
     this.fullMap.render({
@@ -1439,8 +1655,15 @@ export class Game {
     this.composer.render();
   }
 
+  private isNearElevator(p: THREE.Vector3): boolean {
+    return this.schoolSpots.elevatorSpots.some(
+      (s) => Math.hypot(p.x - s.x, p.z - s.z) <= 2.4 && Math.abs(p.y - s.y) < 1.3,
+    );
+  }
+
   dispose(): void {
     cancelAnimationFrame(this.rafId);
+    this.worldState.dispose();
     this.multiplayer.dispose();
     this.modMenu.dispose();
     this.renderer.dispose();

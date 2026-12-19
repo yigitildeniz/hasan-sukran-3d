@@ -569,8 +569,8 @@ export class StreetLifeSystem {
   }
 
   /**
-   * Checks if the player (in vehicle or running fast on foot) collides with any street pedestrian.
-   * Launches the pedestrian into the air / knocks them down with tumble physics and returns their Turkish shout.
+   * Checks if the player IN A MOVING VEHICLE collides with any street pedestrian.
+   * On-foot player collisions with humans/NPCs NEVER knock down or hurt anyone.
    */
   checkPedestrianHit(
     playerPos: THREE.Vector3,
@@ -578,10 +578,10 @@ export class StreetLifeSystem {
     velZ: number,
     inVehicle: boolean,
   ): { name: string; shout: string } | null {
+    if (!inVehicle) return null;
     const spd = Math.hypot(velX, velZ);
-    const minSpd = inVehicle ? 1.4 : 4.6;
-    if (spd < minSpd) return null;
-    const hitR = inVehicle ? 1.85 : 0.95;
+    if (spd < 1.8) return null;
+    const hitR = 1.85;
 
     for (const p of this.pedestrians) {
       if (p.ragdollTimer > 0) continue;
@@ -591,15 +591,49 @@ export class StreetLifeSystem {
       if (d < hitR) {
         const nx = d > 0.01 ? dx / d : velX / Math.max(0.1, spd);
         const nz = d > 0.01 ? dz / d : velZ / Math.max(0.1, spd);
-        const launch = inVehicle ? Math.min(13, 5.8 + spd * 0.52) : 4.2;
+        const launch = Math.min(13, 5.8 + spd * 0.52);
         p.ragdollTimer = 3.8;
         p.vx = nx * launch + velX * 0.25;
         p.vz = nz * launch + velZ * 0.25;
-        p.vy = inVehicle ? Math.min(9.5, 5.2 + spd * 0.28) : 3.4;
-        p.spinX = (Math.random() > 0.5 ? 1 : -1) * (inVehicle ? 7.5 : 4.5);
+        p.vy = Math.min(9.5, 5.2 + spd * 0.28);
+        p.spinX = (Math.random() > 0.5 ? 1 : -1) * 7.5;
         p.spinZ = (Math.random() - 0.5) * 6.0;
         const shout = PED_HIT_SHOUTS[Math.floor(Math.random() * PED_HIT_SHOUTS.length)];
         return { name: p.name, shout };
+      }
+    }
+    return null;
+  }
+
+  /** Gentle non-lethal push-out when walking into street pedestrians on foot. */
+  separatePlayerFromPedestrians(playerPos: THREE.Vector3): void {
+    const minR = 0.72;
+    for (const p of this.pedestrians) {
+      if (p.ragdollTimer > 0 || Math.abs(playerPos.y - p.pos.y) > 1.2) continue;
+      const dx = playerPos.x - p.pos.x;
+      const dz = playerPos.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.001 && d < minR) {
+        const push = minR - d;
+        playerPos.x += (dx / d) * push;
+        playerPos.z += (dz / d) * push;
+      }
+    }
+  }
+
+  /**
+   * Checks if a MOVING traffic vehicle (car / motorcycle) hits the player on foot.
+   * Returns the vehicle name if struck, or null otherwise.
+   */
+  checkMovingTrafficHitPlayer(playerPos: THREE.Vector3): string | null {
+    if (playerPos.y > 1.2) return null;
+    for (const a of this.traffic) {
+      if (a.speed < 2.2) continue;
+      const vx = a.axis === 'x' ? a.posAlong : a.laneCoord;
+      const vz = a.axis === 'x' ? a.laneCoord : a.posAlong;
+      const hitR = a.kind === 'car' ? 1.55 : 0.9;
+      if (Math.hypot(playerPos.x - vx, playerPos.z - vz) < hitR) {
+        return a.label;
       }
     }
     return null;

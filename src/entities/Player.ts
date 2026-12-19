@@ -190,19 +190,24 @@ export class Player {
 
     const fwdInput = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
     const sideInput = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-    const moving = fwdInput !== 0 || sideInput !== 0;
+    const moving = Math.hypot(fwdInput, sideInput) > 0.08;
 
-    if (input.wasPressed('KeyC') || input.wasPressed('ControlLeft')) {
+    if (input.wasPressed('KeyC') || input.wasPressed('ControlLeft') || input.wasPressed('ControlRight')) {
       this.crouching = !this.crouching;
+      if (this.crouching) this.sprinting = false;
     }
 
-    const wantsSprint = (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) && fwdInput > 0 && !this.crouching;
-    if (wantsSprint && this.stamina > 2) {
+    const shiftHeld = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+    if (shiftHeld && moving && this.crouching) {
+      this.crouching = false;
+    }
+    const wantsSprint = shiftHeld && moving && !this.crouching;
+    if (wantsSprint && this.stamina > 1.5) {
       this.sprinting = true;
       this.stamina = Math.max(0, this.stamina - CONFIG.player.staminaDrain * dt);
     } else {
       this.sprinting = false;
-      const regen = moving ? CONFIG.player.staminaRegen * 0.65 : CONFIG.player.staminaRegen;
+      const regen = moving ? CONFIG.player.staminaRegen * 0.7 : CONFIG.player.staminaRegen;
       this.stamina = Math.min(CONFIG.player.staminaMax, this.stamina + regen * dt);
     }
 

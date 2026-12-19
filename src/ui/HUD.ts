@@ -76,6 +76,8 @@ export class HUD {
   private nameEntryBoxEl: HTMLElement;
   private nameEntryInputEl: HTMLInputElement;
   private nameEntryErrEl: HTMLElement;
+  private lockedNameBadgeEl: HTMLElement;
+  private lockedName: string | null = null;
   private detentionEl: HTMLElement;
   private detentionSubEl: HTMLElement;
   private muteBtnEl: HTMLButtonElement;
@@ -236,8 +238,9 @@ export class HUD {
             <div><span class="keycap">V</span> Araç Kamerası (1./3. Şahıs)</div>
             <div><span class="keycap">Esc</span> Duraklat</div>
           </div>
+          <div class="locked-name-badge" hidden></div>
           <div class="name-entry-box">
-            <label class="name-entry-label" for="player-name-input">👤 Oyuncu Adın (Zorunlu)</label>
+            <label class="name-entry-label" for="player-name-input">👤 Oyuncu Adın (Tek Seferlik ve Kilitli)</label>
             <input
               id="player-name-input"
               class="name-entry-input"
@@ -246,7 +249,7 @@ export class HUD {
               autocomplete="off"
               placeholder="Adını yaz (ör. Lena, Sefa, Emir, Zümra...)"
             />
-            <div class="name-entry-hint">6-G sınıfındaki bir öğrencinin adını yazarsan o karaktere dönüşür ve kendi sırasına oturursun!</div>
+            <div class="name-entry-hint">Adın bir kez kaydedilip kilitlenir. 6-G’den bir isim girersen o karaktere dönüşür ve sırasına oturursun!</div>
             <div class="name-entry-err"></div>
           </div>
           <button class="play-btn" type="button" disabled>OYUNA BAŞLA</button>
@@ -291,6 +294,7 @@ export class HUD {
     this.nameEntryBoxEl = container.querySelector('.name-entry-box')!;
     this.nameEntryInputEl = container.querySelector('.name-entry-input')!;
     this.nameEntryErrEl = container.querySelector('.name-entry-err')!;
+    this.lockedNameBadgeEl = container.querySelector('.locked-name-badge')!;
     this.detentionEl = container.querySelector('.detention-banner')!;
     this.detentionSubEl = container.querySelector('.detention-sub')!;
     this.muteBtnEl = container.querySelector('.mute-btn')!;
@@ -304,7 +308,28 @@ export class HUD {
     this.schedTeacherEl = container.querySelector('.schedule-teacher')!;
     this.weatherPillEl = container.querySelector('.weather-pill')!;
 
+    const LOCKED_NAME_KEY = 'hasan_sukran_locked_name_v1';
+    try {
+      const saved = localStorage.getItem(LOCKED_NAME_KEY)?.trim();
+      if (saved && saved.length >= 1) {
+        this.lockedName = saved.slice(0, 24);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    if (this.lockedName) {
+      this.nameEntryBoxEl.hidden = true;
+      this.lockedNameBadgeEl.hidden = false;
+      this.lockedNameBadgeEl.textContent = `🔒 Kayıtlı Karakterin: ${this.lockedName}`;
+      this.playBtnEl.disabled = false;
+    }
+
     const syncNameState = () => {
+      if (this.lockedName) {
+        this.playBtnEl.disabled = false;
+        return;
+      }
       const val = this.nameEntryInputEl.value.trim();
       const ok = val.length >= 1;
       if (!this.nameEntryBoxEl.hidden) {
@@ -313,12 +338,25 @@ export class HUD {
       if (ok) this.nameEntryErrEl.textContent = '';
     };
     const submitPlay = () => {
-      const val = this.nameEntryInputEl.value.trim();
+      if (this.lockedName) {
+        onPlayClick(this.lockedName);
+        return;
+      }
+      const val = this.nameEntryInputEl.value.trim().slice(0, 24);
       if (!this.nameEntryBoxEl.hidden && val.length < 1) {
         this.nameEntryErrEl.textContent = 'Oyuna başlamak için lütfen bir isim gir!';
         this.nameEntryInputEl.focus();
         return;
       }
+      this.lockedName = val;
+      try {
+        localStorage.setItem(LOCKED_NAME_KEY, val);
+      } catch {
+        // ignore storage errors
+      }
+      this.nameEntryBoxEl.hidden = true;
+      this.lockedNameBadgeEl.hidden = false;
+      this.lockedNameBadgeEl.textContent = `🔒 Kayıtlı Karakterin: ${val}`;
       onPlayClick(val);
     };
     this.nameEntryInputEl.addEventListener('input', syncNameState);
@@ -444,13 +482,31 @@ export class HUD {
 
     this.scoreValEl.textContent = String(state.mission.score);
 
-    // School schedule, clock & weather pill
+    // School schedule, 24h clock, day phase & weather pill
     const sc = state.schedule;
-    this.schedTimeEl.textContent = `${sc.dayName} ${sc.timeText}`;
-    this.schedScaleEl.textContent = `${sc.timeScale}x [T]`;
+    const phaseIcon =
+      sc.dayPhase === 'Sabah'
+        ? '🌅'
+        : sc.dayPhase === 'Öğle'
+          ? '☀️'
+          : sc.dayPhase === 'İkindi'
+            ? '🌤️'
+            : sc.dayPhase === 'Akşam'
+              ? '🌇'
+              : '🌙';
+    this.schedTimeEl.textContent = `${phaseIcon} ${sc.dayName} ${sc.timeText}`;
+    this.schedScaleEl.textContent = sc.dayPhase;
     this.weatherPillEl.textContent = `${state.weather.icon} ${state.weather.label}`;
     this.schedLessonEl.classList.toggle('recess', sc.isRecess);
-    if (sc.isRecess) {
+    if (!sc.isSchoolHours) {
+      if (sc.eveningBusActive) {
+        this.schedLessonEl.textContent = '🚌 AKŞAM SERVİSİ';
+        this.schedTeacherEl.textContent = 'Kerem Ömer okul önünde!';
+      } else {
+        this.schedLessonEl.textContent = `${phaseIcon} ${sc.dayPhase} • Serbest Zaman`;
+        this.schedTeacherEl.textContent = 'Okul 08:30’da açılır';
+      }
+    } else if (sc.isRecess) {
       this.schedLessonEl.textContent = `🔔 TENEFFÜS (${sc.minutesLeft} dk)`;
       this.schedTeacherEl.textContent = `Sonraki: ${sc.nextCourse.name}`;
     } else {

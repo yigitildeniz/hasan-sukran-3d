@@ -335,18 +335,129 @@ function buildPark(ctx: WorldContext, b: Block): void {
   groundPlane(ctx, cx - 1.5, cx + 1.5, b.z0, b.z1, 0.018, M.sidewalk, 2);
   ctx.map.push({ x0: b.x0, z0: cz - 1.5, x1: b.x1, z1: cz + 1.5, color: '#cfc6b2', layer: 4 });
   ctx.map.push({ x0: cx - 1.5, z0: b.z0, x1: cx + 1.5, z1: b.z1, color: '#cfc6b2', layer: 4 });
-  // fountain
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, 0.6, 24), M.concrete);
-  basin.position.set(cx, 0.3, cz);
-  basin.castShadow = basin.receiveShadow = true;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(3.7, 24), new THREE.MeshPhysicalMaterial({ color: '#4d8fb0', roughness: 0.05, metalness: 0.1, transmission: 0, envMapIntensity: 1.6 }));
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(cx, 0.55, cz);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 2, 10), M.concrete);
-  spout.position.set(cx, 1, cz);
-  ctx.root.add(basin, water, spout);
-  ctx.collision.addBox(cx - 3.6, cx + 3.6, 0, 0.6, cz - 3.6, cz + 3.6);
-  ctx.collision.addBox(cx - 0.5, cx + 0.5, 0, 2, cz - 0.5, cz + 0.5);
+  // ---------------------------------------------------------------- Estetik Orta Park Süs Havuzu (Animated Water + Jets)
+  {
+    const rimMat = new THREE.MeshStandardMaterial({ color: '#ddd5c5', roughness: 0.62, metalness: 0.05 });
+    const tileMat = new THREE.MeshStandardMaterial({ color: '#2b7a94', roughness: 0.35, metalness: 0.12 });
+    const bronzeMat = new THREE.MeshStandardMaterial({ color: '#9c7840', roughness: 0.35, metalness: 0.72 });
+
+    // Outer stepped octagonal/circular stone basin + coping lip
+    const outerStep = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.3, 0.22, 24), M.concrete);
+    outerStep.position.set(cx, 0.11, cz);
+    outerStep.receiveShadow = true;
+    const basinWall = new THREE.Mesh(new THREE.CylinderGeometry(4.55, 4.75, 0.68, 24), rimMat);
+    basinWall.position.set(cx, 0.34, cz);
+    basinWall.castShadow = basinWall.receiveShadow = true;
+    const basinLip = new THREE.Mesh(new THREE.TorusGeometry(4.52, 0.14, 8, 28), rimMat);
+    basinLip.rotation.x = Math.PI / 2;
+    basinLip.position.set(cx, 0.68, cz);
+    const innerFloor = new THREE.Mesh(new THREE.CircleGeometry(4.35, 24), tileMat);
+    innerFloor.rotation.x = -Math.PI / 2;
+    innerFloor.position.set(cx, 0.42, cz);
+
+    // 2-tier sculpted central pedestal + bowls + bronze nozzle
+    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.88, 1.35, 14), rimMat);
+    pedBase.position.set(cx, 0.95, cz);
+    const lowerBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 0.95, 0.28, 20), rimMat);
+    lowerBowl.position.set(cx, 1.56, cz);
+    const pedMid = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 0.9, 12), rimMat);
+    pedMid.position.set(cx, 2.08, cz);
+    const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.5, 0.22, 18), rimMat);
+    upperBowl.position.set(cx, 2.52, cz);
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 0.42, 10), bronzeMat);
+    nozzle.position.set(cx, 2.76, cz);
+
+    // Animated procedural water surface texture (lightweight UV scrolling + gentle ripple)
+    const waterCanvas = document.createElement('canvas');
+    waterCanvas.width = 256;
+    waterCanvas.height = 256;
+    const wg = waterCanvas.getContext('2d')!;
+    wg.fillStyle = '#2989ab';
+    wg.fillRect(0, 0, 256, 256);
+    wg.strokeStyle = 'rgba(215, 246, 255, 0.42)';
+    wg.lineWidth = 3;
+    for (let r = 18; r < 126; r += 22) {
+      wg.beginPath();
+      wg.arc(128, 128, r, 0, Math.PI * 2);
+      wg.stroke();
+    }
+    wg.fillStyle = 'rgba(186, 238, 255, 0.22)';
+    for (let i = 0; i < 60; i++) {
+      wg.beginPath();
+      wg.arc((i * 47) % 256, (i * 83) % 256, 4 + (i % 6), 0, Math.PI * 2);
+      wg.fill();
+    }
+    const waterTex = new THREE.CanvasTexture(waterCanvas);
+    waterTex.colorSpace = THREE.SRGBColorSpace;
+    waterTex.wrapS = THREE.RepeatWrapping;
+    waterTex.wrapT = THREE.RepeatWrapping;
+    waterTex.repeat.set(2.2, 2.2);
+
+    const waterMat = new THREE.MeshStandardMaterial({
+      map: waterTex,
+      color: '#5ec8e8',
+      roughness: 0.14,
+      metalness: 0.22,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const water = new THREE.Mesh(new THREE.CircleGeometry(4.32, 28), waterMat);
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(cx, 0.62, cz);
+
+    // Instanced animated arcing water droplets (1 draw call for 42 droplets!)
+    const DROP_COUNT = 42;
+    const dropGeo = new THREE.SphereGeometry(0.065, 6, 5);
+    const dropMat = new THREE.MeshBasicMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.82 });
+    const drops = new THREE.InstancedMesh(dropGeo, dropMat, DROP_COUNT);
+    const dropMtx = new THREE.Matrix4();
+    const dropPos = new THREE.Vector3();
+    const dropScale = new THREE.Vector3();
+    const dropQuat = new THREE.Quaternion();
+
+    // Subtle underwater accent light (visible nicely at dusk & night)
+    const fountainLight = new THREE.PointLight(0x67e8f9, 5.5, 13, 1.6);
+    fountainLight.position.set(cx, 1.35, cz);
+
+    ctx.root.add(outerStep, basinWall, basinLip, innerFloor, pedBase, lowerBowl, pedMid, upperBowl, nozzle, water, drops, fountainLight);
+    ctx.collision.addBox(cx - 4.35, cx + 4.35, 0, 0.72, cz - 4.35, cz + 4.35);
+    ctx.collision.addBox(cx - 0.9, cx + 0.9, 0, 2.9, cz - 0.9, cz + 0.9);
+    ctx.map.push({ x0: cx - 4.8, z0: cz - 4.8, x1: cx + 4.8, z1: cz + 4.8, color: '#38bdf8', layer: 5, label: 'HAVUZ' });
+
+    // Distance-culled lightweight water animation
+    ctx.updaters.push((t) => {
+      const dist = Math.hypot(ctx.viewer.x - cx, ctx.viewer.z - cz);
+      if (dist > 110) {
+        drops.visible = false;
+        return;
+      }
+      drops.visible = true;
+      waterTex.offset.set(Math.sin(t * 0.35) * 0.14 + t * 0.04, Math.cos(t * 0.28) * 0.14 + t * 0.03);
+      for (let i = 0; i < DROP_COUNT; i++) {
+        const ring = i < 24 ? 0 : 1; // 0 = top arcs to lower bowl, 1 = lower bowl overflow to main basin
+        const streams = ring === 0 ? 8 : 6;
+        const streamIdx = i % streams;
+        const phase = ((t * (ring === 0 ? 1.15 : 0.95) + (i / DROP_COUNT) * 3.0) % 1);
+        const angle = (streamIdx / streams) * Math.PI * 2 + (ring === 1 ? Math.PI / 6 : 0);
+        if (ring === 0) {
+          // Arc from top nozzle (y=2.95) out to radius 1.55 into lower bowl (y=1.6)
+          const r = 0.08 + phase * 1.48;
+          const y = 2.95 + Math.sin(phase * Math.PI) * 0.68 - phase * phase * 1.35;
+          dropPos.set(cx + Math.cos(angle) * r, Math.max(0.65, y), cz + Math.sin(angle) * r);
+        } else {
+          // Overflow arc from lower bowl rim (r=1.7, y=1.6) into main basin (r=3.3, y=0.64)
+          const r = 1.65 + phase * 1.65;
+          const y = 1.62 + Math.sin(phase * Math.PI) * 0.22 - phase * phase * 0.98;
+          dropPos.set(cx + Math.cos(angle) * r, Math.max(0.64, y), cz + Math.sin(angle) * r);
+        }
+        const s = 0.75 + Math.sin(phase * Math.PI) * 0.5;
+        dropScale.set(s, s * 1.35, s);
+        dropMtx.compose(dropPos, dropQuat, dropScale);
+        drops.setMatrixAt(i, dropMtx);
+      }
+      drops.instanceMatrix.needsUpdate = true;
+    });
+  }
   // trees, benches, bushes
   for (let i = 0; i < 46; i++) {
     const x = b.x0 + 3 + rand() * (b.x1 - b.x0 - 6), z = b.z0 + 3 + rand() * (b.z1 - b.z0 - 6);

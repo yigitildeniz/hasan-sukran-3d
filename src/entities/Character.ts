@@ -290,4 +290,16 @@ export const LOOKS = {
     skin: '#e2b490', hair: '#231d19', hairStyle: 'cap', capColor: '#dc1e25', top: '#dc1e25', topStyle: 'apron',
     accent: '#facc15', bottom: '#1f2937', shoes: '#18181b', mustache: '#231d19', scale: 0.97,
   },
+  haticeAbla: {
+    skin: '#e8bfa0', hair: '#5a3622', hairStyle: 'long', top: '#9a2a1f', topStyle: 'apron',
+    shirt: '#fef3c7', bottom: '#2b2d3c', shoes: '#1e1b18', scale: 0.94,
+  },
+  sinemAbla: {
+    skin: '#ecc6a8', hair: '#3b2416', hairStyle: 'long', top: '#7c3aed', topStyle: 'jacket',
+    shirt: '#f8fafc', bottom: '#1e293b', shoes: '#f3f4f6', scale: 0.95,
+  },
+  selenAbla: {
+    skin: '#e9c0a1', hair: '#5a351e', hairStyle: 'long', top: '#0d9488', topStyle: 'sweater',
+    shirt: '#ffffff', bottom: '#273142', shoes: '#f8fafc', scale: 0.94,
+  },
 } satisfies Record<string, CharacterLook>;

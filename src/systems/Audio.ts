@@ -275,6 +275,12 @@ export class SoundEngine {
     this.noise(0.03, 'bandpass', 3000, 0.03);
   }
 
+  /** Pleasant two-note elevator arrival ding. */
+  elevatorDing(): void {
+    this.tone(1046.5, 1046.5, 0.16, 'sine', 0.08);
+    setTimeout(() => this.tone(1318.5, 1318.5, 0.28, 'sine', 0.09), 140);
+  }
+
   /** Punchy leather thump for kicking the football. */
   ballKick(power = 1): void {
     const p = Math.max(0.4, Math.min(1.4, power));

@@ -6,14 +6,14 @@ export interface TouchHUDState {
   hasInteract: boolean;
   hasVehicle: boolean;
   hasConsume: boolean;
+  crouching?: boolean;
+  sprinting?: boolean;
 }
 
 /**
- * Clean, translucent virtual touch controls for mobile & narrow portrait screens.
- * Hidden on desktop (pointer: fine & wide screen) so desktop UX is untouched.
- * - Left: analog thumb joystick + Sprint / Crouch mini-toggles
- * - Open right screen area: drag-to-look camera rotation
- * - Bottom-right: E (Interact), F (Vehicle), Space (Jump/Brake), V (Camera), Q (Noodle)
+ * Ergonomic virtual touch controls for both Portrait and Landscape mobile screens.
+ * Uses Pointer Events exclusively to eliminate mobile touchstart+click double-firing bugs
+ * (fixing Sprint and Crouch toggles reliably).
  */
 export class TouchControls {
   private root: HTMLElement;
@@ -51,8 +51,8 @@ export class TouchControls {
 
       <div class="touch-left">
         <div class="touch-mini-row">
-          <button type="button" class="touch-mini" data-act="sprint">Koş</button>
-          <button type="button" class="touch-mini" data-act="crouch">Eğil</button>
+          <button type="button" class="touch-mini" data-act="sprint">🏃 Koş</button>
+          <button type="button" class="touch-mini" data-act="crouch">⬇️ Eğil</button>
         </div>
         <div class="joy-base">
           <div class="joy-knob"></div>
@@ -83,7 +83,8 @@ export class TouchControls {
     this.btnSprint = this.root.querySelector('[data-act="sprint"]')!;
     this.btnCrouch = this.root.querySelector('[data-act="crouch"]')!;
 
-    this.root.querySelector('.touch-pause-btn')!.addEventListener('click', (e) => {
+    this.root.querySelector('.touch-pause-btn')!.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       e.stopPropagation();
       onPauseClick();
     });
@@ -94,8 +95,9 @@ export class TouchControls {
   }
 
   private bindJoystick(): void {
-    const maxR = 54;
+    const getMaxR = () => Math.max(42, Math.min(60, this.joyBase.clientWidth * 0.42));
     const updateStick = (clientX: number, clientY: number) => {
+      const maxR = getMaxR();
       const dx = clientX - this.joyCenterX;
       const dy = clientY - this.joyCenterY;
       const dist = Math.hypot(dx, dy);
@@ -197,18 +199,17 @@ export class TouchControls {
   }
 
   private bindButtons(): void {
+    // Pointerdown ONLY — prevents touchstart + click double-toggle bug on mobile!
     const tap = (el: HTMLElement, code: string) => {
-      const fire = (e: Event) => {
+      el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
         this.input.triggerVirtualPress(code);
-      };
-      el.addEventListener('touchstart', fire, { passive: false });
-      el.addEventListener('click', fire);
+      });
     };
 
     const hold = (el: HTMLElement, code: string) => {
-      const down = (e: Event) => {
+      const down = (e: PointerEvent) => {
         e.preventDefault();
         e.stopPropagation();
         this.input.setVirtualKey(code, true);
@@ -218,12 +219,10 @@ export class TouchControls {
         this.input.setVirtualKey(code, false);
         el.classList.remove('active');
       };
-      el.addEventListener('touchstart', down, { passive: false });
-      el.addEventListener('touchend', up, { passive: true });
-      el.addEventListener('touchcancel', up, { passive: true });
-      el.addEventListener('mousedown', down);
-      el.addEventListener('mouseup', up);
-      el.addEventListener('mouseleave', up);
+      el.addEventListener('pointerdown', down);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('pointerleave', up);
     };
 
     tap(this.btnE, 'KeyE');
@@ -231,25 +230,42 @@ export class TouchControls {
     tap(this.btnCam, 'KeyV');
     tap(this.btnHorn, 'KeyH');
     tap(this.btnNoodle, 'KeyQ');
-    tap(this.btnCrouch, 'KeyC');
     hold(this.btnJump, 'Space');
 
-    const toggleSprint = (e: Event) => {
+    // Crouch toggle: turns off sprint automatically when crouching
+    this.btnCrouch.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.sprintToggled) {
+        this.sprintToggled = false;
+        this.input.setVirtualKey('ShiftLeft', false);
+        this.btnSprint.classList.remove('active');
+      }
+      this.input.triggerVirtualPress('KeyC');
+    });
+
+    // Sprint toggle: cleanly holds ShiftLeft until tapped again
+    this.btnSprint.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       this.sprintToggled = !this.sprintToggled;
       this.btnSprint.classList.toggle('active', this.sprintToggled);
       this.input.setVirtualKey('ShiftLeft', this.sprintToggled);
-    };
-    this.btnSprint.addEventListener('touchstart', toggleSprint, { passive: false });
-    this.btnSprint.addEventListener('click', toggleSprint);
+    });
   }
 
   update(state: TouchHUDState): void {
-    const show = state.active && (this.input.isTouchDevice || window.innerWidth <= 820);
+    const show = state.active && (this.input.isTouchDevice || window.innerWidth <= 900);
     this.root.classList.toggle('visible', show);
     if (!show) return;
 
+    if (state.inVehicle && this.sprintToggled) {
+      this.sprintToggled = false;
+      this.input.setVirtualKey('ShiftLeft', false);
+    }
+
+    this.btnSprint.classList.toggle('active', this.sprintToggled || !!state.sprinting);
+    this.btnCrouch.classList.toggle('active', !!state.crouching);
     this.btnE.classList.toggle('highlight', state.hasInteract);
     this.btnF.classList.toggle('hidden', !state.hasVehicle && !state.inVehicle);
     this.btnF.classList.toggle('highlight', state.hasVehicle || state.inVehicle);
