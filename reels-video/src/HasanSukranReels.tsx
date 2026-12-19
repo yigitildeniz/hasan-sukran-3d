@@ -287,7 +287,7 @@ export const HasanSukranReels: React.FC = () => {
             accent="#fb7185"
             badges={['🚌 Okul Servisi', '💬 Canlı Sohbet', '📱 Mobil & PC']}
             panDir="right"
-            cta="ŞİMDİ OYNA • hasansukran.netlify.app"
+            cta="ŞİMDİ OYNA • hasansukrann.netlify.app"
           />
         </TransitionSeries.Sequence>
       </TransitionSeries>
