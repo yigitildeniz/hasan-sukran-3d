@@ -1,4 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAnalytics } from 'firebase/analytics';
+import { getDatabase, type Database } from 'firebase/database';
 import { getFirestore, doc, setDoc, getDoc, type Firestore } from 'firebase/firestore';
 
 export interface PlayerProgress {
@@ -10,41 +12,49 @@ export interface PlayerProgress {
 
 const LOCAL_KEY = 'atakent_okul_hikayesi_progress_v1';
 
-/**
- * Optional Firebase (Firestore) persistence with automatic localStorage fallback.
- * Fill VITE_FIREBASE_* keys in .env.local to sync progress to the cloud.
- */
-class ProgressService {
-  private app: FirebaseApp | null = null;
-  private db: Firestore | null = null;
-  readonly cloudEnabled: boolean;
+// Hasan Şükran Saruhan Ortaokulu Firebase configuration
+export const firebaseConfig = {
+  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined) || 'AIzaSyDZuDc7Q7I51kJ5aRnJ2sY1JJH5M0kvNdE',
+  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined) || 'hasan-sukran.firebaseapp.com',
+  databaseURL:
+    (import.meta.env.VITE_FIREBASE_DATABASE_URL as string | undefined) ||
+    'https://hasan-sukran-default-rtdb.europe-west1.firebasedatabase.app',
+  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined) || 'hasan-sukran',
+  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined) || 'hasan-sukran.firebasestorage.app',
+  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined) || '97574131724',
+  appId: (import.meta.env.VITE_FIREBASE_APP_ID as string | undefined) || '1:97574131724:web:24dc433ff064e0deaab629',
+  measurementId: (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined) || 'G-H8MLE18FHG',
+};
 
-  constructor() {
-    const apiKey = import.meta.env.VITE_FIREBASE_API_KEY as string | undefined;
-    const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined;
-    const appId = import.meta.env.VITE_FIREBASE_APP_ID as string | undefined;
+let sharedApp: FirebaseApp | null = null;
+let sharedRtdb: Database | null = null;
+let sharedFirestore: Firestore | null = null;
 
-    if (apiKey && projectId && appId) {
-      try {
-        this.app = initializeApp({
-          apiKey,
-          authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-          projectId,
-          storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-          messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-          appId,
-        });
-        this.db = getFirestore(this.app);
-        this.cloudEnabled = true;
-        console.info('[firebase] Connected to project:', projectId);
-      } catch (err) {
-        console.warn('[firebase] Init failed, using localStorage fallback', err);
-        this.cloudEnabled = false;
-      }
-    } else {
-      this.cloudEnabled = false;
+try {
+  sharedApp = initializeApp(firebaseConfig);
+  sharedRtdb = getDatabase(sharedApp);
+  sharedFirestore = getFirestore(sharedApp);
+  if (typeof window !== 'undefined') {
+    try {
+      getAnalytics(sharedApp);
+    } catch {
+      // Analytics may be blocked by browser privacy extensions
     }
   }
+  console.info('[firebase] Connected to project:', firebaseConfig.projectId);
+} catch (err) {
+  console.warn('[firebase] Init failed, running offline fallback', err);
+}
+
+export const firebaseApp = sharedApp;
+export const rtdb = sharedRtdb;
+
+/**
+ * Optional Firebase (Firestore) persistence with automatic localStorage fallback.
+ */
+class ProgressService {
+  private db: Firestore | null = sharedFirestore;
+  readonly cloudEnabled: boolean = !!sharedFirestore;
 
   private getClientId(): string {
     const k = 'atakent_client_id';

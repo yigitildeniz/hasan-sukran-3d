@@ -13,6 +13,7 @@ import { SchoolSchedule, type ScheduleSnapshot } from '../systems/SchoolSchedule
 import { StreetLifeSystem } from '../systems/StreetLife';
 import { WeatherSystem } from '../systems/WeatherSystem';
 import { EmergencyServices } from '../systems/EmergencyServices';
+import { MultiplayerSystem } from '../systems/Multiplayer';
 import { SoundEngine } from '../systems/Audio';
 import { progressService } from '../services/firebase';
 import { Environment } from '../world/Environment';
@@ -37,6 +38,7 @@ import { ChessGameModal } from '../ui/ChessGame';
 import { KantinMenuModal } from '../ui/KantinMenu';
 import { KomageneMenuModal } from '../ui/KomageneMenu';
 import { FullMapModal } from '../ui/FullMap';
+import { ChatUI } from '../ui/ChatUI';
 import { TouchControls } from '../ui/TouchControls';
 
 /**
@@ -66,6 +68,7 @@ export class Game {
   private streetLife: StreetLifeSystem;
   private weather: WeatherSystem;
   private emergency: EmergencyServices;
+  private multiplayer: MultiplayerSystem;
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
@@ -77,6 +80,7 @@ export class Game {
   private kantinMenu: KantinMenuModal;
   private komageneMenu: KomageneMenuModal;
   private fullMap: FullMapModal;
+  private chatUI: ChatUI;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
   private enesCrashTriggered = false;
@@ -458,6 +462,43 @@ export class Game {
       }
     });
 
+    this.multiplayer = new MultiplayerSystem(this.scene, {
+      onChatMessage: (msg) => {
+        this.chatUI?.addMessage(msg);
+      },
+      onOnlineCountChange: (count) => {
+        this.chatUI?.setOnlineCount(count);
+      },
+    });
+    this.chatUI = new ChatUI(hudHost, {
+      initialName: this.multiplayer.getPlayerName(),
+      onSend: (text) => {
+        if (this.multiplayer.sendChat(text)) {
+          this.audio.interact();
+        }
+      },
+      onRename: (name) => {
+        const next = this.multiplayer.setPlayerName(name);
+        this.hud.showToast('👤 Oyuncu Adı', `Yeni adın: ${next}`, 'green', 2.4);
+        return next;
+      },
+      onToggleOpen: (open) => {
+        if (open) {
+          if (document.pointerLockElement) document.exitPointerLock();
+          this.input.setTouchLocked(false);
+          this.hud.setPaused(false, this.startedOnce, this.highScore);
+          this.audio.silenceLoops();
+        } else {
+          if (this.startedOnce) {
+            this.input.requestLock();
+          } else {
+            this.hud.setPaused(true, false, this.highScore);
+          }
+        }
+      },
+    });
+    this.chatUI.setOnlineCount(this.multiplayer.getOnlineCount());
+
     this.modMenu = new ModMenu(
       hudHost,
       [
@@ -546,7 +587,14 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (this.modMenu.open || this.chessModal.open || this.kantinMenu.open || this.komageneMenu.open || this.fullMap.open) {
+      if (
+        this.modMenu.open ||
+        this.chessModal.open ||
+        this.kantinMenu.open ||
+        this.komageneMenu.open ||
+        this.fullMap.open ||
+        this.chatUI.open
+      ) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
         this.hud.setPaused(!locked, this.startedOnce, this.highScore);
@@ -717,6 +765,9 @@ export class Game {
       const ctrlHeld = this.input.isDown('ControlLeft') || this.input.isDown('ControlRight');
       if (this.input.wasPressed('KeyM') && !ctrlHeld) {
         this.fullMap.setOpen(!this.fullMap.open);
+      }
+      if (this.input.wasPressed('Enter') && !this.chatUI.open) {
+        this.chatUI.setOpen(true);
       }
       if (this.input.wasPressed('KeyV') && this.player.vehicle) {
         this.thirdPersonVehicle = !this.thirdPersonVehicle;
@@ -1125,6 +1176,9 @@ export class Game {
       this.input.endFrame();
     }
 
+    // Always sync & interpolate multiplayer players (even while typing in chat or paused)
+    this.multiplayer.update(dt, this.player.pos, this.player.yaw, this.player.vel, this.player.crouching);
+
     // Update shadow frustum, dynamic weather (hides rain while indoors) & HUD
     this.env.update(this.player.pos);
     const zone = this.currentZone();
@@ -1217,7 +1271,8 @@ export class Game {
         !this.chessModal.open &&
         !this.kantinMenu.open &&
         !this.komageneMenu.open &&
-        !this.fullMap.open,
+        !this.fullMap.open &&
+        !this.chatUI.open,
       inVehicle: !!this.player.vehicle,
       hasInteract: !!interactPrompt,
       hasVehicle: !!nearV || !!nearTraffic,
@@ -1265,6 +1320,7 @@ export class Game {
 
   dispose(): void {
     cancelAnimationFrame(this.rafId);
+    this.multiplayer.dispose();
     this.modMenu.dispose();
     this.renderer.dispose();
   }
