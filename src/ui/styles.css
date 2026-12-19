@@ -1979,3 +1979,65 @@ html, body, #app {
     font-size: 10.5px;
   }
 }
+
+
+/* ---------------------------------------------------------------- Mandatory Start Name Entry */
+.name-entry-box {
+  margin: 14px 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(245, 197, 66, 0.4);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.name-entry-box[hidden] {
+  display: none;
+}
+
+.name-entry-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fde047;
+  letter-spacing: 0.03em;
+}
+
+.name-entry-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: rgba(8, 12, 22, 0.92);
+  color: #f8fafc;
+  font-size: 14.5px;
+  font-weight: 600;
+  outline: none;
+}
+
+.name-entry-input:focus {
+  border-color: #fde047;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.18);
+}
+
+.name-entry-hint {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.name-entry-err {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fb7185;
+  min-height: 15px;
+}
+
+.play-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+}

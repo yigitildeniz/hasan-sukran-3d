@@ -3,7 +3,7 @@ import { CONFIG } from '../game/config';
 import type { Input } from '../game/Input';
 import type { CollisionWorld } from '../systems/Collision';
 import { assets } from '../systems/AssetLoader';
-import { CharacterModel, LOOKS } from './Character';
+import { CharacterModel, LOOKS, type CharacterLook } from './Character';
 import type { HideSpot } from '../world/types';
 import type { Vehicle } from './Vehicle';
 
@@ -15,7 +15,8 @@ import type { Vehicle } from './Vehicle';
 export class Player {
   readonly pos = new THREE.Vector3();
   readonly vel = new THREE.Vector3();
-  readonly model: CharacterModel;
+  model: CharacterModel;
+  private scene: THREE.Scene;
 
   yaw = 0;
   pitch = 0;
@@ -23,6 +24,7 @@ export class Player {
   grounded = true;
   crouching = false;
   sprinting = false;
+  sitting = false;
   hidden = false;
   speed = 0;
   speedMultiplier = 1;
@@ -44,6 +46,7 @@ export class Player {
   }
 
   constructor(scene: THREE.Scene) {
+    this.scene = scene;
     this.model = new CharacterModel(LOOKS.student);
     this.model.setLayer(1);
     scene.add(this.model.root);
@@ -52,12 +55,42 @@ export class Player {
     });
   }
 
+  /** Transform the player into a matched 6-G student or custom look dynamically. */
+  setLook(look: CharacterLook): void {
+    this.scene.remove(this.model.root);
+    this.model = new CharacterModel(look);
+    this.model.setLayer(this.vehicle && this.inThirdPerson ? 0 : 1);
+    this.scene.add(this.model.root);
+    this.syncModel(0.016);
+  }
+
+  /** Seat the player cleanly in their classroom desk chair. */
+  sitAt(seatPos: THREE.Vector3, facingYaw = 0): void {
+    if (this.vehicle) return;
+    this.pos.copy(seatPos);
+    this.vel.set(0, 0, 0);
+    this.grounded = true;
+    this.crouching = false;
+    this.sprinting = false;
+    this.sitting = true;
+    this.yaw = facingYaw;
+    this.smoothYaw = facingYaw;
+    this.pitch = -0.05;
+    this.smoothPitch = -0.05;
+    this.syncModel(0.016);
+  }
+
+  standUp(): void {
+    this.sitting = false;
+  }
+
   teleport(target: THREE.Vector3, yaw?: number): void {
     this.pos.copy(target);
     this.vel.set(0, 0, 0);
     this.grounded = true;
     this.crouching = false;
     this.sprinting = false;
+    this.sitting = false;
     if (yaw !== undefined) {
       this.yaw = yaw;
       this.smoothYaw = yaw;
@@ -73,6 +106,7 @@ export class Player {
     v.occupied = true;
     this.crouching = false;
     this.sprinting = false;
+    this.sitting = false;
     this.vel.set(0, 0, 0);
     this.inThirdPerson = thirdPerson;
     // Keep driver body on layer 1 in 1st-person (shadows/reflections only, never blocks view)
@@ -179,10 +213,14 @@ export class Player {
           ? CONFIG.player.sprintSpeed
           : CONFIG.player.walkSpeed) * this.speedMultiplier;
 
+    if (this.sitting && (Math.abs(fwdInput) > 0.1 || Math.abs(sideInput) > 0.1 || input.wasPressed('Space'))) {
+      this.sitting = false;
+    }
+
     const sin = Math.sin(this.smoothYaw);
     const cos = Math.cos(this.smoothYaw);
-    let moveX = -sin * fwdInput + cos * sideInput;
-    let moveZ = -cos * fwdInput - sin * sideInput;
+    let moveX = this.sitting ? 0 : -sin * fwdInput + cos * sideInput;
+    let moveZ = this.sitting ? 0 : -cos * fwdInput - sin * sideInput;
     const len = Math.hypot(moveX, moveZ);
     if (len > 0) {
       moveX = (moveX / len) * maxSpd;
@@ -242,7 +280,7 @@ export class Player {
     }
 
     // Smooth camera height + subtle head-bob + dynamic sprint FOV
-    const targetEye = this.crouching ? CONFIG.player.crouchEye : CONFIG.player.eye;
+    const targetEye = this.sitting ? 1.18 : this.crouching ? CONFIG.player.crouchEye : CONFIG.player.eye;
     this.eyeY += (targetEye - this.eyeY) * (1 - Math.exp(-dt * 12));
 
     let stepTriggered = false;
@@ -415,6 +453,7 @@ export class Player {
     this.model.root.rotation.y = this.smoothYaw;
     this.model.update(dt, this.speed, {
       crouch: this.crouching,
+      sit: this.sitting,
       airborne: !this.grounded,
     });
   }

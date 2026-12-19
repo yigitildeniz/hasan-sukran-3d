@@ -60,6 +60,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     { x0: LOT.x0, z0: LOT.z0, x1: LOT.x1, z1: LOT.z1, color: '#9a958c', layer: 2 },
     { x0: -44, z0: 2, x1: -24, z1: 24, color: '#a85a42', layer: 3 },
     { x0: 0, z0: -4, x1: 16, z1: 16, color: '#8f969d', layer: 3, label: 'FUTBOL' },
+    { x0: -19.2, z0: -4.2, x1: -15.2, z1: -0.2, color: '#15803d', layer: 4, label: 'YILBAŞI' },
     { x0: A.x0, z0: A.z0, x1: A.x1, z1: A.z1, color: '#c06646', layer: 5, label: 'OKUL' },
     { x0: B.x0, z0: B.z0, x1: B.x1, z1: B.z1, color: '#c06646', layer: 5 },
   );
@@ -868,6 +869,134 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
     buildGoal(FP.z0 + 1.0, -1); // North goal (net extends toward z = -4.1)
     buildGoal(FP.z1 - 1.0, 1);  // South goal (net extends toward z = 16.1)
+  }
+
+  // ---------------------------------------------------------------- Büyük, Işıklı ve Süslü 3D Yılbaşı Ağacı
+  // Prominent spot in the school yard plaza (x: -17.2, z: -2.2), clear of walkways, courts & patrols
+  {
+    const tx = -17.2;
+    const tz = -2.2;
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(tx, 0, tz);
+
+    // Festive red base skirt & wooden trunk
+    const skirtMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.72 });
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 0.14, 18), skirtMat);
+    skirt.position.y = 0.07;
+    skirt.receiveShadow = true;
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.9 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.35, 10), trunkMat);
+    trunk.position.y = 0.68;
+    trunk.castShadow = true;
+    treeGroup.add(skirt, trunk);
+
+    // 5 lush layered pine tiers reaching ~6.9m tall
+    const pineMat1 = new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.82 });
+    const pineMat2 = new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.8 });
+    const tiers = [
+      { y: 1.95, r: 2.35, h: 2.15 },
+      { y: 3.15, r: 1.92, h: 1.95 },
+      { y: 4.25, r: 1.48, h: 1.72 },
+      { y: 5.2, r: 1.05, h: 1.45 },
+      { y: 6.02, r: 0.64, h: 1.12 },
+    ];
+    tiers.forEach((tier, idx) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 14), idx % 2 === 0 ? pineMat1 : pineMat2);
+      cone.position.y = tier.y;
+      cone.castShadow = true;
+      cone.receiveShadow = true;
+      treeGroup.add(cone);
+    });
+
+    // Colorful glossy ornament spheres spiraling around every tier
+    const orbGeo = new THREE.SphereGeometry(0.115, 10, 8);
+    const orbColors = ['#ef4444', '#facc15', '#3b82f6', '#ec4899', '#22d3ee', '#e2e8f0'];
+    const orbMats = orbColors.map(
+      (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.22, metalness: 0.65, emissive: c, emissiveIntensity: 0.16 }),
+    );
+    let orbIdx = 0;
+    tiers.forEach((tier, tIdx) => {
+      const count = 11 - tIdx * 2;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + tIdx * 0.7;
+        const frac = 0.28 + (i % 3) * 0.18;
+        const oy = tier.y - tier.h * 0.42 + frac * tier.h * 0.62;
+        const or = tier.r * (1 - frac * 0.78) + 0.04;
+        const orb = new THREE.Mesh(orbGeo, orbMats[orbIdx++ % orbMats.length]);
+        orb.position.set(Math.cos(angle) * or, oy, Math.sin(angle) * or);
+        treeGroup.add(orb);
+      }
+    });
+
+    // Glowing twinkling fairy lights spiraling around the tree
+    const lightGeo = new THREE.SphereGeometry(0.068, 8, 6);
+    const lightColors = ['#fde047', '#fb7185', '#38bdf8', '#4ade80', '#fb923c', '#f8fafc'];
+    const lightMats = lightColors.map(
+      (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.5, roughness: 0.2 }),
+    );
+    for (let i = 0; i < 38; i++) {
+      const t = i / 37;
+      const angle = t * Math.PI * 10;
+      const ly = 1.2 + t * 5.05;
+      const lr = 2.15 * (1 - t * 0.84) + 0.08;
+      const bulb = new THREE.Mesh(lightGeo, lightMats[i % lightMats.length]);
+      bulb.position.set(Math.cos(angle) * lr, ly, Math.sin(angle) * lr);
+      treeGroup.add(bulb);
+    }
+
+    // Glowing golden star topper + warm point light
+    const starMat = new THREE.MeshStandardMaterial({
+      color: '#fde047',
+      emissive: '#f59e0b',
+      emissiveIntensity: 1.8,
+      roughness: 0.25,
+      metalness: 0.5,
+    });
+    const starA = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), starMat);
+    starA.position.y = 6.72;
+    const starB = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), starMat);
+    starB.position.y = 6.72;
+    starB.rotation.y = Math.PI / 4;
+    treeGroup.add(starA, starB);
+
+    const treeGlow = new THREE.PointLight(0xffdd88, 12, 16, 1.5);
+    treeGlow.position.set(0, 4.4, 0);
+    treeGroup.add(treeGlow);
+
+    // Colorful wrapped gift boxes around the tree base
+    const giftSpecs = [
+      { x: 0.95, z: 0.65, w: 0.52, h: 0.42, d: 0.52, color: '#dc2626' },
+      { x: -0.95, z: 0.72, w: 0.58, h: 0.36, d: 0.44, color: '#2563eb' },
+      { x: 0.22, z: 1.15, w: 0.44, h: 0.48, d: 0.44, color: '#16a34a' },
+      { x: -0.78, z: -0.82, w: 0.5, h: 0.4, d: 0.5, color: '#d97706' },
+      { x: 0.86, z: -0.76, w: 0.46, h: 0.34, d: 0.56, color: '#9333ea' },
+    ];
+    const ribbonMat = new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.35 });
+    for (const g of giftSpecs) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(g.w, g.h, g.d),
+        new THREE.MeshStandardMaterial({ color: g.color, roughness: 0.55 }),
+      );
+      box.position.set(g.x, 0.14 + g.h / 2, g.z);
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.02, g.h + 0.02, 0.07), ribbonMat);
+      rib1.position.copy(box.position);
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, g.h + 0.02, g.d + 0.02), ribbonMat);
+      rib2.position.copy(box.position);
+      treeGroup.add(box, rib1, rib2);
+    }
+
+    ctx.root.add(treeGroup);
+    ctx.collision.addBox(tx - 1.15, tx + 1.15, 0, 4.2, tz - 1.15, tz + 1.15, { tag: 'newyear-tree' });
+
+    // Gentle twinkling lights & rotating star topper
+    ctx.updaters.push((t) => {
+      starA.rotation.y = t * 0.9;
+      starB.rotation.y = -t * 0.9;
+      for (let i = 0; i < lightMats.length; i++) {
+        lightMats[i].emissiveIntensity = 1.05 + 0.85 * Math.sin(t * 3.4 + i * 1.1);
+      }
+      treeGlow.intensity = 10.5 + Math.sin(t * 2.4) * 2.0;
+    });
   }
 
   // basketball hoops

@@ -29,6 +29,7 @@ import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
 import { Classroom6H } from '../entities/Classroom6H';
+import { CampusBots } from '../entities/CampusBots';
 import { Football } from '../entities/Football';
 import { StreetCats } from '../entities/StreetCats';
 import { LOOKS } from '../entities/Character';
@@ -63,6 +64,7 @@ export class Game {
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
   private classroom6H: Classroom6H;
+  private campusBots: CampusBots;
   private football: Football;
   private streetCats: StreetCats;
   private streetLife: StreetLifeSystem;
@@ -256,6 +258,7 @@ export class Game {
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.classroom6H = new Classroom6H(this.scene);
+    this.campusBots = new CampusBots(this.scene, this.world.collision);
     this.football = new Football(this.scene, this.schoolSpots.footballCenter);
     this.syncScheduleVisuals(this.schedule.snapshot());
     this.streetCats = new StreetCats(this.scene);
@@ -288,8 +291,32 @@ export class Game {
     this.hud = new HUD(
       hudHost,
       this.world.map,
-      () => {
+      (enteredName) => {
         this.audio.unlock();
+        if (!this.startedOnce) {
+          const cleanName = enteredName.trim();
+          if (!cleanName) return;
+          const appliedName = this.multiplayer.setPlayerName(cleanName);
+          this.chatUI.setPlayerName(appliedName);
+          const claimed = this.classroom6G.claimStudentByName(appliedName);
+          if (claimed) {
+            this.player.setLook(claimed.look);
+            this.schoolSpots.desk6G.copy(claimed.seatPos);
+            this.hud.showToast(
+              `✨ ${claimed.name} Olarak Başladın!`,
+              `6-G sınıfındaki sıran hazır (${claimed.colLabel}) — sınıfta [E] ile oturabilirsin!`,
+              'green',
+              5.0,
+            );
+          } else {
+            this.hud.showToast(
+              `👋 Hoş Geldin, ${appliedName}!`,
+              'Hasan Şükran Saruhan Ortaokulu’nda keşfe hazırsın!',
+              'gold',
+              4.2,
+            );
+          }
+        }
         this.startedOnce = true;
         this.input.requestLock();
       },
@@ -479,7 +506,14 @@ export class Game {
       },
       onRename: (name) => {
         const next = this.multiplayer.setPlayerName(name);
-        this.hud.showToast('👤 Oyuncu Adı', `Yeni adın: ${next}`, 'green', 2.4);
+        const claimed = this.classroom6G.claimStudentByName(next);
+        if (claimed) {
+          this.player.setLook(claimed.look);
+          this.schoolSpots.desk6G.copy(claimed.seatPos);
+          this.hud.showToast(`✨ ${claimed.name} Oldun!`, `6-G sıran (${claimed.colLabel}) güncellendi.`, 'green', 3.0);
+        } else {
+          this.hud.showToast('👤 Oyuncu Adı', `Yeni adın: ${next}`, 'green', 2.4);
+        }
         return next;
       },
       onToggleOpen: (open) => {
@@ -907,65 +941,92 @@ export class Game {
                   this.audio.interact();
                   this.hud.showToast(class6HReply.speaker, `"${class6HReply.line}"`, 'gold', 4.2);
                 } else {
-                  const ballAction = this.football.tryInteract(
-                    this.player.pos,
-                    this.player.yaw,
-                    this.player.pitch,
-                    this.player.sprinting,
-                    !!this.player.vehicle,
-                  );
-                  if (ballAction === 'kick') {
-                    this.audio.ballKick(this.player.sprinting ? 1.25 : 0.95);
-                  } else if (ballAction === 'reset') {
+                  const botReply = this.campusBots.tryInteract(this.player.pos, !!this.player.vehicle);
+                  if (botReply) {
                     this.audio.interact();
-                    this.hud.showToast('⚽ Futbol Topu', 'Top santraya çağrıldı!', 'green', 2.2);
+                    this.hud.showToast(botReply.speaker, `"${botReply.line}"`, 'gold', 4.4);
                   } else if (
                     !this.player.vehicle &&
                     Math.hypot(
-                      this.player.pos.x - this.schoolSpots.kantin.x,
-                      this.player.pos.z - this.schoolSpots.kantin.z,
-                    ) <= 3.6
+                      this.player.pos.x - this.schoolSpots.desk6G.x,
+                      this.player.pos.z - this.schoolSpots.desk6G.z,
+                    ) <= 1.85 &&
+                    Math.abs(this.player.pos.y - this.schoolSpots.desk6G.y) < 1.2
                   ) {
                     this.audio.interact();
-                    this.kantinMenu.setOpen(true);
-                  } else if (
-                    !this.player.vehicle &&
-                    Math.hypot(
-                      this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
-                      this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
-                    ) <= 3.2
-                  ) {
-                    this.audio.interact();
-                    this.komageneMenu.setOpen(true);
-                  } else if (
-                    !this.player.vehicle &&
-                    Math.hypot(
-                      this.player.pos.x - this.schoolSpots.chessTable.x,
-                      this.player.pos.z - this.schoolSpots.chessTable.z,
-                    ) <= 2.6
-                  ) {
-                    this.audio.interact();
-                    this.chessModal.setOpen(true);
-                  } else {
-                    const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
-                    if (petCat) {
-                      this.audio.meow();
-                      this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
+                    if (this.player.sitting) {
+                      this.player.standUp();
+                      this.hud.showToast('Sıradan Kalktın', '', 'gold', 1.6);
                     } else {
-                      const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
-                      if (emergReply) {
-                        this.audio.interact();
-                        this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
+                      this.player.sitAt(this.schoolSpots.desk6G, 0);
+                      this.hud.showToast(
+                        `${this.multiplayer.getPlayerName()} • 6-G`,
+                        'Kendi sırana oturdun! Kalkmak için [E] veya WASD.',
+                        'green',
+                        2.8,
+                      );
+                    }
+                  } else {
+                    const ballAction = this.football.tryInteract(
+                      this.player.pos,
+                      this.player.yaw,
+                      this.player.pitch,
+                      this.player.sprinting,
+                      !!this.player.vehicle,
+                    );
+                    if (ballAction === 'kick') {
+                      this.audio.ballKick(this.player.sprinting ? 1.25 : 0.95);
+                    } else if (ballAction === 'reset') {
+                      this.audio.interact();
+                      this.hud.showToast('⚽ Futbol Topu', 'Top santraya çağrıldı!', 'green', 2.2);
+                    } else if (
+                      !this.player.vehicle &&
+                      Math.hypot(
+                        this.player.pos.x - this.schoolSpots.kantin.x,
+                        this.player.pos.z - this.schoolSpots.kantin.z,
+                      ) <= 3.6
+                    ) {
+                      this.audio.interact();
+                      this.kantinMenu.setOpen(true);
+                    } else if (
+                      !this.player.vehicle &&
+                      Math.hypot(
+                        this.player.pos.x - this.atakentSpots.commercial.komagene.counterSpot.x,
+                        this.player.pos.z - this.atakentSpots.commercial.komagene.counterSpot.z,
+                      ) <= 3.2
+                    ) {
+                      this.audio.interact();
+                      this.komageneMenu.setOpen(true);
+                    } else if (
+                      !this.player.vehicle &&
+                      Math.hypot(
+                        this.player.pos.x - this.schoolSpots.chessTable.x,
+                        this.player.pos.z - this.schoolSpots.chessTable.z,
+                      ) <= 2.6
+                    ) {
+                      this.audio.interact();
+                      this.chessModal.setOpen(true);
+                    } else {
+                      const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
+                      if (petCat) {
+                        this.audio.meow();
+                        this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
                       } else {
-                        const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
-                        if (pedReply) {
+                        const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
+                        if (emergReply) {
                           this.audio.interact();
-                          this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                          this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
                         } else {
-                          const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
-                          if (lockedV && !this.player.vehicle) {
+                          const pedReply = this.streetLife.tryInteractPedestrian(this.player.pos, !!this.player.vehicle);
+                          if (pedReply) {
                             this.audio.interact();
-                            this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                            this.hud.showToast(pedReply.speaker, `"${pedReply.line}"`, 'gold', 4.2);
+                          } else {
+                            const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
+                            if (lockedV && !this.player.vehicle) {
+                              this.audio.interact();
+                              this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                            }
                           }
                         }
                       }
@@ -1130,6 +1191,7 @@ export class Game {
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
         this.classroom6H.update(dt, this.player.pos);
+        this.campusBots.update(dt, this.player.pos);
         this.football.update(
           dt,
           this.player.pos,
@@ -1206,11 +1268,24 @@ export class Game {
     const shopPrompt = missionPrompt ? null : this.shops.getPrompt(this.player.pos, !!this.player.vehicle);
     const duoPrompt =
       missionPrompt || shopPrompt ? null : this.marketDuo.getPrompt(this.player.pos, !!this.player.vehicle);
+    const ownSeatPrompt =
+      !this.player.vehicle &&
+      Math.hypot(
+        this.player.pos.x - this.schoolSpots.desk6G.x,
+        this.player.pos.z - this.schoolSpots.desk6G.z,
+      ) <= 1.85 &&
+      Math.abs(this.player.pos.y - this.schoolSpots.desk6G.y) < 1.2
+        ? this.player.sitting
+          ? 'Sıradan Kalk'
+          : `${this.multiplayer.getPlayerName()} — Kendi Sırana Otur`
+        : null;
     const classroomPrompt =
       missionPrompt || shopPrompt || duoPrompt
         ? null
-        : this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle) ??
+        : ownSeatPrompt ??
+          this.classroom6G.getPrompt(this.player.pos, !!this.player.vehicle) ??
           this.classroom6H.getPrompt(this.player.pos, !!this.player.vehicle) ??
+          this.campusBots.getPrompt(this.player.pos, !!this.player.vehicle) ??
           this.football.getPrompt(this.player.pos, !!this.player.vehicle);
     const kantinPrompt =
       missionPrompt || shopPrompt || duoPrompt || classroomPrompt || this.player.vehicle

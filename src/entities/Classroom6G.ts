@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CharacterModel, type CharacterLook } from './Character';
+import { CharacterModel, LOOKS, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
 import { TEACHERS, type ScheduleSnapshot, type TeacherId } from '../systems/SchoolSchedule';
 
@@ -7,6 +7,8 @@ type RecessGroup = 'basketball' | 'yard' | 'kantin';
 
 interface StudentEntry {
   name: string;
+  col: 0 | 1 | 2;
+  look: CharacterLook;
   seatPos: THREE.Vector3;
   pos: THREE.Vector3;
   heading: number;
@@ -22,6 +24,7 @@ interface StudentEntry {
   path: THREE.Vector3[];
   pathIdx: number;
   seated: boolean;
+  claimedByPlayer: boolean;
 }
 
 interface StudentSpec {
@@ -127,7 +130,8 @@ const STUDENTS: StudentSpec[] = [
   { name: 'Yağmur', col: 0, row: 1, side: 'right', look: girl('#38a169', '#4a2e1e'), tagColor: '#4ade80', line: 'Zümra bütün ders yemek sayıklıyorsun, az kaldı zil çalacak!', recessLine: 'Teneffüste kantin sırası hep uzun ama tost çok güzel!', recessGroup: 'kantin' },
   { name: 'Doğa', col: 0, row: 2, side: 'left', look: girl('#d69e2e', '#523420'), tagColor: '#fbbf24', line: 'Cam kenarından bahçe çok net görünüyor, Müdür dolaşıyor!', recessLine: 'Bahçede hava çok güzel, güneşli Etimesgut sabahı!', recessGroup: 'yard' },
   { name: 'Zeynep', col: 0, row: 2, side: 'right', look: girl('#805ad5', '#2a1b14'), tagColor: '#a78bfa', line: 'Doğa sessiz ol, hoca bizi tahtaya kaldıracak!', recessLine: 'Zil çalmadan biraz yürüyüş yapalım Doğa!', recessGroup: 'yard' },
-  { name: 'Sefa', col: 0, row: 3, side: 'right', look: boy('#c62f2f', '#3b2414', '#2e4a7a', '#ffffff'), tagColor: '#57d38c', line: 'Hoş geldin Yiğit! Yanındaki yerini boş tuttum, yoklamada varsın!', recessLine: 'Yiğit teneffüsteyiz! Müdür Mehmet Sait’e yakalanmadan bahçede turlayalım!', recessGroup: 'yard' },
+  { name: 'Yiğit', col: 0, row: 3, side: 'left', look: LOOKS.student, tagColor: '#38bdf8', line: 'Sefa, bugünkü dersler çok hızlı geçiyor! Teneffüste bahçeye çıkalım.', recessLine: 'Bahçede yeni yılbaşı ağacını gördün mü? Çok iyi olmuş!', recessGroup: 'yard' },
+  { name: 'Sefa', col: 0, row: 3, side: 'right', look: boy('#c62f2f', '#3b2414', '#2e4a7a', '#ffffff'), tagColor: '#57d38c', line: 'Hoş geldin! Yanındaki yer hazır, yoklamada varsın!', recessLine: 'Teneffüsteyiz! Müdür Mehmet Sait’e yakalanmadan bahçede turlayalım!', recessGroup: 'yard' },
   { name: 'İrem', col: 0, row: 4, side: 'left', look: girl('#dd6b8b', '#3a2216'), tagColor: '#f472b6', line: 'Arka cam sırası en iyisi, tahtayı da rahat görüyoruz.', recessLine: 'Beril gel bahçede sohbet edelim, 10 dakika çabuk bitiyor!', recessGroup: 'yard' },
   { name: 'Beril', col: 0, row: 4, side: 'right', look: girl('#319795', '#5b3922'), tagColor: '#2dd4bf', line: 'İrem silgini uzatsana, soruyu yanlış yazmışım!', recessLine: 'Bir sonraki derse defterler hazır, şimdi oyun vakti!', recessGroup: 'yard' },
 
@@ -190,6 +194,7 @@ export class Classroom6G {
   private initializedTeachers = false;
 
   private speechBubble: THREE.Sprite;
+  private playerDeskTag: THREE.Mesh;
   private bubbleTimer = 0;
   private isRecess = false;
 
@@ -233,6 +238,8 @@ export class Classroom6G {
       this.root.add(model.root);
       this.students.push({
         name: s.name,
+        col: s.col,
+        look: s.look,
         seatPos,
         pos: seatPos.clone(),
         heading: 0,
@@ -248,19 +255,20 @@ export class Classroom6G {
         path: [],
         pathIdx: 0,
         seated: true,
+        claimedByPlayer: false,
       });
     }
 
-    // Yiğit (player) desk nameplate
-    const yigitTag = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.46, 0.14),
+    // Dynamic player desk nameplate (moves to whichever 6-G student's desk is claimed)
+    this.playerDeskTag = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.5, 0.14),
       new THREE.MeshStandardMaterial({
-        map: signTexture(['YİĞİT (SEN)'], { w: 256, h: 80, bg: '#16326b', fg: '#ffd166' }),
+        map: signTexture(['SENİN SIRAN'], { w: 256, h: 80, bg: '#16326b', fg: '#ffd166' }),
       }),
     );
-    yigitTag.rotation.x = -Math.PI / 2;
-    yigitTag.position.set(COL_X[0] - 0.28, FLOOR_Y + 0.775, ROW_Z[3]);
-    this.root.add(yigitTag);
+    this.playerDeskTag.rotation.x = -Math.PI / 2;
+    this.playerDeskTag.position.set(COL_X[0] - 0.28, FLOOR_Y + 0.775, ROW_Z[3]);
+    this.root.add(this.playerDeskTag);
 
     this.speechBubble = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
     this.speechBubble.scale.set(2.45, 0.68, 1);
@@ -438,9 +446,53 @@ export class Classroom6G {
     }
   }
 
+  /**
+   * Match an entered player name against 6-G students (Turkish case-insensitive).
+   * If matched, hides the NPC duplicate so the player takes over that student's look & seat!
+   */
+  claimStudentByName(rawName: string): {
+    name: string;
+    look: CharacterLook;
+    seatPos: THREE.Vector3;
+    colLabel: string;
+  } | null {
+    const norm = rawName.trim().toLocaleLowerCase('tr-TR');
+    let matched: StudentEntry | null = null;
+    for (const s of this.students) {
+      s.claimedByPlayer = false;
+      s.model.root.visible = true;
+      if (norm && s.name.toLocaleLowerCase('tr-TR') === norm) {
+        matched = s;
+      }
+    }
+    const labelText = rawName.trim() ? `${rawName.trim().toLocaleUpperCase('tr-TR')} (SEN)` : 'SENİN SIRAN';
+    const tagMat = this.playerDeskTag.material as THREE.MeshStandardMaterial;
+    tagMat.map?.dispose();
+    tagMat.map = signTexture([labelText], { w: 280, h: 80, bg: '#16326b', fg: '#ffd166' });
+    tagMat.needsUpdate = true;
+
+    if (!matched) {
+      this.playerDeskTag.position.set(COL_X[0] - 0.28, FLOOR_Y + 0.775, ROW_Z[3]);
+      return null;
+    }
+    matched.claimedByPlayer = true;
+    matched.model.root.visible = false;
+    matched.tag.visible = false;
+    this.playerDeskTag.position.set(matched.seatPos.x, FLOOR_Y + 0.775, matched.seatPos.z - 0.52);
+
+    const colLabel =
+      matched.col === 0 ? 'Cam Kenarı' : matched.col === 1 ? 'Orta Sıra' : 'Duvar Kenarı';
+    return {
+      name: matched.name,
+      look: matched.look,
+      seatPos: matched.seatPos.clone(),
+      colLabel,
+    };
+  }
+
   /** Live world position of a named 6-G student (tracks both desk & recess positions). */
   getStudentPos(name: string): THREE.Vector3 | null {
-    const found = this.students.find((s) => s.name === name);
+    const found = this.students.find((s) => s.name === name && !s.claimedByPlayer);
     return found ? found.pos : null;
   }
 
@@ -452,6 +504,7 @@ export class Classroom6G {
     let best: StudentEntry | null = null;
     let bestD = 2.2;
     for (const s of this.students) {
+      if (s.claimedByPlayer) continue;
       const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
       if (d < bestD && Math.abs(playerPos.y - s.pos.y) < 1.3) {
         bestD = d;
@@ -590,9 +643,14 @@ export class Classroom6G {
       }
     }
 
-    // Update all 26 students (staggered exits, separation during recess, clean non-overlapping labels)
+    // Update all students (skip any student currently claimed by the player)
     for (let i = 0; i < this.students.length; i++) {
       const s = this.students[i];
+      if (s.claimedByPlayer) {
+        s.model.root.visible = false;
+        s.tag.visible = false;
+        continue;
+      }
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
       const nearNoticeBoard = s.pos.x > 12.5 && s.pos.x < 17.8 && s.pos.z < -19.2 && s.pos.z > -21.2;
       s.tag.visible = sd < 2.9 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);

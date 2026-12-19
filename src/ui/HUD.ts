@@ -73,6 +73,9 @@ export class HUD {
   private overlayEl: HTMLElement;
   private playBtnEl: HTMLButtonElement;
   private overlaySubEl: HTMLElement;
+  private nameEntryBoxEl: HTMLElement;
+  private nameEntryInputEl: HTMLInputElement;
+  private nameEntryErrEl: HTMLElement;
   private detentionEl: HTMLElement;
   private detentionSubEl: HTMLElement;
   private muteBtnEl: HTMLButtonElement;
@@ -93,7 +96,7 @@ export class HUD {
   constructor(
     container: HTMLElement,
     mapFeatures: MapFeature[],
-    onPlayClick: () => void,
+    onPlayClick: (playerName: string) => void,
     onMuteClick: () => void,
     onTimeScaleClick?: () => void,
     onPromptAction?: (code: 'KeyE' | 'KeyQ' | 'KeyF') => void,
@@ -233,7 +236,20 @@ export class HUD {
             <div><span class="keycap">V</span> Araç Kamerası (1./3. Şahıs)</div>
             <div><span class="keycap">Esc</span> Duraklat</div>
           </div>
-          <button class="play-btn" type="button">OYUNA BAŞLA</button>
+          <div class="name-entry-box">
+            <label class="name-entry-label" for="player-name-input">👤 Oyuncu Adın (Zorunlu)</label>
+            <input
+              id="player-name-input"
+              class="name-entry-input"
+              type="text"
+              maxlength="24"
+              autocomplete="off"
+              placeholder="Adını yaz (ör. Lena, Sefa, Emir, Zümra...)"
+            />
+            <div class="name-entry-hint">6-G sınıfındaki bir öğrencinin adını yazarsan o karaktere dönüşür ve kendi sırasına oturursun!</div>
+            <div class="name-entry-err"></div>
+          </div>
+          <button class="play-btn" type="button" disabled>OYUNA BAŞLA</button>
         </div>
       </div>
     `;
@@ -272,6 +288,9 @@ export class HUD {
     this.overlayEl = container.querySelector('.overlay')!;
     this.playBtnEl = container.querySelector('.play-btn')!;
     this.overlaySubEl = container.querySelector('.overlay-sub')!;
+    this.nameEntryBoxEl = container.querySelector('.name-entry-box')!;
+    this.nameEntryInputEl = container.querySelector('.name-entry-input')!;
+    this.nameEntryErrEl = container.querySelector('.name-entry-err')!;
     this.detentionEl = container.querySelector('.detention-banner')!;
     this.detentionSubEl = container.querySelector('.detention-sub')!;
     this.muteBtnEl = container.querySelector('.mute-btn')!;
@@ -285,7 +304,33 @@ export class HUD {
     this.schedTeacherEl = container.querySelector('.schedule-teacher')!;
     this.weatherPillEl = container.querySelector('.weather-pill')!;
 
-    this.playBtnEl.addEventListener('click', () => onPlayClick());
+    const syncNameState = () => {
+      const val = this.nameEntryInputEl.value.trim();
+      const ok = val.length >= 1;
+      if (!this.nameEntryBoxEl.hidden) {
+        this.playBtnEl.disabled = !ok;
+      }
+      if (ok) this.nameEntryErrEl.textContent = '';
+    };
+    const submitPlay = () => {
+      const val = this.nameEntryInputEl.value.trim();
+      if (!this.nameEntryBoxEl.hidden && val.length < 1) {
+        this.nameEntryErrEl.textContent = 'Oyuna başlamak için lütfen bir isim gir!';
+        this.nameEntryInputEl.focus();
+        return;
+      }
+      onPlayClick(val);
+    };
+    this.nameEntryInputEl.addEventListener('input', syncNameState);
+    this.nameEntryInputEl.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitPlay();
+      }
+    });
+    this.playBtnEl.addEventListener('click', submitPlay);
+    syncNameState();
     this.muteBtnEl.addEventListener('click', (e) => {
       e.stopPropagation();
       onMuteClick();
@@ -346,6 +391,8 @@ export class HUD {
   setPaused(paused: boolean, startedOnce: boolean, highScore = 0): void {
     this.overlayEl.classList.toggle('hidden', !paused);
     if (startedOnce) {
+      this.nameEntryBoxEl.hidden = true;
+      this.playBtnEl.disabled = false;
       this.playBtnEl.textContent = 'DEVAM ET';
       if (highScore > 0) {
         this.overlaySubEl.textContent = `Oyun duraklatıldı. En yüksek skor: ${highScore} puan. Devam etmek için tıkla.`;

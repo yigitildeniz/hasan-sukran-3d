@@ -147,6 +147,11 @@ export class ChatUI {
     this.countEl.textContent = `Çevrimiçi: ${Math.max(1, count)}`;
   }
 
+  setPlayerName(name: string): void {
+    this.opts.initialName = name;
+    this.nameBtnEl.textContent = `👤 ${name}`;
+  }
+
   addMessage(msg: ChatMessageEvent): void {
     const row = document.createElement('div');
     row.className = 'mp-msg';
