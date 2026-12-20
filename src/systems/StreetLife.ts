@@ -649,6 +649,22 @@ export class StreetLifeSystem {
     return null;
   }
 
+  /** Proximity lookup for Gemini AI chat across street pedestrians. */
+  getNearestChatPedestrian(
+    playerPos: THREE.Vector3,
+    maxDist = 3.6,
+  ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null {
+    let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null = null;
+    for (const p of this.pedestrians) {
+      if (p.ragdollTimer > 0 || Math.abs(playerPos.y - p.pos.y) > 1.5) continue;
+      const d = Math.hypot(playerPos.x - p.pos.x, playerPos.z - p.pos.z);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        best = { id: `ped_${p.name.toLocaleLowerCase('tr-TR')}`, name: p.name, color: '#38bdf8', dist: d, getPos: () => p.pos };
+      }
+    }
+    return best;
+  }
+
   tryInteractPedestrian(playerPos: THREE.Vector3, inVehicle: boolean): { speaker: string; line: string } | null {
     if (inVehicle) return null;
     for (const p of this.pedestrians) {

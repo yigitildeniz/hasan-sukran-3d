@@ -168,6 +168,22 @@ export class Classroom6H {
     return `${near.entry.displayName} (6-H) ile konuş`;
   }
 
+  /** Proximity lookup for Gemini AI chat across 6-H students. */
+  getNearestChatNpc(
+    playerPos: THREE.Vector3,
+    maxDist = 3.4,
+  ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null {
+    let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null = null;
+    for (const s of this.students) {
+      if (Math.abs(playerPos.y - s.seatPos.y) > 1.5) continue;
+      const d = Math.hypot(playerPos.x - s.seatPos.x, playerPos.z - s.seatPos.z);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        best = { id: s.id, name: `${s.displayName} (6-H)`, color: s.tagColor, dist: d, getPos: () => s.seatPos };
+      }
+    }
+    return best;
+  }
+
   tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): { speaker: string; line: string } | null {
     if (inVehicle) return null;
     const near = this.nearestStudent(playerPos);

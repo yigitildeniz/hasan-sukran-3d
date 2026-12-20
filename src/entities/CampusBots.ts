@@ -605,4 +605,42 @@ export class CampusBots {
       }
     }
   }
+
+  /** Proximity lookup for Gemini AI NPC chat (within maxDist units). */
+  getNearestChatNpc(
+    playerPos: THREE.Vector3,
+    maxDist = 3.6,
+  ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3; canBoardBus?: boolean } | null {
+    const candidates: Array<{ id: string; name: string; color: string; pos: THREE.Vector3; canBoardBus?: boolean }> = [
+      { id: 'gokturk', name: 'Göktürk', color: '#2dd4bf', pos: this.gokturkPos },
+      {
+        id: 'kerem_omer',
+        name: 'Kerem Ömer',
+        color: '#facc15',
+        pos: this.keremPos,
+        canBoardBus: this.busActive && Math.abs(this.busCurrentX - this.busTargetX) < 1.5,
+      },
+      { id: 'sinem_abla', name: 'Sinem Abla', color: '#a78bfa', pos: this.sinemPos },
+      { id: 'selen_abla', name: 'Selen Abla', color: '#2dd4bf', pos: this.selenPos },
+    ];
+    if (this.enesActive) {
+      candidates.push({ id: 'enes_batur', name: 'Enes Batur', color: '#38bdf8', pos: this.enesPos });
+    }
+    let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3; canBoardBus?: boolean } | null = null;
+    for (const c of candidates) {
+      if (Math.abs(playerPos.y - c.pos.y) > 1.6) continue;
+      const d = Math.hypot(playerPos.x - c.pos.x, playerPos.z - c.pos.z);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        best = { id: c.id, name: c.name, color: c.color, dist: d, getPos: () => c.pos, canBoardBus: c.canBoardBus };
+      }
+    }
+    return best;
+  }
+
+  getBusBoardSeat(): { seatPos: THREE.Vector3; yaw: number } {
+    return {
+      seatPos: new THREE.Vector3(this.busTargetX + 0.6, 0.95, this.busZ),
+      yaw: -Math.PI / 2,
+    };
+  }
 }

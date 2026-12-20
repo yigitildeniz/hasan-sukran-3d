@@ -337,6 +337,26 @@ export class EmergencyServices {
     return null;
   }
 
+  /** Proximity lookup for Gemini AI chat with Police Officer Serkan and Firefighter Kaan. */
+  getNearestChatNpc(
+    playerPos: THREE.Vector3,
+    maxDist = 3.6,
+  ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null {
+    const candidates: Array<{ id: string; name: string; color: string; pos: THREE.Vector3 }> = [
+      { id: 'police_serkan', name: 'Polis Memuru Serkan', color: '#3b82f6', pos: this.spots.policeOfficer },
+      { id: 'firefighter_kaan', name: 'İtfaiyeci Kaan', color: '#ef4444', pos: this.spots.firefighter },
+    ];
+    let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null = null;
+    for (const c of candidates) {
+      if (Math.abs(playerPos.y - c.pos.y) > 1.6) continue;
+      const d = Math.hypot(playerPos.x - c.pos.x, playerPos.z - c.pos.z);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        best = { id: c.id, name: c.name, color: c.color, dist: d, getPos: () => c.pos };
+      }
+    }
+    return best;
+  }
+
   /** Triggers a lively siren chase when the player steals a car! */
   startCarTheftChase(): void {
     this.chaseTimer = 18;

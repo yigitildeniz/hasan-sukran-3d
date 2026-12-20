@@ -500,6 +500,30 @@ export class Classroom6G {
     return this.isRecess;
   }
 
+  /** Proximity lookup for Gemini AI chat across all 6-G students & teachers. */
+  getNearestChatNpc(
+    playerPos: THREE.Vector3,
+    maxDist = 3.5,
+  ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null {
+    let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null = null;
+    for (const t of this.teachers.values()) {
+      if (Math.abs(playerPos.y - t.pos.y) > 1.5) continue;
+      const d = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        const def = TEACHERS[t.id];
+        best = { id: t.id, name: def.name, color: def.accent, dist: d, getPos: () => t.pos };
+      }
+    }
+    for (const s of this.students) {
+      if (s.claimedByPlayer || Math.abs(playerPos.y - s.pos.y) > 1.5) continue;
+      const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        best = { id: s.name.toLocaleLowerCase('tr-TR'), name: s.name, color: '#38bdf8', dist: d, getPos: () => s.pos };
+      }
+    }
+    return best;
+  }
+
   private nearestStudent(playerPos: THREE.Vector3): StudentEntry | null {
     let best: StudentEntry | null = null;
     let bestD = 2.2;

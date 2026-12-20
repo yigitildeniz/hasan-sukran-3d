@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts HasanSukranReels out/reels_hasansukran.mp4 --codec=h264"
+    "render": "remotion render src/index.ts HasanSukranReels out/reels_hasansukran.mp4 --codec=h264",
+    "render:ai": "remotion render src/index.ts AiUpdateReels out/reels_ai_sohbet_guncelleme.mp4 --codec=h264"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.242",
