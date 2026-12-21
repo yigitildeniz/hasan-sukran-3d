@@ -19,6 +19,10 @@ export class Input {
       window.matchMedia('(pointer: coarse)').matches;
 
     window.addEventListener('keydown', (e) => {
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || (ae as HTMLElement).isContentEditable)) {
+        return;
+      }
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
@@ -49,17 +53,25 @@ export class Input {
     });
   }
 
-  requestLock(): void {
+  requestLock(onRejected?: () => void): void {
     // On touch devices or browsers without pointer lock, enter touch gameplay mode directly
     if (this.isTouchDevice || typeof this.element.requestPointerLock !== 'function') {
       this.setTouchLocked(true);
       return;
     }
-    const req = this.element.requestPointerLock() as unknown;
-    if (req instanceof Promise) {
-      req.catch(() => {
-        if (window.innerWidth <= 900) this.setTouchLocked(true);
-      });
+    try {
+      const req = this.element.requestPointerLock() as unknown;
+      if (req instanceof Promise) {
+        req.catch(() => {
+          if (window.innerWidth <= 900) {
+            this.setTouchLocked(true);
+          } else {
+            onRejected?.();
+          }
+        });
+      }
+    } catch {
+      onRejected?.();
     }
   }
 

@@ -65,12 +65,12 @@ const sharedVehicleAssets = (() => {
 
 const SPECS: Record<VehicleKind, Spec> = {
   car: {
-    maxSpeed: 21,
-    reverseSpeed: 7,
-    accel: 12.5,
-    brake: 20,
-    drag: 2.2,
-    turnRate: 2.05,
+    maxSpeed: 36,
+    reverseSpeed: 11,
+    accel: 24,
+    brake: 32,
+    drag: 1.75,
+    turnRate: 2.2,
     halfWidth: 0.92,
     halfLength: 2.05,
     seatOffset: new THREE.Vector3(-0.36, 0.42, 0.14),
@@ -83,12 +83,12 @@ const SPECS: Record<VehicleKind, Spec> = {
     modelKey: 'car',
   },
   scooter: {
-    maxSpeed: 16.5,
-    reverseSpeed: 4,
-    accel: 11.5,
-    brake: 16,
-    drag: 2.4,
-    turnRate: 2.5,
+    maxSpeed: 34,
+    reverseSpeed: 6,
+    accel: 26,
+    brake: 28,
+    drag: 1.85,
+    turnRate: 2.65,
     halfWidth: 0.42,
     halfLength: 0.95,
     seatOffset: new THREE.Vector3(0, 0.36, 0.22),
@@ -101,12 +101,12 @@ const SPECS: Record<VehicleKind, Spec> = {
     modelKey: 'scooter',
   },
   escooter: {
-    maxSpeed: 12.5,
-    reverseSpeed: 3,
-    accel: 10.5,
-    brake: 15,
-    drag: 2.8,
-    turnRate: 2.9,
+    maxSpeed: 19,
+    reverseSpeed: 4,
+    accel: 17,
+    brake: 21,
+    drag: 2.2,
+    turnRate: 2.95,
     halfWidth: 0.34,
     halfLength: 0.68,
     seatOffset: new THREE.Vector3(0, 0.18, 0.14),
@@ -272,12 +272,12 @@ export class Vehicle {
       const decel = s.brake * mult * (handbrake ? 0.8 : 1) * (0.55 + 0.45 * surf.grip) * dt;
       vf = Math.abs(vf) <= decel ? 0 : vf - Math.sign(vf) * decel;
     } else if (throttle > 0) {
-      // Gradual acceleration curve: strong pull at low speed, tapering near top speed
+      // Strong acceleration curve: punchy launch with sustained pull right up to top speed
       const ratio = THREE.MathUtils.clamp(vf / top, 0, 1);
-      const curve = 1 - ratio * ratio * 0.82;
-      vf = Math.min(Math.max(vf, top), vf + s.accel * mult * curve * (0.7 + 0.3 * surf.grip) * dt);
+      const curve = 1 - ratio * ratio * 0.62;
+      vf = Math.min(Math.max(vf, top), vf + s.accel * mult * curve * (0.75 + 0.25 * surf.grip) * dt);
     } else if (throttle < 0) {
-      vf = Math.max(-s.reverseSpeed * mult, vf - s.accel * 0.7 * mult * dt);
+      vf = Math.max(-s.reverseSpeed * mult, vf - s.accel * 0.72 * mult * dt);
     }
 
     // Rolling resistance (stronger on grass / dirt) and gentle bleed-off above surface top speed
@@ -315,7 +315,7 @@ export class Vehicle {
 
     // --- integrate with sub-steps (no tunnelling through thin walls at high speed)
     const travel = Math.hypot(this.vel.x, this.vel.z) * dt;
-    const steps = Math.min(6, Math.max(1, Math.ceil(travel / 0.3)));
+    const steps = Math.min(10, Math.max(1, Math.ceil(travel / 0.28)));
     const sdt = dt / steps;
     const bound = CONFIG.world.half - 2.5;
     for (let i = 0; i < steps; i++) {

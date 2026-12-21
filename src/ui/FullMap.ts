@@ -45,7 +45,7 @@ export class FullMapModal {
       <div class="fullmap-modal hud-panel">
         <div class="fullmap-header">
           <div>
-            <div class="fullmap-kicker">ETİMESGUT • ATAKENT MAHALLESİ</div>
+            <div class="fullmap-kicker">HASAN ŞÜKRAN 3D • ATAKENT MAHALLESİ</div>
             <div class="fullmap-title">🗺️ Kuş Bakışı Harita</div>
           </div>
           <button type="button" class="mod-close fullmap-close-btn" title="Kapat (M / Esc)">✕</button>

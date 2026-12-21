@@ -51,8 +51,8 @@ export class TouchControls {
 
       <div class="touch-left">
         <div class="touch-mini-row">
-          <button type="button" class="touch-mini" data-act="sprint">🏃 Koş</button>
-          <button type="button" class="touch-mini" data-act="crouch">⬇️ Eğil</button>
+          <button type="button" class="touch-mini" data-act="sprint" title="Koş" aria-label="Koş">🏃</button>
+          <button type="button" class="touch-mini" data-act="crouch" title="Eğil" aria-label="Eğil">⬇</button>
         </div>
         <div class="joy-base">
           <div class="joy-knob"></div>
@@ -60,12 +60,12 @@ export class TouchControls {
       </div>
 
       <div class="touch-right">
-        <button type="button" class="touch-btn secondary hidden" data-act="noodle">Q<span>Noodle</span></button>
-        <button type="button" class="touch-btn secondary hidden" data-act="horn">📯<span>Korna</span></button>
-        <button type="button" class="touch-btn secondary hidden" data-act="cam">V<span>Kamera</span></button>
-        <button type="button" class="touch-btn vehicle hidden" data-act="vehicle">F<span>Araç</span></button>
-        <button type="button" class="touch-btn interact" data-act="interact">E<span>Etkileş</span></button>
-        <button type="button" class="touch-btn jump" data-act="jump">⤒<span>Zıpla</span></button>
+        <button type="button" class="touch-btn secondary hidden" data-act="noodle" title="Noodle" aria-label="Noodle">🍜</button>
+        <button type="button" class="touch-btn secondary hidden" data-act="horn" title="Korna" aria-label="Korna">📯</button>
+        <button type="button" class="touch-btn secondary hidden" data-act="cam" title="Kamera" aria-label="Kamera">🎥</button>
+        <button type="button" class="touch-btn vehicle hidden" data-act="vehicle" title="Araç" aria-label="Araç">🚗</button>
+        <button type="button" class="touch-btn interact" data-act="interact" title="Etkileşim" aria-label="Etkileşim">E</button>
+        <button type="button" class="touch-btn jump" data-act="jump" title="Zıpla" aria-label="Zıpla">↑</button>
       </div>
     `;
 
@@ -272,6 +272,6 @@ export class TouchControls {
     this.btnCam.classList.toggle('hidden', !state.inVehicle);
     this.btnHorn.classList.toggle('hidden', !state.inVehicle);
     this.btnNoodle.classList.toggle('hidden', !state.hasConsume);
-    this.btnJump.innerHTML = state.inVehicle ? '■<span>Fren</span>' : '⤒<span>Zıpla</span>';
+    this.btnJump.textContent = state.inVehicle ? '■' : '↑';
   }
 }

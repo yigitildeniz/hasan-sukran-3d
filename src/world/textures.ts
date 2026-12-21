@@ -53,50 +53,86 @@ export interface FacadeOpts {
   bricks?: boolean;
   balcony?: boolean;
   band?: string;
+  /** Render richer Turkish residential apartment masonry, pilasters, curtains & architectural trim. */
+  detailedApt?: boolean;
 }
 
 /** One window bay. Returns [colorMap, roughnessMap]. */
 export function facadeTextures(key: string, o: FacadeOpts): [THREE.Texture, THREE.Texture] {
   const color = cached(`facade-c-${key}`, () => {
-    const S = 256;
+    const S = o.detailedApt ? 512 : 256;
+    const sc = S / 256;
     const [c, ctx] = canvas(S, S);
     ctx.fillStyle = o.wall;
     ctx.fillRect(0, 0, S, S);
     if (o.bricks) {
-      for (let y = 0; y < S; y += 10) {
-        const off = (y / 10) % 2 ? 12 : 0;
-        for (let x = -24; x < S; x += 24) {
+      for (let y = 0; y < S; y += 10 * sc) {
+        const off = (Math.round(y / (10 * sc)) % 2) ? 12 * sc : 0;
+        for (let x = -24 * sc; x < S; x += 24 * sc) {
           const l = 0.85 + rand() * 0.25;
           ctx.fillStyle = shade(o.wall, l);
-          ctx.fillRect(x + off + 1, y + 1, 22, 8);
+          ctx.fillRect(x + off + sc, y + sc, 22 * sc, 8 * sc);
         }
       }
     } else {
-      noise(ctx, S, S, 0.08, 2500);
+      noise(ctx, S, S, o.detailedApt ? 0.055 : 0.08, o.detailedApt ? 4200 : 2500);
+    }
+    if (o.detailedApt) {
+      // Subtle vertical architectural pilasters on bay edges & top floor-slab shadow
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.fillRect(0, 0, 10 * sc, S);
+      ctx.fillStyle = 'rgba(0,0,0,0.07)';
+      ctx.fillRect(S - 8 * sc, 0, 8 * sc, S);
+      ctx.fillStyle = 'rgba(0,0,0,0.11)';
+      ctx.fillRect(0, 0, S, 7 * sc);
+      // Fine plaster expansion grooves
+      ctx.fillStyle = 'rgba(0,0,0,0.055)';
+      ctx.fillRect(0, Math.round(S * 0.5), S, 2 * sc);
     }
     if (o.band) {
       ctx.fillStyle = o.band;
-      ctx.fillRect(0, S - 18, S, 18);
-      ctx.fillStyle = 'rgba(255,255,255,0.12)';
-      ctx.fillRect(0, S - 18, S, 2);
+      ctx.fillRect(0, S - 18 * sc, S, 18 * sc);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, S - 18 * sc, S, 2.5 * sc);
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(0, S - 3 * sc, S, 3 * sc);
     }
     const [x0, y0, x1, y1] = o.win.map((v) => v * S);
     if (x1 <= x0) return toTexture(c);
-    // recess shadow
+    // Deep architectural window recess shadow
     ctx.fillStyle = o.wallDark;
-    ctx.fillRect(x0 - 6, y0 - 6, x1 - x0 + 12, y1 - y0 + 14);
-    // frame
+    ctx.fillRect(x0 - 6 * sc, y0 - 6 * sc, x1 - x0 + 12 * sc, y1 - y0 + 14 * sc);
+    if (o.detailedApt) {
+      // Decorative light surround trim (söve)
+      ctx.strokeStyle = 'rgba(248, 245, 238, 0.72)';
+      ctx.lineWidth = 4 * sc;
+      ctx.strokeRect(x0 - 6 * sc, y0 - 6 * sc, x1 - x0 + 12 * sc, y1 - y0 + 12 * sc);
+    }
+    // Outer PVC frame
     ctx.fillStyle = o.frame;
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    // glass
+    // Tinted sky/interior glass gradient
     const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, '#9fc1d8');
-    g.addColorStop(0.45, '#3d5f7a');
-    g.addColorStop(1, '#1d3043');
-    const f = 7;
+    g.addColorStop(0, o.detailedApt ? '#8cb4cf' : '#9fc1d8');
+    g.addColorStop(0.45, '#35536b');
+    g.addColorStop(1, '#182838');
+    const f = 7 * sc;
     ctx.fillStyle = g;
     ctx.fillRect(x0 + f, y0 + f, x1 - x0 - 2 * f, y1 - y0 - 2 * f);
-    // reflection streak
+    if (o.detailedApt) {
+      // Subtle warm interior tulle curtain hints on left/right window edges
+      const curW = (x1 - x0 - 2 * f) * 0.22;
+      ctx.fillStyle = 'rgba(246, 242, 232, 0.24)';
+      ctx.fillRect(x0 + f, y0 + f, curW, y1 - y0 - 2 * f);
+      ctx.fillRect(x1 - f - curW, y0 + f, curW, y1 - y0 - 2 * f);
+      // Warm interior room glow tint at bottom of glass
+      const warm = ctx.createLinearGradient(0, y0 + (y1 - y0) * 0.55, 0, y1 - f);
+      warm.addColorStop(0, 'rgba(255, 215, 160, 0)');
+      warm.addColorStop(1, 'rgba(255, 205, 140, 0.14)');
+      ctx.fillStyle = warm;
+      ctx.fillRect(x0 + f, y0 + (y1 - y0) * 0.55, x1 - x0 - 2 * f, (y1 - y0) * 0.45 - f);
+    }
+    // Diagonal sky reflection streak
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
     ctx.beginPath();
     ctx.moveTo(x0 + f, y0 + (y1 - y0) * 0.55);
@@ -104,17 +140,28 @@ export function facadeTextures(key: string, o: FacadeOpts): [THREE.Texture, THRE
     ctx.lineTo(x0 + (x1 - x0) * 0.62, y0 + f);
     ctx.lineTo(x0 + f, y0 + (y1 - y0) * 0.8);
     ctx.fill();
-    // mullions
+    // Mullions & sash lines
     ctx.fillStyle = o.frame;
-    ctx.fillRect((x0 + x1) / 2 - 3, y0, 6, y1 - y0);
-    ctx.fillRect(x0, y0 + (y1 - y0) * 0.3 - 3, x1 - x0, 6);
-    // sill
-    ctx.fillStyle = '#d9d4ca';
-    ctx.fillRect(x0 - 8, y1, x1 - x0 + 16, 6);
+    ctx.fillRect((x0 + x1) / 2 - 3 * sc, y0, 6 * sc, y1 - y0);
+    ctx.fillRect(x0, y0 + (y1 - y0) * 0.3 - 3 * sc, x1 - x0, 6 * sc);
+    if (o.detailedApt) {
+      // Crisp sash shadow + silver window handle
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.28)';
+      ctx.fillRect((x0 + x1) / 2 - 0.5 * sc, y0 + f, 1.5 * sc, y1 - y0 - 2 * f);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect((x0 + x1) / 2 + 5 * sc, y0 + (y1 - y0) * 0.58, 3 * sc, 10 * sc);
+    }
+    // Marble windowsill (denizlik) + drop shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(x0 - 8 * sc, y1 + 6 * sc, x1 - x0 + 16 * sc, 5 * sc);
+    ctx.fillStyle = '#e2ddd4';
+    ctx.fillRect(x0 - 8 * sc, y1, x1 - x0 + 16 * sc, 6 * sc);
     if (o.balcony) {
-      ctx.fillStyle = 'rgba(40,40,45,0.85)';
-      ctx.fillRect(x0 - 14, y1 - (y1 - y0) * 0.38, x1 - x0 + 28, 4);
-      for (let x = x0 - 14; x < x1 + 14; x += 9) ctx.fillRect(x, y1 - (y1 - y0) * 0.38, 2, (y1 - y0) * 0.38 + 6);
+      ctx.fillStyle = 'rgba(32,36,44,0.88)';
+      ctx.fillRect(x0 - 14 * sc, y1 - (y1 - y0) * 0.36, x1 - x0 + 28 * sc, 4 * sc);
+      for (let x = x0 - 14 * sc; x < x1 + 14 * sc; x += 9 * sc) {
+        ctx.fillRect(x, y1 - (y1 - y0) * 0.36, 2 * sc, (y1 - y0) * 0.36 + 6 * sc);
+      }
     }
     return toTexture(c);
   });
@@ -124,7 +171,7 @@ export function facadeTextures(key: string, o: FacadeOpts): [THREE.Texture, THRE
     ctx.fillStyle = '#e6e6e6';
     ctx.fillRect(0, 0, S, S);
     const [x0, y0, x1, y1] = o.win.map((v) => v * S);
-    ctx.fillStyle = '#1a1a1a';
+    ctx.fillStyle = '#141414';
     ctx.fillRect(x0 + 3, y0 + 3, x1 - x0 - 6, y1 - y0 - 6);
     return toTexture(c, false);
   });

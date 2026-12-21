@@ -6,7 +6,7 @@ export interface ElevatorFloorOption {
 }
 
 const FLOORS: ElevatorFloorOption[] = [
-  { floor: 1, title: '1. Kat', desc: 'Zemin • Okul Kantini & 6. Sınıflar (6-G, 6-H)', badge: 'ZEMİN' },
+  { floor: 1, title: '1. Kat', desc: 'Zemin • Okul Kantini & 6-G / 8/N Sınıfları', badge: 'ZEMİN' },
   { floor: 2, title: '2. Kat', desc: '7. Sınıflar (7-A, 7-B, 7-C, 7-D, 7-E)', badge: 'KAT 2' },
   { floor: 3, title: '3. Kat', desc: '8. Sınıflar (8-A, 8-B, 8-C, 8-D, 8-E)', badge: 'KAT 3' },
 ];

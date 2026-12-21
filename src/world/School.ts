@@ -124,7 +124,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
   // corridor wall with classroom doors
   const rooms = [
-    { x0: -40, x1: -28, name: '6-H' },
+    { x0: -40, x1: -28, name: '8/N' },
     { x0: -28, x1: -16, name: 'AKIL OYUNLARI' },
     { x0: -16, x1: -4, name: 'MÜDÜR ODASI' },
     { x0: -4, x1: 8, name: '6-G' },
@@ -173,9 +173,9 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   corridorLight.position.set(-10, 3.6, -18.6);
   const classLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
   classLight.position.set(2, 3.6, -25.5);
-  const class6HLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
-  class6HLight.position.set(-34, 3.6, -25.5);
-  ctx.root.add(corridorLight, classLight, class6HLight);
+  const class8NLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
+  class8NLight.position.set(-34, 3.6, -25.5);
+  ctx.root.add(corridorLight, classLight, class8NLight);
 
   // lockers + notice board along the corridor
   for (let x = -38; x < -15; x += 1.0) {
@@ -219,19 +219,24 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   const g6Cols = [-2.4, 1.8, 5.8]; // Cam Kenarı (Sol), Orta Sıra, Duvar Kenarı (Sağ)
   const g6Rows = [-27.2, -26.05, -24.9, -23.75, -22.6];
   const g6Desks: THREE.Vector3[] = [];
-  // 6-H classroom (rooms[0]: x -40..-28, 3 cols x 4 rows, double chairs)
-  const h6 = rooms[0];
-  const h6Cols = [-37.6, -34.0, -30.4];
-  const h6Rows = [-27.2, -25.85, -24.5, -23.15];
-  const h6Desks: THREE.Vector3[] = [];
+  // 8/N classroom (rooms[0]: x -40..-28; 13 double desks = 26 seats: 4 left, 5 middle, 4 right; doorway clear!)
+  const n8 = rooms[0];
+  const n8Cols = [-37.8, -34.0, -30.2];
+  const n8Rows = [-27.2, -26.05, -24.9, -23.75, -22.6];
+  const n8Desks: THREE.Vector3[] = [];
   const addDeskCol = (x: number, z: number, list: THREE.Vector3[]) => {
     list.push(V(x, 0, z));
     ctx.collision.addBox(x - 0.56, x + 0.56, FLOOR, FLOOR + 0.77, z - 0.24, z + 0.24);
   };
   for (const cx of g6Cols) for (const rz of g6Rows) addDeskCol(cx, rz, g6Desks);
-  for (const cx of h6Cols) for (const rz of h6Rows) addDeskCol(cx, rz, h6Desks);
+  n8Cols.forEach((cx, colIdx) => {
+    const rowCount = colIdx === 1 ? 5 : 4;
+    for (let r = 0; r < rowCount; r++) {
+      addDeskCol(cx, n8Rows[r], n8Desks);
+    }
+  });
 
-  const allDesks = [...g6Desks, ...h6Desks];
+  const allDesks = [...g6Desks, ...n8Desks];
   const dtGeo = new THREE.BoxGeometry(1.16, 0.05, 0.5);
   const dfGeo = new THREE.BoxGeometry(1.06, 0.7, 0.05);
   const seatGeo = new THREE.BoxGeometry(0.4, 0.04, 0.38);
@@ -249,12 +254,12 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   buildInst(dtGeo, M.deskTop, allDesks, (p, out) => out.set(p.x, FLOOR + 0.745, p.z));
   buildInst(dfGeo, M.metalDark, allDesks, (p, out) => out.set(p.x, FLOOR + 0.37, p.z - 0.2));
 
-  // Two chairs per double desk in 6-G and 6-H
+  // Two chairs per double desk in 6-G and 8/N
   const chairPts: THREE.Vector3[] = [];
   for (const p of g6Desks) {
     chairPts.push(V(p.x - 0.28, 0, p.z + 0.52), V(p.x + 0.28, 0, p.z + 0.52));
   }
-  for (const p of h6Desks) {
+  for (const p of n8Desks) {
     chairPts.push(V(p.x - 0.28, 0, p.z + 0.52), V(p.x + 0.28, 0, p.z + 0.52));
   }
   buildInst(seatGeo, M.chairBlue, chairPts, (p, out) => out.set(p.x, FLOOR + 0.44, p.z));
@@ -274,23 +279,23 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   ctx.root.add(portrait);
   // Teacher desk on the LEFT side of 6-G (x: -3.4..-1.6, z: -29.0..-28.3)
   boxMM(ctx, g6.x0 + 0.6, g6.x0 + 2.4, FLOOR, FLOOR + 0.78, -29.0, -28.3, M.wood);
-  // 6-H classroom blackboard, Atatürk portrait & teacher desk
-  const bb6H = new THREE.Mesh(
+  // 8/N classroom blackboard, Atatürk portrait & teacher desk
+  const bb8N = new THREE.Mesh(
     new THREE.PlaneGeometry(4.4, 1.5),
     new THREE.MeshStandardMaterial({
-      map: signTexture(['6-H SINIFI', 'Hasan Şükran Saruhan Ortaokulu'], {
+      map: signTexture(['8/N SINIFI', 'Hasan Şükran Saruhan Ortaokulu'], {
         w: 880, h: 300, bg: '#163c2c', fg: '#f4f8f5', border: '#8c6239',
       }),
       roughness: 0.9,
     }),
   );
-  bb6H.position.set(h6.x0 + 6, 2.1, A.z0 + W + 0.02);
-  ctx.root.add(bb6H);
-  boxMM(ctx, h6.x0 + 3.7, h6.x0 + 8.3, 1.3, 1.35, A.z0 + W, A.z0 + W + 0.1, M.wood, { collide: false });
-  const portrait6H = portrait.clone();
-  portrait6H.position.set(h6.x0 + 6, 3.4, A.z0 + W + 0.02);
-  ctx.root.add(portrait6H);
-  boxMM(ctx, h6.x0 + 9.2, h6.x0 + 11.0, FLOOR, FLOOR + 0.78, -29.0, -28.3, M.wood);
+  bb8N.position.set(n8.x0 + 6, 2.1, A.z0 + W + 0.02);
+  ctx.root.add(bb8N);
+  boxMM(ctx, n8.x0 + 3.7, n8.x0 + 8.3, 1.3, 1.35, A.z0 + W, A.z0 + W + 0.1, M.wood, { collide: false });
+  const portrait8N = portrait.clone();
+  portrait8N.position.set(n8.x0 + 6, 3.4, A.z0 + W + 0.02);
+  ctx.root.add(portrait8N);
+  boxMM(ctx, n8.x0 + 9.2, n8.x0 + 11.0, FLOOR, FLOOR + 0.78, -29.0, -28.3, M.wood);
   // principal office furniture
   const po = rooms[2];
   boxMM(ctx, po.x0 + 4, po.x0 + 8, FLOOR, FLOOR + 0.8, -27.6, -26.6, M.wood);
@@ -402,19 +407,19 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   {
     const elevDoorMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.72 });
     const elevFrameMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.65 });
-    const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#16a34a', emissiveIntensity: 1.4 });
+    const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 1.4 });
 
-    const buildElevatorFront = (fy: number, floorNum: 1 | 2 | 3) => {
+    const buildElevatorFront = (fy: number, _floorNum: 1 | 2 | 3) => {
       // Dark steel surround frame & silver double sliding doors
       boxMM(ctx, ELEV_X - 1.08, ELEV_X + 1.08, fy, fy + 2.55, ELEV_Z - 0.14, ELEV_Z + 0.04, elevFrameMat, { collide: false });
       boxMM(ctx, ELEV_X - 0.92, ELEV_X - 0.02, fy + 0.02, fy + 2.42, ELEV_Z - 0.16, ELEV_Z - 0.08, elevDoorMat, { collide: false });
       boxMM(ctx, ELEV_X + 0.02, ELEV_X + 0.92, fy + 0.02, fy + 2.42, ELEV_Z - 0.16, ELEV_Z - 0.08, elevDoorMat, { collide: false });
-      // Digital LED floor indicator above doors
+      // Digital LED floor indicator above doors (temporarily closed)
       const led = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.75, 0.36),
+        new THREE.PlaneGeometry(1.95, 0.38),
         new THREE.MeshStandardMaterial({
-          map: signTexture([`ASANSÖR • ${floorNum}. KAT`], { w: 480, h: 96, bg: '#0f172a', fg: '#fbbf24', border: '#38bdf8' }),
-          emissive: '#1e293b',
+          map: signTexture(['ASANSÖR • KAPALI'], { w: 480, h: 96, bg: '#1e1b24', fg: '#f87171', border: '#ef4444' }),
+          emissive: '#221015',
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
@@ -1258,7 +1263,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
   // ---------------------------------------------------------------- zones
   ctx.zones.push(
-    { id: '6h', label: '6-H Sınıfı', minX: -40, maxX: -28, minZ: A.z0, maxZ: CZ, school: true },
+    { id: '8n', label: '8/N Sınıfı', minX: -40, maxX: -28, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'office', label: 'Müdür Odası', minX: -16, maxX: -4, minZ: A.z0, maxZ: CZ, restricted: true, school: true },
     { id: 'mind_games', label: 'Akıl Oyunları Sınıfı', minX: -28, maxX: -16, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 20, minZ: A.z0, maxZ: CZ, school: true },

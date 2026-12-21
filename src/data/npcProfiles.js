@@ -5,14 +5,14 @@
  */
 
 export const NPC_PROFILES = {
-  kerem_omer: {
-    id: 'kerem_omer',
-    name: 'Kerem Ömer',
+  ali_kerem: {
+    id: 'ali_kerem',
+    name: 'Ali Kerem',
     color: '#facc15',
     voice: { pitch: 1.24, rate: 1.18 },
     greeting: 'Selam! Akşam servisi gelince en ön koltuğu ben kapıyorum, sakın göz koyma!',
     personality:
-      'Sen Hasan Şükran Saruhan Ortaokulu öğrencisi Kerem Ömer’sin. Tek derdin okul servisinde en ön koltuğa oturmak. Oyuncu ne sorarsa sorsun konuyu bir şekilde servisin en ön koltuğuna bağla. İnatçı, enerjik ama çok komik ol. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.',
+      'Sen Hasan Şükran Saruhan Ortaokulu öğrencisi Ali Kerem’sin. Tek derdin okul servisinde en ön koltuğa oturmak. Oyuncu ne sorarsa sorsun konuyu bir şekilde servisin en ön koltuğuna bağla. İnatçı, enerjik ama çok komik ol. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.',
   },
   gokturk: {
     id: 'gokturk',
@@ -159,8 +159,11 @@ export function getNpcProfile(id, name, color) {
     return NPC_PROFILES[key];
   }
 
-  // İsim üzerinden de eşleşme kontrolü (ör. 'Kerem Ömer', 'Müdür', 'Göktürk')
+  // İsim üzerinden de eşleşme kontrolü (ör. 'Ali Kerem', 'Müdür', 'Göktürk')
   const nameLower = String(name || '').trim().toLocaleLowerCase('tr-TR');
+  if (key === 'kerem_omer' || nameLower.includes('ali kerem')) {
+    return NPC_PROFILES.ali_kerem;
+  }
   for (const prof of Object.values(NPC_PROFILES)) {
     if (prof.name.toLocaleLowerCase('tr-TR') === nameLower) {
       return prof;
@@ -171,6 +174,7 @@ export function getNpcProfile(id, name, color) {
   }
 
   const cleanName = String(name || id || 'Mahalle Sakini').trim();
+  const is8N = key.startsWith('8n-') || cleanName.includes('(8/N)');
   let hash = 0;
   for (let i = 0; i < cleanName.length; i++) hash = (hash * 31 + cleanName.charCodeAt(i)) | 0;
   const pitch = 0.95 + (Math.abs(hash) % 30) / 100; // 0.95..1.24
@@ -180,7 +184,11 @@ export function getNpcProfile(id, name, color) {
     name: cleanName,
     color: color || '#38bdf8',
     voice: { pitch, rate },
-    greeting: `Selam! Ben ${cleanName}. Hasan Şükran Saruhan Ortaokulu ve Elvankent çevresinde keyifler nasıl?`,
-    personality: `Sen ${cleanName} isminde, Hasan Şükran Saruhan Ortaokulu ve Elvankent/Atakent çevresinde takılan güler yüzlü, samimi ve sohbeti keyifli bir karaktersin. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.`,
+    greeting: is8N
+      ? `Selam! Ben ${cleanName.replace(' (8/N)', '')}, 8/N sınıfındayım. Dersler ve teneffüs nasıl gidiyor?`
+      : `Selam! Ben ${cleanName}. Hasan Şükran Saruhan Ortaokulu ve Elvankent çevresinde keyifler nasıl?`,
+    personality: is8N
+      ? `Sen Hasan Şükran Saruhan Ortaokulu 8/N sınıfı öğrencisi ${cleanName.replace(' (8/N)', '')} isimli neşeli, samimi ve arkadaş canlısı bir öğrencisin. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.`
+      : `Sen ${cleanName} isminde, Hasan Şükran Saruhan Ortaokulu ve Elvankent/Atakent çevresinde takılan güler yüzlü, samimi ve sohbeti keyifli bir karaktersin. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.`,
   };
 }

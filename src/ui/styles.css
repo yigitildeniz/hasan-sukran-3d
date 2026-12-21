@@ -490,10 +490,10 @@ html, body, #app {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
 }
 
-/* ---------- Bottom-Right Controls Hint (cleanly lifted above any corner badge) ---------- */
+/* ---------- Bottom-Right Controls Hint (cleanly lifted above Powered by Netlify badge) ---------- */
 .controls-bar {
   position: absolute;
-  bottom: 54px;
+  bottom: 76px;
   right: 18px;
   padding: 7px 12px;
   font-size: 11px;
@@ -502,7 +502,7 @@ html, body, #app {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px 10px;
-  max-width: min(560px, calc(100vw - 220px));
+  max-width: min(580px, calc(100vw - 240px));
 }
 
 .controls-bar b {
@@ -750,16 +750,36 @@ html, body, #app {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+    calc(max(12px, env(safe-area-inset-bottom, 0px)) + 82px) max(12px, env(safe-area-inset-left, 0px));
   background: radial-gradient(circle at 50% 35%, rgba(22, 30, 44, 0.55), rgba(8, 10, 16, 0.86));
   backdrop-filter: blur(8px);
   pointer-events: auto;
-  z-index: 30;
+  z-index: 55;
   transition: opacity 0.25s ease;
 }
 
 .overlay.hidden {
   opacity: 0;
   pointer-events: none;
+  visibility: hidden;
+}
+
+/* Completely hide all in-game HUD controls while start/pause screen is visible */
+body.overlay-open .hud-top-left,
+body.overlay-open .hud-top-right,
+body.overlay-open .mission-card,
+body.overlay-open .crosshair,
+body.overlay-open .prompt-stack,
+body.overlay-open .controls-bar,
+body.overlay-open .mute-btn,
+body.overlay-open .map-btn,
+body.overlay-open .mp-chat-wrap,
+body.overlay-open .touch-controls,
+body.overlay-open .toast-box {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .overlay-card {
@@ -2668,4 +2688,265 @@ body,
   border-color: rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   opacity: 0.65;
+}
+
+/* ---------------------------------------------------------------- Final Mobile Portrait & Landscape Polish (Netlify-Safe + Minimal Translucent Controls) */
+.overlay-card {
+  max-height: calc(100dvh - 104px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  /* Hide desktop keyboard cheat-sheet on touch/mobile start screen so OYUNA BAŞLA stays cleanly centered & above Netlify badge */
+  .keys-grid {
+    display: none !important;
+  }
+
+  .overlay-card {
+    padding: 16px 16px 18px;
+  }
+
+  .overlay-sub {
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  .play-btn {
+    width: 100%;
+    padding: 12px 22px;
+    font-size: 14.5px;
+  }
+
+  /* Compact, minimal semi-transparent mobile top-left utility buttons */
+  .map-btn {
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border-radius: 9px !important;
+    top: calc(max(6px, env(safe-area-inset-top, 0px)) + 32px) !important;
+    left: calc(max(6px, env(safe-area-inset-left, 0px)) + clamp(84px, 22vmin, 114px)) !important;
+    background: rgba(11, 14, 20, 0.48);
+  }
+
+  .map-btn::before {
+    content: '🗺️' !important;
+    font-size: 13px !important;
+  }
+
+  .touch-pause-btn {
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    left: calc(max(6px, env(safe-area-inset-left, 0px)) + clamp(84px, 22vmin, 114px)) !important;
+    width: 28px !important;
+    height: 28px !important;
+    background: rgba(11, 14, 20, 0.48);
+  }
+
+  .mute-btn {
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    left: calc(max(6px, env(safe-area-inset-left, 0px)) + clamp(84px, 22vmin, 114px) + 32px) !important;
+    width: 28px !important;
+    height: 28px !important;
+    background: rgba(11, 14, 20, 0.48);
+  }
+
+  .mp-toggle-label {
+    display: none;
+  }
+
+  .mp-toggle-btn {
+    padding: 4px 8px;
+    height: 28px;
+    font-size: 11px;
+    background: rgba(11, 14, 20, 0.48);
+  }
+
+  .mp-chat-wrap:not(.open) {
+    top: calc(max(6px, env(safe-area-inset-top, 0px)) + 32px);
+    left: calc(max(6px, env(safe-area-inset-left, 0px)) + clamp(84px, 22vmin, 114px) + 32px);
+    bottom: auto;
+  }
+
+  .mp-chat-wrap.open {
+    top: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 78px + var(--kb-offset, 0px));
+    width: min(360px, calc(100dvw - 20px));
+  }
+
+  /* Translucent, minimal mobile controls lifted cleanly above Powered by Netlify badge */
+  .joy-base {
+    width: clamp(94px, 24vmin, 118px);
+    height: clamp(94px, 24vmin, 118px);
+    background: rgba(11, 14, 20, 0.36);
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+  }
+
+  .joy-knob {
+    width: clamp(40px, 10.5vmin, 50px);
+    height: clamp(40px, 10.5vmin, 50px);
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .touch-mini {
+    min-width: 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 16px;
+    background: rgba(11, 14, 20, 0.42);
+    border: 1.5px solid rgba(255, 255, 255, 0.26);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .touch-left {
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+    gap: 8px;
+  }
+
+  /* Right-side action buttons stay >= 84px above bottom so Powered by Netlify badge NEVER covers them */
+  .touch-right {
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    grid-template-columns: repeat(2, clamp(50px, 13vmin, 60px));
+    gap: 10px;
+  }
+
+  .touch-btn,
+  .touch-btn.interact,
+  .touch-btn.jump {
+    width: clamp(50px, 13vmin, 60px);
+    height: clamp(50px, 13vmin, 60px);
+    font-size: clamp(16px, 4.2vmin, 20px);
+    background: rgba(11, 14, 20, 0.42);
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+  }
+
+  .prompt-stack {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 230px);
+  }
+
+  .toast-box {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 290px);
+  }
+}
+
+/* Landscape Mobile: Mission box moves to top-center so Koş/Eğil & Joystick NEVER collide with it */
+@media (orientation: landscape) and (max-height: 560px) {
+  .hud-top-left {
+    width: 74px;
+    top: max(6px, env(safe-area-inset-top, 0px));
+    left: max(8px, env(safe-area-inset-left, 0px));
+  }
+
+  .radar-wrap {
+    width: 74px;
+    height: 74px;
+  }
+
+  .touch-pause-btn {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 80px) !important;
+  }
+
+  .mute-btn {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 112px) !important;
+  }
+
+  .map-btn {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 80px) !important;
+  }
+
+  .mp-chat-wrap:not(.open) {
+    top: calc(max(6px, env(safe-area-inset-top, 0px)) + 32px);
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 112px);
+    bottom: auto;
+  }
+
+  .mp-chat-wrap.open {
+    top: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 76px + var(--kb-offset, 0px));
+    width: min(400px, 72dvw);
+  }
+
+  /* Mission box placed cleanly in open top-center slot */
+  .mission-card {
+    top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    left: 50% !important;
+    transform: translateX(-50%);
+    width: clamp(180px, 32dvw, 270px) !important;
+    padding: 5px 9px !important;
+  }
+
+  .mission-obj {
+    -webkit-line-clamp: 2;
+  }
+
+  /* Left controls: joystick + stacked Koş/Eğil right next to it (compact height, zero overlap) */
+  .touch-left {
+    flex-direction: row;
+    align-items: flex-end;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    gap: 10px;
+  }
+
+  .touch-mini-row {
+    order: 2;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .joy-base {
+    order: 1;
+    width: 96px;
+    height: 96px;
+  }
+
+  .joy-knob {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Right controls cleanly lifted above bottom-right Powered by Netlify badge */
+  .touch-right {
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+    grid-template-columns: repeat(2, 50px);
+    gap: 8px;
+  }
+
+  .touch-btn,
+  .touch-btn.interact,
+  .touch-btn.jump {
+    width: 50px;
+    height: 50px;
+    font-size: 16px;
+  }
+
+  .prompt-stack {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+    max-width: min(280px, 42dvw);
+  }
+
+  .toast-box {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+  }
+
+  .overlay {
+    padding-bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 74px);
+  }
+
+  .overlay-card {
+    padding: 12px 16px;
+    max-height: calc(100dvh - 88px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
+  .overlay-card h1 {
+    font-size: 19px;
+  }
 }

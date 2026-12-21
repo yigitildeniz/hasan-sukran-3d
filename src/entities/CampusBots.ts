@@ -50,7 +50,7 @@ const GOKTURK_LOOK: CharacterLook = {
   scale: 0.86,
 };
 
-const KEREM_OMER_LOOK: CharacterLook = {
+const ALI_KEREM_LOOK: CharacterLook = {
   skin: '#e8c1a0',
   hair: '#2a1d14',
   hairStyle: 'short',
@@ -95,7 +95,7 @@ const GOKTURK_LINES = [
   'Birazdan beton sahada top oynayalım mı?',
 ];
 
-const KEREM_LINES = [
+const ALI_KEREM_LINES = [
   'Serviste en öne ben oturacağım! Kimseye kaptırmam!',
   'Zil çalar çalmaz kapıdan fırlayıp ön koltuğu kapıyorum!',
   'Şoför abinin hemen yanı benim yerim, sen arkaya geç!',
@@ -129,8 +129,8 @@ export interface CampusBotsCallbacks {
 /**
  * Manages:
  * 1. Göktürk: casual roamer across school yard & corridors (gathers at Enes Batur event!).
- * 2. Evening School Bus + Kerem Ömer: arrives in front of the school during evening hours
- *    (16:00..20:00 shared world time), Kerem Ömer insists on sitting in the front seat,
+ * 2. Evening School Bus + Ali Kerem: arrives in front of the school during evening hours
+ *    (16:00..20:00 shared world time), Ali Kerem insists on sitting in the front seat,
  *    and the player can board the bus!
  * 3. Synced Enes Batur Schoolyard Easter Egg: triggered globally via Firebase `worldState`.
  */
@@ -146,7 +146,7 @@ export class CampusBots {
   private gokturkPause = 0;
   private gokturkLineIdx = 0;
 
-  // Evening School Bus + Kerem Ömer
+  // Evening School Bus + Ali Kerem
   private readonly busGroup = new THREE.Group();
   private readonly busTargetX = -22.2;
   private readonly busOffscreenX = -46.0;
@@ -209,8 +209,8 @@ export class CampusBots {
     this.busGroup.visible = false;
     this.root.add(this.busGroup);
 
-    // ---------------------------------------------------------------- 3. Kerem Ömer
-    this.keremModel = new CharacterModel(KEREM_OMER_LOOK);
+    // ---------------------------------------------------------------- 3. Ali Kerem
+    this.keremModel = new CharacterModel(ALI_KEREM_LOOK);
     this.keremModel.root.position.copy(this.keremPos);
     this.keremModel.root.rotation.y = Math.PI * 0.35;
     this.keremModel.root.traverse((o) => {
@@ -220,7 +220,7 @@ export class CampusBots {
 
     this.keremTag = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: nameTagTexture('Kerem Ömer', 'Okul Servisi', '#facc15'),
+        map: nameTagTexture('Ali Kerem', 'Okul Servisi', '#facc15'),
         transparent: true,
         depthTest: false,
       }),
@@ -232,7 +232,7 @@ export class CampusBots {
 
     this.keremBubble = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: speechBubbleTexture('Kerem Ömer', 'Serviste en öne ben oturacağım!', '#facc15'),
+        map: speechBubbleTexture('Ali Kerem', 'Serviste en öne ben oturacağım!', '#facc15'),
         transparent: true,
         depthTest: false,
       }),
@@ -413,13 +413,13 @@ export class CampusBots {
       Math.hypot(playerPos.x - (this.busTargetX + 2.2), playerPos.z - this.busZ) < 3.6 &&
       Math.abs(playerPos.y) < 1.5
     ) {
-      return '🚌 Akşam Okul Servisine Bin (Kerem Ömer ile)';
+      return '🚌 Akşam Okul Servisine Bin (Ali Kerem ile)';
     }
     if (Math.hypot(playerPos.x - this.gokturkPos.x, playerPos.z - this.gokturkPos.z) < 2.6 && Math.abs(playerPos.y - this.gokturkPos.y) < 1.4) {
       return 'Göktürk ile konuş';
     }
     if (Math.hypot(playerPos.x - this.keremPos.x, playerPos.z - this.keremPos.z) < 2.9 && Math.abs(playerPos.y - this.keremPos.y) < 1.4) {
-      return 'Kerem Ömer ile konuş (Okul Servisi)';
+      return 'Ali Kerem ile konuş (Okul Servisi)';
     }
     if (Math.hypot(playerPos.x - this.sinemPos.x, playerPos.z - this.sinemPos.z) < 2.6 && Math.abs(playerPos.y) < 1.4) {
       return 'Sinem Abla ile konuş (Mezun)';
@@ -460,8 +460,8 @@ export class CampusBots {
       return { kind: 'chat', speaker: 'Göktürk', line };
     }
     if (Math.hypot(playerPos.x - this.keremPos.x, playerPos.z - this.keremPos.z) < 2.9 && Math.abs(playerPos.y - this.keremPos.y) < 1.4) {
-      const line = KEREM_LINES[this.keremLineIdx++ % KEREM_LINES.length];
-      return { kind: 'chat', speaker: 'Kerem Ömer', line };
+      const line = ALI_KEREM_LINES[this.keremLineIdx++ % ALI_KEREM_LINES.length];
+      return { kind: 'chat', speaker: 'Ali Kerem', line };
     }
     if (Math.hypot(playerPos.x - this.sinemPos.x, playerPos.z - this.sinemPos.z) < 2.6 && Math.abs(playerPos.y) < 1.4) {
       const line = SINEM_LINES[this.sinemLineIdx++ % SINEM_LINES.length];
@@ -554,7 +554,7 @@ export class CampusBots {
       this.gokturkModel.root.rotation.y = this.gokturkYaw;
     }
 
-    // 4. Kerem Ömer: sits at the front seat / door when the evening bus is here, or paces eagerly waiting!
+    // 4. Ali Kerem: sits at the front seat / door when the evening bus is here, or paces eagerly waiting!
     this.keremPhase += dt;
     const kDist = Math.hypot(playerPos.x - this.keremPos.x, playerPos.z - this.keremPos.z);
     this.keremModel.root.visible = kDist < 130;
@@ -589,7 +589,7 @@ export class CampusBots {
     if (selenDist < 65) this.selenModel.update(dt, 0, { wave: selenDist < 4.8 });
   }
 
-  /** Gentle non-lethal push-out when walking into Göktürk, Kerem Ömer, Sinem Abla, or Selen Abla. */
+  /** Gentle non-lethal push-out when walking into Göktürk, Ali Kerem, Sinem Abla, or Selen Abla. */
   separatePlayerFromBots(playerPos: THREE.Vector3): void {
     const spots = [this.gokturkPos, this.keremPos, this.sinemPos, this.selenPos];
     const minR = 0.68;
@@ -614,8 +614,8 @@ export class CampusBots {
     const candidates: Array<{ id: string; name: string; color: string; pos: THREE.Vector3; canBoardBus?: boolean }> = [
       { id: 'gokturk', name: 'Göktürk', color: '#2dd4bf', pos: this.gokturkPos },
       {
-        id: 'kerem_omer',
-        name: 'Kerem Ömer',
+        id: 'ali_kerem',
+        name: 'Ali Kerem',
         color: '#facc15',
         pos: this.keremPos,
         canBoardBus: this.busActive && Math.abs(this.busCurrentX - this.busTargetX) < 1.5,

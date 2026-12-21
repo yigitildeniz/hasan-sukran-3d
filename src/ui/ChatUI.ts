@@ -31,10 +31,11 @@ export class ChatUI {
     this.root.className = 'mp-chat-wrap';
     this.root.innerHTML = `
       <div class="mp-header-row">
-        <button type="button" class="hud-panel mp-toggle-btn" title="Sohbeti Aç / Kapat (Enter)">
+        <button type="button" class="hud-panel mp-toggle-btn" title="Sohbeti Aç / Kapat (T / Enter)">
           <span class="mp-dot"></span>
           <span class="mp-count">1</span>
-          <span class="mp-toggle-label">💬 Sohbet</span>
+          <span class="mp-toggle-icon">💬</span>
+          <span class="mp-toggle-label">Sohbet</span>
           <span class="mp-unread" hidden>0</span>
         </button>
       </div>
@@ -111,7 +112,9 @@ export class ChatUI {
     if (open) {
       this.unreadCount = 0;
       this.unreadEl.hidden = true;
-      setTimeout(() => this.inputEl.focus(), 20);
+      setTimeout(() => {
+        if (this.open) this.inputEl.focus();
+      }, 30);
     } else {
       this.root.style.setProperty('--kb-offset', '0px');
       this.inputEl.blur();

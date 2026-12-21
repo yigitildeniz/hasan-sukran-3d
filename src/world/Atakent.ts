@@ -155,6 +155,7 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
   // ------------------------------------------------------------- city blocks
   let commercial!: CommercialSpots;
   let mosqueEntrance = V(-104, 0, 62.9);
+  const aptBatch = createAptDecorBatch();
   const xs = spans(ROADS_X, H), zs = spans(ROADS_Z, H);
   for (const [bx0, bx1] of xs)
     for (const [bz0, bz1] of zs) {
@@ -163,8 +164,9 @@ export function buildAtakent(ctx: WorldContext): AtakentSpots {
       if (b.x0 === 62 && b.z0 === -40) { commercial = buildCommercialStrip(ctx); continue; }
       if (b.x0 === 62 && b.z0 === 44) { buildPark(ctx, b); continue; }
       if (b.x0 === -142 && b.z0 === 44) { mosqueEntrance = buildDetailedMosque(ctx, b); continue; }
-      fillApartments(ctx, b, b.x0 === -48 && b.z0 === 44);
+      fillApartments(ctx, b, b.x0 === -48 && b.z0 === 44, aptBatch);
     }
+  flushAptDecorBatch(ctx, aptBatch);
 
   // ------------------------------------------------------------- Atakent Caddesi spots
   // Simit cart (cleanly positioned on south sidewalk, leaving clear walking lane)
@@ -247,63 +249,434 @@ function spans(roads: Span[], H: number): Span[] {
 }
 
 interface Block { x0: number; x1: number; z0: number; z1: number }
+type Cardinal = 'N' | 'S' | 'E' | 'W';
+
+interface BoxInstance {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  rotY: number;
+}
+
+interface AptDecorBatch {
+  slabs: BoxInstance[];
+  rails: BoxInstance[];
+  glass: BoxInstance[];
+  plinths: BoxInstance[];
+  elevatorDoors: BoxInstance[];
+}
+
+function createAptDecorBatch(): AptDecorBatch {
+  return { slabs: [], rails: [], glass: [], plinths: [], elevatorDoors: [] };
+}
+
+function flushAptDecorBatch(ctx: WorldContext, batch: AptDecorBatch): void {
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const slabMat = new THREE.MeshStandardMaterial({ color: '#dcd5c7', roughness: 0.78, metalness: 0.04 });
+  const railMat = new THREE.MeshStandardMaterial({ color: '#262b33', roughness: 0.42, metalness: 0.72 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: '#7da5be',
+    roughness: 0.12,
+    metalness: 0.15,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const plinthMat = new THREE.MeshStandardMaterial({ color: '#8f877b', roughness: 0.88 });
+  const elevMat = new THREE.MeshStandardMaterial({ color: '#b8c4d0', roughness: 0.3, metalness: 0.75 });
+
+  const emit = (items: BoxInstance[], mat: THREE.Material, cast = false) => {
+    if (!items.length) return;
+    const im = new THREE.InstancedMesh(unitBox, mat, items.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    items.forEach((it, i) => {
+      q.setFromAxisAngle(up, it.rotY);
+      m.compose(pos.set(it.x, it.y, it.z), q, sc.set(it.sx, it.sy, it.sz));
+      im.setMatrixAt(i, m);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = cast;
+    im.receiveShadow = true;
+    ctx.root.add(im);
+  };
+
+  emit(batch.slabs, slabMat, false);
+  emit(batch.rails, railMat, false);
+  emit(batch.glass, glassMat, false);
+  emit(batch.plinths, plinthMat, false);
+  emit(batch.elevatorDoors, elevMat, false);
+}
+
+const APT_NAMES = [
+  'ATAKENT SİTESİ',
+  'HİLAL APARTMANI',
+  'YILDIZ APARTMANI',
+  'ÇINAR APARTMANI',
+  'GÜNEŞ SİTESİ',
+  'DOĞA APARTMANI',
+  'SEDEF APARTMANI',
+  'PALMİYE SİTESİ',
+  'MENEKŞE APT.',
+  'ERENLER APT.',
+  'ANKARA BLOK',
+  'BAHAR APARTMANI',
+];
+let aptNameIdx = 0;
+
+const aptSignMats = new Map<string, THREE.MeshStandardMaterial>();
+function getAptSignMat(name: string): THREE.MeshStandardMaterial {
+  let m = aptSignMats.get(name);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      map: signTexture([name], { w: 512, h: 92, bg: '#1e293b', fg: '#f8fafc', border: '#c9a24a' }),
+      roughness: 0.45,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    aptSignMats.set(name, m);
+  }
+  return m;
+}
+
+let lockedFloorPlaqueMat: THREE.MeshStandardMaterial | null = null;
+function getLockedFloorPlaqueMat(): THREE.MeshStandardMaterial {
+  if (!lockedFloorPlaqueMat) {
+    lockedFloorPlaqueMat = new THREE.MeshStandardMaterial({
+      map: signTexture(['ÜST KATLAR KAPALI', 'Sadece Bina Giriş Lobisi Açık'], {
+        w: 560,
+        h: 132,
+        bg: '#2b1519',
+        fg: '#fecaca',
+        border: '#ef4444',
+      }),
+      roughness: 0.55,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+  }
+  return lockedFloorPlaqueMat;
+}
 
 const aptMats = new Map<string, THREE.Material>();
 function aptMaterial(color: string, balcony: boolean): THREE.Material {
   const key = `${color}-${balcony}`;
   let m = aptMats.get(key);
   if (!m) {
-    const [map, rough] = facadeTextures(`apt-${key}`, {
-      wall: color, wallDark: shadeHex(color), frame: '#f4f2ec', win: [0.24, 0.18, 0.76, 0.72], balcony, band: shadeHex(color),
+    const [map, rough] = facadeTextures(`apt-v2-${key}`, {
+      wall: color,
+      wallDark: shadeHex(color),
+      frame: '#f6f4ee',
+      win: [0.22, 0.16, 0.78, 0.72],
+      balcony,
+      band: shadeHex(color),
+      detailedApt: true,
     });
     m = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, metalness: 0.04 });
     aptMats.set(key, m);
   }
   return m;
 }
+
+const aptGroundMats = new Map<string, THREE.Material>();
+function aptGroundMaterial(color: string): THREE.Material {
+  let m = aptGroundMats.get(color);
+  if (!m) {
+    const [map, rough] = facadeTextures(`apt-gf-${color}`, {
+      wall: shadeHex(color),
+      wallDark: '#3f3d3a',
+      frame: '#eceae4',
+      win: [0.22, 0.2, 0.78, 0.72],
+      band: '#6b655c',
+      detailedApt: true,
+    });
+    m = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, metalness: 0.05 });
+    aptGroundMats.set(color, m);
+  }
+  return m;
+}
+
 function shadeHex(c: string): string {
   const n = parseInt(c.slice(1), 16);
-  const f = (v: number) => Math.round(v * 0.82).toString(16).padStart(2, '0');
+  const f = (v: number) => Math.round(v * 0.84).toString(16).padStart(2, '0');
   return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
 }
 
-const roofMat = new THREE.MeshStandardMaterial({ color: '#a4462e', roughness: 0.8, flatShading: true });
+const roofMat = new THREE.MeshStandardMaterial({ color: '#9e442c', roughness: 0.82, flatShading: true });
 const sharedRoofGeo = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1);
 const shopMat = (() => {
-  const [map, rough] = facadeTextures('shop', { wall: '#d8d2c6', wallDark: '#3a3a3a', frame: '#2b2f33', win: [0.06, 0.12, 0.94, 0.9] });
+  const [map, rough] = facadeTextures('shop-v2', {
+    wall: '#d8d2c6',
+    wallDark: '#3a3a3a',
+    frame: '#262a30',
+    win: [0.08, 0.14, 0.92, 0.88],
+    detailedApt: true,
+  });
   return new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1 });
 })();
 
-function apartment(ctx: WorldContext, x0: number, x1: number, z0: number, z1: number, floors: number, shopFront: boolean): void {
+const lobbyFloorMat = new THREE.MeshStandardMaterial({
+  color: '#d9d3c6',
+  roughness: 0.32,
+  metalness: 0.06,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+});
+const lobbyWallMat = new THREE.MeshStandardMaterial({ color: '#efe9dc', roughness: 0.86 });
+
+const BAY_W = 3.2;
+
+function apartment(
+  ctx: WorldContext,
+  x0: number,
+  x1: number,
+  z0: number,
+  z1: number,
+  floors: number,
+  shopFront: boolean,
+  front: Cardinal,
+  batch: AptDecorBatch,
+): void {
   const M = materials();
   const color = APT_COLORS[Math.floor(rand() * APT_COLORS.length)];
-  const facade = aptMaterial(color, rand() < 0.6);
-  const groundH = 3.2, fh = 3.0;
+  const hasBalconies = rand() < 0.78;
+  const facade = aptMaterial(color, false); // real 3D balconies added cleanly via instanced batch!
+  const groundFacade = shopFront ? shopMat : aptGroundMaterial(color);
+  const groundH = 3.4;
+  const fh = 3.0;
   const top = groundH + floors * fh;
-  const w = x1 - x0, d = z1 - z0;
-  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  // Distant outer-ring apartments skip shadow casting to keep GPU shadow pass fast
-  const nearCore = Math.hypot(cx, cz) < 145;
-  boxMM(ctx, x0, x1, 0, groundH, z0, z1, shopFront ? shopMat : [facade, facade, M.roof, M.roof, facade, facade], { cast: nearCore, receive: nearCore }, worldUVBox(w, groundH, d, 3.2, shopFront ? groundH : fh));
-  boxMM(ctx, x0, x1, groundH, top, z0, z1, [facade, facade, M.roof, M.roof, facade, facade], { collide: false, cast: nearCore, receive: false }, worldUVBox(w, top - groundH, d, 3.2, fh));
-  ctx.collision.addBox(x0, x1, groundH, top, z0, z1);
-  if (rand() < 0.65) {
+  const w = x1 - x0;
+  const d = z1 - z0;
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const distToCore = Math.hypot(cx, cz);
+  const nearCore = distToCore < 150;
+  const enterableLobby = distToCore < 175 && w >= 9.4 && d >= 9.4;
+
+  // Local-to-world transform where local +Z is the street-facing entrance facade
+  const rotY = front === 'S' ? 0 : front === 'N' ? Math.PI : front === 'E' ? Math.PI / 2 : -Math.PI / 2;
+  const spanW = front === 'N' || front === 'S' ? w : d;
+  const spanD = front === 'N' || front === 'S' ? d : w;
+  const hw = spanW / 2;
+  const hd = spanD / 2;
+  const cosR = Math.cos(rotY);
+  const sinR = Math.sin(rotY);
+  const toWorld = (lx: number, lz: number): [number, number] => [
+    cx + lx * cosR + lz * sinR,
+    cz - lx * sinR + lz * cosR,
+  ];
+  const pushLocalInst = (
+    arr: BoxInstance[],
+    lx: number,
+    ly: number,
+    lz: number,
+    lsx: number,
+    lsy: number,
+    lsz: number,
+    extraRot = 0,
+  ) => {
+    const [wx, wz] = toWorld(lx, lz);
+    arr.push({ x: wx, y: ly, z: wz, sx: lsx, sy: lsy, sz: lsz, rotY: rotY + extraRot });
+  };
+  const localBox = (
+    lx0: number,
+    lx1: number,
+    y0: number,
+    y1: number,
+    lz0: number,
+    lz1: number,
+    mat: THREE.Material | THREE.Material[],
+    collide = true,
+    cast = false,
+    uvTile = false,
+  ) => {
+    const [ax, az] = toWorld(lx0, lz0);
+    const [bx, bz] = toWorld(lx1, lz1);
+    const wx0 = Math.min(ax, bx);
+    const wx1 = Math.max(ax, bx);
+    const wz0 = Math.min(az, bz);
+    const wz1 = Math.max(az, bz);
+    const geo = uvTile ? worldUVBox(wx1 - wx0, y1 - y0, wz1 - wz0, BAY_W, groundH) : undefined;
+    boxMM(ctx, wx0, wx1, y0, y1, wz0, wz1, mat, { collide, cast, receive: nearCore }, geo);
+  };
+
+  // ---------------------------------------------------------------- Ground Floor (Enterable Lobby vs Solid Outer Ring)
+  if (enterableLobby) {
+    const aptName = APT_NAMES[aptNameIdx++ % APT_NAMES.length];
+    const WT = 0.34;
+    const halfDoor = 1.15;
+    const doorH = 2.66;
+    const halfLobW = 2.25;
+    const lobD = 4.4;
+
+    // Exterior ground-floor masses around the hollow lobby (left/right front walls, transom, left/right/rear solid wings)
+    localBox(-hw, -halfDoor, 0, groundH, hd - WT, hd, groundFacade, true, nearCore, true);
+    localBox(halfDoor, hw, 0, groundH, hd - WT, hd, groundFacade, true, nearCore, true);
+    localBox(-halfDoor, halfDoor, doorH, groundH, hd - WT, hd, groundFacade, false, false, true);
+    localBox(-hw, -halfLobW, 0, groundH, -hd, hd - WT, groundFacade, true, nearCore, true);
+    localBox(halfLobW, hw, 0, groundH, -hd, hd - WT, groundFacade, true, nearCore, true);
+    localBox(-halfLobW, halfLobW, 0, groundH, -hd, hd - lobD, groundFacade, true, nearCore, true);
+
+    // Walkable marble lobby floor (split into interior slab + doorway threshold so zero overlap with front wall bases)
+    localBox(-halfLobW + 0.02, halfLobW - 0.02, 0, 0.08, hd - lobD + 0.02, hd - WT - 0.02, lobbyFloorMat, true, false);
+    localBox(-halfDoor, halfDoor, 0, 0.08, hd - WT - 0.02, hd + 0.65, lobbyFloorMat, true, false);
+    localBox(-halfLobW + 0.01, -halfLobW + 0.05, 0.08, groundH - 0.08, hd - lobD + 0.04, hd - WT - 0.02, lobbyWallMat, false);
+    localBox(halfLobW - 0.05, halfLobW - 0.01, 0.08, groundH - 0.08, hd - lobD + 0.04, hd - WT - 0.02, lobbyWallMat, false);
+    localBox(-halfLobW + 0.04, halfLobW - 0.04, 0.08, groundH - 0.08, hd - lobD + 0.01, hd - lobD + 0.05, lobbyWallMat, false);
+    localBox(-halfLobW + 0.04, -halfDoor, 0.08, groundH - 0.08, hd - WT - 0.05, hd - WT - 0.01, lobbyWallMat, false);
+    localBox(halfDoor, halfLobW - 0.04, 0.08, groundH - 0.08, hd - WT - 0.05, hd - WT - 0.01, lobbyWallMat, false);
+    localBox(-halfLobW, halfLobW, groundH - 0.08, groundH - 0.02, hd - lobD, hd - WT, M.ceiling, false);
+    // Warm recessed ceiling LED panel inside lobby
+    localBox(-0.7, 0.7, groundH - 0.1, groundH - 0.08, hd - 2.6, hd - 1.9, M.lightPanel, false);
+
+    // Street-facing entrance awning, aluminum door frame, propped-open glass entrance door & building nameplate
+    pushLocalInst(batch.slabs, 0, doorH + 0.14, hd + 0.65, 3.1, 0.16, 1.35);
+    pushLocalInst(batch.rails, -halfDoor + 0.04, doorH / 2, hd - 0.14, 0.08, doorH, 0.16);
+    pushLocalInst(batch.rails, halfDoor - 0.04, doorH / 2, hd - 0.14, 0.08, doorH, 0.16);
+    pushLocalInst(batch.rails, 0, doorH - 0.04, hd - 0.14, halfDoor * 2, 0.08, 0.16);
+    // Open entrance door leaf angled cleanly inward on the left jamb
+    pushLocalInst(batch.glass, -halfDoor + 0.42, 1.32, hd - 0.68, 0.05, 2.48, 0.96, 0.35);
+    // Wall-mounted mailbox bank on left interior wall
+    pushLocalInst(batch.rails, -halfLobW + 0.16, 1.48, hd - 1.85, 0.22, 0.78, 1.35);
+
+    // Back of lobby: closed brushed-steel apartment elevator door (left) + locked iron stairwell gate (right)
+    pushLocalInst(batch.elevatorDoors, -1.05, 1.24, hd - lobD + 0.1, 1.32, 2.28, 0.08);
+    pushLocalInst(batch.rails, -1.05, 1.24, hd - lobD + 0.08, 1.48, 2.42, 0.05);
+    // Decorative starter steps behind locked gate (upper floors strictly blocked!)
+    for (let st = 0; st < 3; st++) {
+      pushLocalInst(batch.slabs, 1.15, 0.18 + st * 0.22, hd - lobD + 0.22 + (2 - st) * 0.24, 1.55, 0.2, 0.26);
+    }
+    // Locked security gate bars & solid collider preventing access to stairs / upper floors
+    pushLocalInst(batch.rails, 1.15, 2.38, hd - lobD + 1.02, 1.66, 0.08, 0.08);
+    pushLocalInst(batch.rails, 1.15, 1.26, hd - lobD + 1.02, 1.66, 0.08, 0.08);
+    for (let bar = 0; bar < 6; bar++) {
+      pushLocalInst(batch.rails, 0.4 + bar * 0.3, 1.26, hd - lobD + 1.02, 0.05, 2.34, 0.05);
+    }
+    const [gx0, gz0] = toWorld(0.28, hd - lobD + 0.92);
+    const [gx1, gz1] = toWorld(2.02, hd - lobD + 1.12);
+    ctx.collision.addBox(Math.min(gx0, gx1), Math.max(gx0, gx1), 0.08, groundH, Math.min(gz0, gz1), Math.max(gz0, gz1));
+
+    // Building nameplate cleanly centered between entrance awning (top 2.88) and belt cornice (bottom 3.30)
+    const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.36), getAptSignMat(aptName));
+    const [sx, sz] = toWorld(0, hd + 0.06);
+    signMesh.position.set(sx, 3.08, sz);
+    signMesh.rotation.y = rotY;
+    ctx.root.add(signMesh);
+
+    const lockPlaque = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.36), getLockedFloorPlaqueMat());
+    const [px, pz] = toWorld(1.15, hd - lobD + 1.08);
+    lockPlaque.position.set(px, 1.72, pz);
+    lockPlaque.rotation.y = rotY;
+    ctx.root.add(lockPlaque);
+
+    // Register lobby zone so HUD displays the apartment name and weather hides rain indoors
+    const [zx0, zz0] = toWorld(-halfLobW, hd - lobD);
+    const [zx1, zz1] = toWorld(halfLobW, hd);
+    ctx.zones.push({
+      id: 'apt_lobby',
+      label: `${aptName} • Giriş Lobisi`,
+      minX: Math.min(zx0, zx1),
+      maxX: Math.max(zx0, zx1),
+      minZ: Math.min(zz0, zz1),
+      maxZ: Math.max(zz0, zz1),
+    });
+  } else {
+    boxMM(
+      ctx,
+      x0,
+      x1,
+      0,
+      groundH,
+      z0,
+      z1,
+      [groundFacade, groundFacade, M.roof, M.roof, groundFacade, groundFacade],
+      { cast: false, receive: false },
+      worldUVBox(w, groundH, d, BAY_W, groundH),
+    );
+  }
+
+  // ---------------------------------------------------------------- Upper Floors (Aligned Windows + Hard Floor Ceiling Block)
+  boxMM(
+    ctx,
+    x0,
+    x1,
+    groundH,
+    top,
+    z0,
+    z1,
+    [facade, facade, M.roof, M.ceiling, facade, facade],
+    { collide: false, cast: nearCore, receive: false },
+    worldUVBox(w, top - groundH, d, BAY_W, fh),
+  );
+  // Solid upper-floor collider guarantees players can NEVER climb/jump above the ground-floor lobby
+  ctx.collision.addBox(x0, x1, groundH - 0.08, top, z0, z1);
+
+  // Horizontal belt cornice above ground floor & eaves cornice below roof
+  pushLocalInst(batch.slabs, 0, groundH, 0, spanW + 0.28, 0.2, spanD + 0.28);
+  pushLocalInst(batch.slabs, 0, top, 0, spanW + 0.42, 0.24, spanD + 0.42);
+
+  // Real 3D protruding balconies with glass balustrades & anthracite handrails on aligned window bays
+  if (hasBalconies) {
+    const nFrontBays = Math.round(spanW / BAY_W);
+    const sides = nearCore ? [1, -1] : [1];
+    for (const s of sides) {
+      for (let bIdx = 0; bIdx < nFrontBays; bIdx++) {
+        // Place symmetrical balconies on outer / alternating bays
+        const placeBay = nFrontBays <= 3 ? bIdx === 1 : bIdx % 2 === 0;
+        if (!placeBay) continue;
+        const bx = -hw + (bIdx + 0.5) * BAY_W;
+        const balW = 2.5;
+        const balD = 0.92;
+        const bz = s * (hd + balD / 2 - 0.04);
+        const frontEdgeZ = s * (hd + balD - 0.08);
+        for (let f = 0; f < floors; f++) {
+          const by = groundH + f * fh;
+          // Balcony concrete slab
+          pushLocalInst(batch.slabs, bx, by + 0.08, bz, balW, 0.16, balD);
+          // Front tinted glass panel + top anthracite handrail
+          pushLocalInst(batch.glass, bx, by + 0.56, frontEdgeZ, balW - 0.12, 0.82, 0.04);
+          pushLocalInst(batch.rails, bx, by + 1.0, frontEdgeZ, balW, 0.06, 0.06);
+          // Left & right side railings
+          pushLocalInst(batch.rails, bx - balW / 2 + 0.03, by + 1.0, bz, 0.05, 0.06, balD);
+          pushLocalInst(batch.rails, bx + balW / 2 - 0.03, by + 1.0, bz, 0.05, 0.06, balD);
+          pushLocalInst(batch.glass, bx - balW / 2 + 0.03, by + 0.56, bz, 0.04, 0.82, balD - 0.08);
+          pushLocalInst(batch.glass, bx + balW / 2 - 0.03, by + 0.56, bz, 0.04, 0.82, balD - 0.08);
+        }
+      }
+    }
+  }
+
+  // Roofline: overhanging hipped terracotta roof + chimney OR modern parapet + elevator penthouse
+  if (rand() < 0.68) {
     const roof = new THREE.Mesh(sharedRoofGeo, roofMat);
     roof.rotation.y = Math.PI / 4;
-    roof.scale.set(w + 0.8, 2.6, d + 0.8);
-    roof.position.set(cx, top + 1.3, cz);
+    roof.scale.set(w + 0.95, 2.75, d + 0.95);
+    roof.position.set(cx, top + 1.48, cz);
     roof.castShadow = nearCore;
     roof.receiveShadow = false;
     ctx.root.add(roof);
+    pushLocalInst(batch.plinths, -hw * 0.35, top + 2.3, -hd * 0.2, 0.72, 1.5, 0.72);
   } else {
-    boxMM(ctx, x0, x1, top, top + 0.6, z0, z0 + 0.25, M.parapet, { collide: false, cast: false, receive: false });
-    boxMM(ctx, x0, x1, top, top + 0.6, z1 - 0.25, z1, M.parapet, { collide: false, cast: false, receive: false });
-    boxMM(ctx, x0 + 1, x0 + 2.4, top, top + 1.4, z0 + 1, z0 + 2.4, M.metal, { collide: false, cast: false, receive: false });
+    pushLocalInst(batch.slabs, 0, top + 0.42, hd - 0.14, spanW, 0.65, 0.26);
+    pushLocalInst(batch.slabs, 0, top + 0.42, -hd + 0.14, spanW, 0.65, 0.26);
+    pushLocalInst(batch.slabs, -hw + 0.14, top + 0.42, 0, 0.26, 0.65, spanD - 0.5);
+    pushLocalInst(batch.slabs, hw - 0.14, top + 0.42, 0, 0.26, 0.65, spanD - 0.5);
+    // Rooftop elevator bulkhead
+    pushLocalInst(batch.plinths, -hw * 0.28, top + 1.15, -hd * 0.22, 2.6, 2.1, 2.6);
   }
   ctx.map.push({ x0, z0, x1, z1, color: '#d8cdb8', layer: 5 });
 }
 
-function fillApartments(ctx: WorldContext, b: Block, marketBlock: boolean): void {
+function fillApartments(ctx: WorldContext, b: Block, marketBlock: boolean, batch: AptDecorBatch): void {
   const cw = 24, cd = 22;
   const nx = Math.max(1, Math.floor((b.x1 - b.x0) / cw));
   const nz = Math.max(1, Math.floor((b.z1 - b.z0) / cd));
@@ -311,17 +684,41 @@ function fillApartments(ctx: WorldContext, b: Block, marketBlock: boolean): void
   for (let i = 0; i < nx; i++)
     for (let j = 0; j < nz; j++) {
       const cx = b.x0 + sx * (i + 0.5), cz = b.z0 + sz * (j + 0.5);
-      const front = marketBlock && j === 0;
-      if (!front && rand() < 0.14) {
+      const frontRow = marketBlock && j === 0;
+      if (!frontRow && rand() < 0.14) {
         ctx.props.addTree(cx, cz, 1.2);
         ctx.props.addTree(cx + 5, cz - 3, 1.0);
         continue;
       }
-      const w = Math.min(sx - 6, 12 + rand() * 5), d = Math.min(sz - 6, 10 + rand() * 4);
+      // Snap footprint strictly to integer multiples of BAY_W (3.2m) so windows align cleanly with zero cut-offs!
+      const maxBaysX = Math.max(3, Math.floor((sx - 5.2) / BAY_W));
+      const maxBaysZ = Math.max(3, Math.floor((sz - 5.2) / BAY_W));
+      const baysX = Math.min(maxBaysX, 4 + (rand() < 0.48 ? 1 : 0)); // 12.8m or 16.0m
+      const baysZ = Math.min(maxBaysZ, 3 + (rand() < 0.45 ? 1 : 0)); // 9.6m or 12.8m
+      const w = baysX * BAY_W;
+      const d = baysZ * BAY_W;
       let x0 = cx - w / 2, z0 = cz - d / 2;
-      if (front) { z0 = b.z0 + 2; }
-      apartment(ctx, x0, x0 + w, z0, z0 + d, 3 + Math.floor(rand() * 5), front);
-      if (rand() < 0.6) ctx.props.addTree(x0 - 2, z0 + d + 2, 0.9 + rand() * 0.4);
+      if (frontRow) { z0 = b.z0 + 2.2; }
+      const x1 = x0 + w;
+      const z1 = z0 + d;
+
+      // Orient entrance toward the nearest bordering street
+      let front: Cardinal = 'N';
+      if (frontRow) {
+        front = 'N';
+      } else {
+        const dists: [Cardinal, number][] = [
+          ['N', z0 - b.z0],
+          ['S', b.z1 - z1],
+          ['W', x0 - b.x0],
+          ['E', b.x1 - x1],
+        ];
+        dists.sort((a, bb) => a[1] - bb[1]);
+        front = dists[0][0];
+      }
+
+      apartment(ctx, x0, x1, z0, z1, 4 + Math.floor(rand() * 4), frontRow, front, batch);
+      if (rand() < 0.55) ctx.props.addTree(x0 - 1.8, z1 + 1.8, 0.9 + rand() * 0.4);
     }
 }
 

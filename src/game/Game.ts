@@ -29,7 +29,7 @@ import { AuthorityNPC } from '../entities/AuthorityNPC';
 import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
-import { Classroom6H } from '../entities/Classroom6H';
+import { Classroom8N } from '../entities/Classroom8N';
 import { CampusBots } from '../entities/CampusBots';
 import { Football } from '../entities/Football';
 import { StreetCats } from '../entities/StreetCats';
@@ -68,7 +68,7 @@ export class Game {
   private friendlies: FriendlyNPC[] = [];
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
-  private classroom6H: Classroom6H;
+  private classroom8N: Classroom8N;
   private campusBots: CampusBots;
   private football: Football;
   private streetCats: StreetCats;
@@ -99,6 +99,7 @@ export class Game {
   private clock = new THREE.Clock();
   private elapsed = 0;
   private startedOnce = false;
+  private freeCursorResume = false;
   private thirdPersonVehicle = false;
   private detentionLockTimer = 0;
   private trafficHitCooldown = 0;
@@ -280,13 +281,13 @@ export class Game {
     ];
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
-    this.classroom6H = new Classroom6H(this.scene);
+    this.classroom8N = new Classroom8N(this.scene);
     this.campusBots = new CampusBots(this.scene, {
       onBusArrived: () => {
         this.audio.schoolBell();
         this.hud.showToast(
           '🚌 Akşam Okul Servisi Geldi!',
-          'Kerem Ömer okul önünde ön koltuğu kapmaya çalışıyor — [E] ile servise binebilirsin!',
+          'Ali Kerem okul önünde ön koltuğu kapmaya çalışıyor — [E] ile servise binebilirsin!',
           'gold',
           4.8,
         );
@@ -343,23 +344,35 @@ export class Game {
           if (!cleanName) return;
           const appliedName = this.multiplayer.setPlayerName(cleanName);
           this.chatUI.setPlayerName(appliedName);
-          const claimed = this.classroom6G.claimStudentByName(appliedName);
-          if (claimed) {
-            this.player.setLook(claimed.look);
-            this.schoolSpots.desk6G.copy(claimed.seatPos);
+          const claimed6G = this.classroom6G.claimStudentByName(appliedName);
+          if (claimed6G) {
+            this.player.setLook(claimed6G.look);
+            this.schoolSpots.desk6G.copy(claimed6G.seatPos);
             this.hud.showToast(
-              `✨ ${claimed.name} Olarak Başladın!`,
-              `6-G sınıfındaki sıran hazır (${claimed.colLabel}) — sınıfta [E] ile oturabilirsin!`,
+              `✨ ${claimed6G.name} Olarak Başladın!`,
+              `6-G sınıfındaki sıran hazır (${claimed6G.colLabel}) — sınıfta [E] ile oturabilirsin!`,
               'green',
               5.0,
             );
           } else {
-            this.hud.showToast(
-              `👋 Hoş Geldin, ${appliedName}!`,
-              'Hasan Şükran Saruhan Ortaokulu’nda keşfe hazırsın!',
-              'gold',
-              4.2,
-            );
+            const claimed8N = this.classroom8N.claimStudentByName(appliedName);
+            if (claimed8N) {
+              this.player.setLook(claimed8N.look);
+              this.schoolSpots.desk6G.copy(claimed8N.seatPos);
+              this.hud.showToast(
+                `✨ ${claimed8N.name} Olarak Başladın!`,
+                `8/N sınıfındaki sıran hazır (${claimed8N.colLabel}) — sınıfta [E] ile oturabilirsin!`,
+                'green',
+                5.0,
+              );
+            } else {
+              this.hud.showToast(
+                `👋 Hoş Geldin, ${appliedName}!`,
+                'Hasan Şükran 3D dünyasında keşfe hazırsın!',
+                'gold',
+                4.2,
+              );
+            }
           }
         }
         this.startedOnce = true;
@@ -576,13 +589,14 @@ export class Game {
       },
       onToggleOpen: (open) => {
         if (open) {
+          this.freeCursorResume = false;
           if (document.pointerLockElement) document.exitPointerLock();
           this.input.setTouchLocked(false);
           this.hud.setPaused(false, this.startedOnce, this.highScore);
           this.audio.silenceLoops();
         } else {
           if (this.startedOnce) {
-            this.input.requestLock();
+            this.resumeGameplayFromModal();
           } else {
             this.hud.setPaused(true, false, this.highScore);
           }
@@ -593,13 +607,14 @@ export class Game {
     this.npcChatModal = new NpcChatModal(hudHost, {
       onToggleOpen: (open) => {
         if (open) {
+          this.freeCursorResume = false;
           if (document.pointerLockElement) document.exitPointerLock();
           this.input.setTouchLocked(false);
           this.hud.setPaused(false, this.startedOnce, this.highScore);
           this.audio.silenceLoops();
         } else {
           if (this.startedOnce) {
-            this.input.requestLock();
+            this.resumeGameplayFromModal();
           } else {
             this.hud.setPaused(true, false, this.highScore);
           }
@@ -612,13 +627,14 @@ export class Game {
 
     this.fullMap = new FullMapModal(hudHost, this.world.map, (open) => {
       if (open) {
+        this.freeCursorResume = false;
         if (document.pointerLockElement) document.exitPointerLock();
         this.input.setTouchLocked(false);
         this.hud.setPaused(false, this.startedOnce, this.highScore);
         this.audio.silenceLoops();
       } else {
         if (this.startedOnce) {
-          this.input.requestLock();
+          this.resumeGameplayFromModal();
         } else {
           this.hud.setPaused(true, false, this.highScore);
         }
@@ -645,13 +661,14 @@ export class Game {
       },
       onToggleOpen: (open) => {
         if (open) {
+          this.freeCursorResume = false;
           if (document.pointerLockElement) document.exitPointerLock();
           this.input.setTouchLocked(false);
           this.hud.setPaused(false, this.startedOnce, this.highScore);
           this.audio.silenceLoops();
         } else {
           if (this.startedOnce) {
-            this.input.requestLock();
+            this.resumeGameplayFromModal();
           } else {
             this.hud.setPaused(true, false, this.highScore);
           }
@@ -668,6 +685,7 @@ export class Game {
         { id: 'komagene', label: 'Komagene Çiğ Köfte' },
         { id: 'ataturk', label: 'Atatürk Köşesi' },
         { id: 'class-6g', label: '6-G Sınıfı' },
+        { id: 'class-8n', label: '8/N Sınıfı' },
         { id: 'teachers-room', label: 'Öğretmenler Odası' },
         { id: 'mind-games', label: 'Akıl Oyunları (Satranç)' },
         { id: 'kantin', label: 'Okul Kantini' },
@@ -750,23 +768,46 @@ export class Game {
     );
 
     this.input.onLockChange = (locked) => {
-      if (
-        this.modMenu.open ||
-        this.chessModal.open ||
-        this.kantinMenu.open ||
-        this.komageneMenu.open ||
-        this.pideMenu.open ||
-        this.elevatorModal.open ||
-        this.npcChatModal.open ||
-        this.fullMap.open ||
-        this.chatUI.open
-      ) {
+      if (locked) {
+        this.freeCursorResume = false;
+        this.hud.setPaused(false, this.startedOnce, this.highScore);
+        return;
+      }
+      if (this.isAnyModalOpen() || this.freeCursorResume) {
         this.hud.setPaused(false, this.startedOnce, this.highScore);
       } else {
-        this.hud.setPaused(!locked, this.startedOnce, this.highScore);
+        this.hud.setPaused(true, this.startedOnce, this.highScore);
       }
-      if (!locked) this.audio.silenceLoops();
+      this.audio.silenceLoops();
     };
+
+    // Seamless PC chat shortcut (Enter or T opens chat directly without ESC pause)
+    // and click-to-relock when returning smoothly from ESC-closed chat.
+    window.addEventListener('keydown', (e) => {
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || (ae as HTMLElement).isContentEditable)) {
+        return;
+      }
+      if (!this.startedOnce || this.isAnyModalOpen() || this.hud.isOverlayOpen()) return;
+      if (e.code === 'Enter' || e.code === 'KeyT') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.chatUI.setOpen(true);
+        return;
+      }
+      if (e.code === 'Escape' && this.freeCursorResume && !this.input.locked) {
+        e.preventDefault();
+        this.freeCursorResume = false;
+        this.hud.setPaused(true, this.startedOnce, this.highScore);
+      }
+    });
+
+    this.renderer.domElement.addEventListener('mousedown', () => {
+      if (this.startedOnce && !this.isAnyModalOpen() && !this.hud.isOverlayOpen() && !this.input.locked) {
+        this.freeCursorResume = false;
+        this.input.requestLock();
+      }
+    });
 
     window.addEventListener('resize', () => this.onResize());
 
@@ -816,7 +857,7 @@ export class Game {
       const showBusInShot = reelShot === 'ai1' || reelShot === 'ai2';
       this.campusBots.update(showBusInShot ? 3.0 : 0.016, this.player.pos, showBusInShot, false);
       if (showBusInShot) {
-        // Settle evening bus smoothly at curb for Kerem Ömer shots
+        // Settle evening bus smoothly at curb for Ali Kerem shots
         for (let k = 0; k < 25; k++) this.campusBots.update(0.15, this.player.pos, true, false);
       }
       this.football.update(0.016, this.player.pos, new THREE.Vector3(), 0, false, this.world.collision);
@@ -902,6 +943,7 @@ export class Game {
       komagene: { pos: this.atakentSpots.commercial.komagene.entrance.clone(), yaw: -Math.PI / 2, label: 'Komagene Çiğ Köfte' },
       ataturk: { pos: new THREE.Vector3(-22.2, 0, -6.2), yaw: 0, label: 'Atatürk Köşesi' },
       'class-6g': { pos: new THREE.Vector3(5.5, 0.6, -21.6), yaw: 0, label: '6-G Sınıfı' },
+      'class-8n': { pos: new THREE.Vector3(-34.0, 0.6, -21.8), yaw: 0, label: '8/N Sınıfı' },
       'teachers-room': { pos: new THREE.Vector3(10.4, 0.6, -22.2), yaw: 0, label: 'Öğretmenler Odası' },
       'mind-games': { pos: new THREE.Vector3(-25.6, 0.6, -22.2), yaw: -Math.PI / 4, label: 'Akıl Oyunları (Satranç)' },
       kantin: { pos: new THREE.Vector3(23.5, 0.6, -15.5), yaw: -Math.PI / 2, label: 'Okul Kantini' },
@@ -981,13 +1023,16 @@ export class Game {
     this.world.viewer.copy(this.camera.position);
     for (const up of this.world.updaters) up(this.elapsed, dt);
 
-    if (this.input.locked) {
+    const gameplayActive =
+      this.input.locked || (this.freeCursorResume && this.startedOnce && !this.isAnyModalOpen() && !this.hud.isOverlayOpen());
+
+    if (gameplayActive) {
       // Utility toggles ('M' opens top-down map; avoid triggering on Ctrl+Shift+M Mod Menu shortcut)
       const ctrlHeld = this.input.isDown('ControlLeft') || this.input.isDown('ControlRight');
       if (this.input.wasPressed('KeyM') && !ctrlHeld) {
         this.fullMap.setOpen(!this.fullMap.open);
       }
-      if (this.input.wasPressed('Enter') && !this.chatUI.open) {
+      if ((this.input.wasPressed('Enter') || this.input.wasPressed('KeyT')) && !this.chatUI.open) {
         this.chatUI.setOpen(true);
       }
       if (this.input.wasPressed('KeyV') && this.player.vehicle) {
@@ -1000,7 +1045,7 @@ export class Game {
           1.4,
         );
       }
-      if (this.input.wasPressed('KeyT')) {
+      if (this.input.wasPressed('KeyK')) {
         const scale = this.schedule.cycleTimeScale();
         this.hud.showToast('Zaman Hızı', `${scale}x`, 'gold', 1.5);
       }
@@ -1105,7 +1150,7 @@ export class Game {
           } else if (!this.shops.tryInteract(this.player.pos, !!this.player.vehicle)) {
             if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
               this.audio.interact();
-              this.elevatorModal.setOpen(true);
+              this.hud.showToast('🛗 Asansör Kapalı', 'Asansör şimdilik kullanılamıyor.', 'red', 2.8);
             } else if (
               !this.player.vehicle &&
               Math.hypot(
@@ -1354,7 +1399,7 @@ export class Game {
         }
         this.marketDuo.update(dt, this.player.pos);
         this.classroom6G.update(dt, this.player.pos);
-        this.classroom6H.update(dt, this.player.pos);
+        this.classroom8N.update(dt, this.player.pos);
         this.campusBots.update(dt, this.player.pos, sharedClock.eveningBusActive, sharedClock.enesEventActive);
         this.football.update(
           dt,
@@ -1457,7 +1502,7 @@ export class Game {
     const zone = this.currentZone();
     const indoors =
       !!zone &&
-      ['corridor', '6g', '6h', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii'].includes(
+      ['corridor', '6g', '8n', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
         zone.id,
       );
     this.weather.update(dt, this.player.pos, indoors);
@@ -1490,7 +1535,7 @@ export class Game {
         : null;
     const nearestChatNpc = !this.player.vehicle ? this.findNearestChatTarget(this.player.pos, 3.6) : null;
     const elevatorPrompt = !this.player.vehicle && this.isNearElevator(this.player.pos)
-      ? '🛗 Okul Asansörü — Kat Seç (1. / 2. / 3. Kat)'
+      ? '🛗 Asansör şimdilik kullanılamıyor'
       : null;
     const chessPrompt = !this.player.vehicle &&
       Math.hypot(this.player.pos.x - this.schoolSpots.chessTable.x, this.player.pos.z - this.schoolSpots.chessTable.z) <= 2.6
@@ -1615,10 +1660,10 @@ export class Game {
       consider(d, f.id, f.name, '#f59e0b', () => f.pos, actionLabel, onAction);
     }
 
-    // 2. Campus Bots (Göktürk, Kerem Ömer, Sinem Abla, Selen Abla, Enes Batur)
+    // 2. Campus Bots (Göktürk, Ali Kerem, Sinem Abla, Selen Abla, Enes Batur)
     const bot = this.campusBots.getNearestChatNpc(playerPos, bestDist);
     if (bot) {
-      const canBoard = bot.id === 'kerem_omer' && bot.canBoardBus;
+      const canBoard = bot.id === 'ali_kerem' && bot.canBoardBus;
       consider(
         bot.dist,
         bot.id,
@@ -1631,7 +1676,7 @@ export class Game {
               const seat = this.campusBots.getBusBoardSeat();
               this.audio.vehicleEnter('car');
               this.player.sitAt(seat.seatPos, seat.yaw);
-              this.hud.showToast('🚌 Akşam Okul Servisine Bindin!', 'Kerem Ömer en ön koltukta! İnme: WASD veya Space.', 'green', 3.8);
+              this.hud.showToast('🚌 Akşam Okul Servisine Bindin!', 'Ali Kerem en ön koltukta! İnme: WASD veya Space.', 'green', 3.8);
             }
           : undefined,
       );
@@ -1648,9 +1693,9 @@ export class Game {
     const c6g = this.classroom6G.getNearestChatNpc(playerPos, bestDist);
     if (c6g) consider(c6g.dist, c6g.id, c6g.name, c6g.color, c6g.getPos);
 
-    // 5. 6-H Students
-    const c6h = this.classroom6H.getNearestChatNpc(playerPos, bestDist);
-    if (c6h) consider(c6h.dist, c6h.id, c6h.name, c6h.color, c6h.getPos);
+    // 5. 8/N Students (26 students)
+    const c8n = this.classroom8N.getNearestChatNpc(playerPos, bestDist);
+    if (c8n) consider(c8n.dist, c8n.id, c8n.name, c8n.color, c8n.getPos);
 
     // 6. Kardeş Payı Market Duo (Zümra & Nisa)
     const dMarket = Math.hypot(playerPos.x - this.marketDuo.center.x, playerPos.z - this.marketDuo.center.z);
@@ -1668,6 +1713,30 @@ export class Game {
     if (emerg) consider(emerg.dist, emerg.id, emerg.name, emerg.color, emerg.getPos);
 
     return best;
+  }
+
+  private isAnyModalOpen(): boolean {
+    return (
+      this.modMenu.open ||
+      this.chessModal.open ||
+      this.kantinMenu.open ||
+      this.komageneMenu.open ||
+      this.pideMenu.open ||
+      this.elevatorModal.open ||
+      this.npcChatModal.open ||
+      this.fullMap.open ||
+      this.chatUI.open
+    );
+  }
+
+  private resumeGameplayFromModal(): void {
+    this.hud.setPaused(false, this.startedOnce, this.highScore);
+    this.freeCursorResume = true;
+    this.input.requestLock(() => {
+      // Browser rejected immediate pointer lock (e.g. right after ESC): keep gameplay running seamlessly;
+      // clicking the 3D viewport immediately re-engages mouse look without showing any pause screen.
+      this.freeCursorResume = true;
+    });
   }
 
   private isNearElevator(p: THREE.Vector3): boolean {

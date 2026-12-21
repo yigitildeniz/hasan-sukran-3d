@@ -143,7 +143,7 @@ export class HUD {
           <div class="schedule-top">
             <span class="sched-time">Pazartesi 08:30</span>
             <span class="weather-pill" title="Hava Durumunu Değiştir (H)">☀️</span>
-            <span class="time-scale-pill">1x [T]</span>
+            <span class="time-scale-pill">1x</span>
           </div>
           <div class="schedule-lesson">Matematik</div>
           <div class="schedule-teacher">Mihrican</div>
@@ -197,12 +197,13 @@ export class HUD {
       <div class="hud-panel controls-bar">
         <span><b>WASD</b> Hareket</span>
         <span><b>Shift</b> Koş</span>
-        <span><b>C</b> Eğil/Gizlen</span>
-        <span><b>E</b> Al/Etkileş</span>
+        <span><b>C</b> Eğil</span>
+        <span><b>E</b> Etkileş</span>
         <span><b>F</b> Araç</span>
         <span><b>H</b> Korna</span>
         <span><b>V</b> Kamera</span>
         <span><b>M</b> Harita</span>
+        <span><b>T / Enter</b> Sohbet</span>
       </div>
 
       <div class="camera-flash"></div>
@@ -222,21 +223,20 @@ export class HUD {
 
       <div class="overlay">
         <div class="overlay-card">
-          <div class="brand-tag">ETİMESGUT • ATAKENT MAHALLESİ</div>
-          <h1>Atakent: Okul Hikâyesi</h1>
+          <div class="brand-tag">HASAN ŞÜKRAN SARUHAN ORTAOKULU</div>
+          <h1>Hasan Şükran 3D</h1>
           <p class="overlay-sub">
             Hasan Şükran Saruhan Ortaokulu ve Ankara Etimesgut Atakent sokaklarında geçen 3D açık dünya okul simülasyonu.
-            Müdür Mehmet Sait Bildirici, Bülent Hoca ve Ragıp Hoca’ya yakalanmadan görevleri tamamla; okul yanındaki dükkanlara uğra!
           </p>
           <div class="keys-grid">
-            <div><span class="keycap">WASD</span> Yürü / Sür</div>
-            <div><span class="keycap">Shift</span> Koş (Bahçede dikkat!)</div>
+            <div><span class="keycap">WASD</span> Hareket</div>
+            <div><span class="keycap">Shift</span> Koş</div>
             <div><span class="keycap">Space</span> Zıpla / Fren</div>
-            <div><span class="keycap">C</span> Eğil ve Çalıda Gizlen</div>
-            <div><span class="keycap">E</span> Etkileşim / Görev</div>
-            <div><span class="keycap">F</span> Araca Bin / İn</div>
-            <div><span class="keycap">V</span> Araç Kamerası (1./3. Şahıs)</div>
-            <div><span class="keycap">Esc</span> Duraklat</div>
+            <div><span class="keycap">C</span> Eğil</div>
+            <div><span class="keycap">E</span> Etkileş</div>
+            <div><span class="keycap">F</span> Araç</div>
+            <div><span class="keycap">T</span> Sohbet</div>
+            <div><span class="keycap">M</span> Harita</div>
           </div>
           <div class="locked-name-badge" hidden></div>
           <div class="name-entry-box">
@@ -247,9 +247,9 @@ export class HUD {
               type="text"
               maxlength="24"
               autocomplete="off"
-              placeholder="Adını yaz (ör. Lena, Sefa, Emir, Zümra...)"
+              placeholder="Adını yaz (ör. Lena, Sefa, Kayra, Zümra...)"
             />
-            <div class="name-entry-hint">Adın bir kez kaydedilip kilitlenir. 6-G’den bir isim girersen o karaktere dönüşür ve sırasına oturursun!</div>
+            <div class="name-entry-hint">Adın bir kez kaydedilip kilitlenir. 6-G veya 8/N’den bir isim girersen o karaktere dönüşürsün!</div>
             <div class="name-entry-err"></div>
           </div>
           <button class="play-btn" type="button" disabled>OYUNA BAŞLA</button>
@@ -289,6 +289,7 @@ export class HUD {
     this.toastTitleEl = container.querySelector('.toast-title')!;
     this.toastDetailEl = container.querySelector('.toast-detail')!;
     this.overlayEl = container.querySelector('.overlay')!;
+    document.body.classList.add('overlay-open');
     this.playBtnEl = container.querySelector('.play-btn')!;
     this.overlaySubEl = container.querySelector('.overlay-sub')!;
     this.nameEntryBoxEl = container.querySelector('.name-entry-box')!;
@@ -426,8 +427,13 @@ export class HUD {
     this.photoTimer = 4.2;
   }
 
+  isOverlayOpen(): boolean {
+    return !this.overlayEl.classList.contains('hidden');
+  }
+
   setPaused(paused: boolean, startedOnce: boolean, highScore = 0): void {
     this.overlayEl.classList.toggle('hidden', !paused);
+    document.body.classList.toggle('overlay-open', paused);
     if (startedOnce) {
       this.nameEntryBoxEl.hidden = true;
       this.playBtnEl.disabled = false;
@@ -501,7 +507,7 @@ export class HUD {
     if (!sc.isSchoolHours) {
       if (sc.eveningBusActive) {
         this.schedLessonEl.textContent = '🚌 AKŞAM SERVİSİ';
-        this.schedTeacherEl.textContent = 'Kerem Ömer okul önünde!';
+        this.schedTeacherEl.textContent = 'Ali Kerem okul önünde!';
       } else {
         this.schedLessonEl.textContent = `${phaseIcon} ${sc.dayPhase} • Serbest Zaman`;
         this.schedTeacherEl.textContent = 'Okul 08:30’da açılır';

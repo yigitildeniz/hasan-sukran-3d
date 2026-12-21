@@ -97,13 +97,14 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   );
 
   // ----------------------------------------------------------------- Long Building Upper Floors (4 residential floors)
-  const [aptMap, aptRough] = facadeTextures('strip-upper', {
+  const [aptMap, aptRough] = facadeTextures('strip-upper-v2', {
     wall: '#e6d8c3',
     wallDark: '#c4b196',
     frame: '#f6f4ef',
-    win: [0.22, 0.18, 0.78, 0.74],
+    win: [0.22, 0.16, 0.78, 0.72],
     balcony: true,
     band: '#cbb89e',
+    detailedApt: true,
   });
   const upperMat = new THREE.MeshStandardMaterial({
     map: aptMap,
