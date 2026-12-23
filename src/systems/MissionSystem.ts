@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { beamTexture } from '../world/textures';
 import type { SchoolSpots } from '../world/School';
 import type { AtakentSpots } from '../world/Atakent';
+import type { QuestSaveState } from './SaveManager';
 
 export interface MissionHUDState {
   index: number;
@@ -19,7 +20,10 @@ export interface MissionCallbacks {
   onToast: (title: string, detail?: string, tone?: 'gold' | 'green' | 'red') => void;
   onMissionComplete: (title: string, reward: number) => void;
   onPickup: () => void;
+  onStateChange?: () => void;
   locateStudent?: (name: string) => THREE.Vector3 | null;
+  hasBagItems?: () => boolean;
+  hasMemorialFlower?: () => boolean;
 }
 
 interface PageItem {
@@ -28,8 +32,45 @@ interface PageItem {
   collected: boolean;
 }
 
-const TOTAL_MISSIONS = 13;
-const PAGES_MISSION_IDX = 5;
+export type MissionId =
+  | 'eylul'
+  | 'bag_use'
+  | 'memorial'
+  | 'yoklama'
+  | 'tahta_lena'
+  | 'ataturk'
+  | 'kantin'
+  | 'basket'
+  | 'pages'
+  | 'kirtasiye'
+  | 'noodle'
+  | 'simit'
+  | 'mahalle_turu'
+  | 'satranc_camii'
+  | 'polis'
+  | 'itfaiye';
+
+const MISSION_SPECS: { id: MissionId; title: string; reward: number }[] = [
+  { id: 'eylul', title: "Güvenlik Eylül'e selam ver.", reward: 200 },
+  { id: 'bag_use', title: 'Marketten bir eşya alıp çantandan kullan.', reward: 250 },
+  { id: 'memorial', title: 'Arka bahçedeki Serap Güner anıtını ziyaret et.', reward: 300 },
+  { id: 'yoklama', title: 'Sabah Yoklaması: 6-G', reward: 250 },
+  { id: 'tahta_lena', title: 'Tahta, Öğretmen ve Lena', reward: 250 },
+  { id: 'ataturk', title: 'Duyurular ve Atatürk Köşesi', reward: 250 },
+  { id: 'kantin', title: 'Okul Kantini Molası', reward: 250 },
+  { id: 'basket', title: '6-G Arkadaşları ve Basket Sahası', reward: 250 },
+  { id: 'pages', title: 'Kayıp Sınav Kâğıtları', reward: 350 },
+  { id: 'kirtasiye', title: 'Aktaş Kırtasiye Alışverişi', reward: 250 },
+  { id: 'noodle', title: 'Kardeş Payı Market ve Sıcak Noodle', reward: 400 },
+  { id: 'simit', title: 'Atakent Simit Operasyonu', reward: 450 },
+  { id: 'mahalle_turu', title: 'Etimesgut Mahalle Turu', reward: 500 },
+  { id: 'satranc_camii', title: 'Akıl Oyunları ve Atakent Camii', reward: 350 },
+  { id: 'polis', title: 'Polis ve Trafik Güvenliği', reward: 400 },
+  { id: 'itfaiye', title: 'İtfaiye 112 ve Yangın Kontrolü', reward: 450 },
+];
+
+const TOTAL_MISSIONS = MISSION_SPECS.length; // 16
+const PAGES_MISSION_IDX = 8;
 
 const NOTICE_BOARD_POS = new THREE.Vector3(15.2, 0.6, -19.6);
 const INDOOR_ATATURK = new THREE.Vector3(-8.6, 0.6, -19.6);
@@ -45,18 +86,19 @@ const FIRE_POST = new THREE.Vector3(64.8, 0, 46.8);
 const FIRE_HYDRANT = new THREE.Vector3(69.5, 0, 52.5);
 
 /**
- * 10-mission chained campaign across Hasan Şükran Saruhan Ortaokulu, 6-G classroom
- * (Sefa, active teacher/blackboard, Lena & Betül, İhsan & Çınar), DUYURULAR board,
- * Atatürk Köşesi, indoor Okul Kantini, basketball court, Aktaş Kırtasiye,
- * Kardeş Payı Market (Zümra & Nisa + Enes Batur cameo + Kettle Noodle), Simit delivery,
- * and Atakent / Etimesgut neighborhood driving.
+ * 16-mission chained campaign across Hasan Şükran Saruhan Ortaokulu & Atakent:
+ * Starts with Güvenlik Eylül greeting, Persistent Bag/Market item usage, and
+ * Backyard Serap Güner Memorial tribute, followed by the full 6-G & Atakent story!
  */
 export class MissionSystem {
   readonly totalMissions = TOTAL_MISSIONS;
-  missionIndex = 0; // 0..9; 10 = free roam
+  missionIndex = 0; // 0..15; 16 = free roam
   step = 0;
   score = 0;
   completedMissions = 0;
+  eylulGreeted = false;
+  bagItemUsed = false;
+  memorialVisited = false;
 
   private marker: THREE.Group;
   private markerMat: THREE.MeshBasicMaterial;
@@ -68,6 +110,8 @@ export class MissionSystem {
   private interactLabel: string | null = null;
   private interactPos: THREE.Vector3 | null = null;
   private interactRadius = 3.0;
+  private memorialDwell = 0;
+  private lastBagHasItems = false;
 
   constructor(
     scene: THREE.Scene,
@@ -98,7 +142,7 @@ export class MissionSystem {
     this.marker.add(beam, this.ringMesh);
     scene.add(this.marker);
 
-    // Collectible study pages for Mission 6 (index 5)
+    // Collectible study pages for Kayıp Sınav Kâğıtları (index 8)
     const paperMat = new THREE.MeshStandardMaterial({
       color: '#fffdf2',
       emissive: '#f5c542',
@@ -121,46 +165,109 @@ export class MissionSystem {
       this.pages.push({ pos: p.clone(), mesh: g, collected: false });
     }
 
-    this.setupMission(0);
+    this.setupMission(0, false);
   }
 
   get isCompletedAll(): boolean {
     return this.missionIndex >= TOTAL_MISSIONS;
   }
 
+  getActiveMissionId(): MissionId | null {
+    return MISSION_SPECS[this.missionIndex]?.id ?? null;
+  }
+
+  /** Hydrates quest state cleanly from SaveManager without emitting a save mutation. */
+  restoreFromSave(q: QuestSaveState): void {
+    this.missionIndex = Math.max(0, Math.min(TOTAL_MISSIONS, q.activeMissionIndex));
+    this.step = Math.max(0, q.activeStep);
+    this.completedMissions = Math.max(0, Math.min(TOTAL_MISSIONS, q.completedCount));
+    this.score = Math.max(0, q.score);
+    this.eylulGreeted = !!q.eylulGreeted;
+    this.bagItemUsed = !!q.bagItemUsed;
+    this.memorialVisited = !!q.memorialVisited;
+    this.memorialDwell = 0;
+
+    for (let i = 0; i < this.pages.length; i++) {
+      const isCol = this.missionIndex === PAGES_MISSION_IDX ? !!q.collectedPages[i] : this.missionIndex > PAGES_MISSION_IDX;
+      this.pages[i].collected = isCol;
+      this.pages[i].mesh.visible = this.missionIndex === PAGES_MISSION_IDX && !isCol;
+    }
+    this.refreshTarget();
+  }
+
+  /** Exports exact runtime quest state into SaveManager's QuestSaveState draft. */
+  exportToSave(draft: QuestSaveState): void {
+    draft.activeMissionIndex = this.missionIndex;
+    draft.activeStep = this.step;
+    draft.completedCount = this.completedMissions;
+    draft.score = this.score;
+    draft.eylulGreeted = this.eylulGreeted;
+    draft.bagItemUsed = this.bagItemUsed;
+    draft.memorialVisited = this.memorialVisited;
+    draft.collectedPages = this.pages.map((p) => p.collected);
+  }
+
   restartCampaign(): void {
     this.score = 0;
     this.completedMissions = 0;
-    this.setupMission(0);
+    this.eylulGreeted = false;
+    this.bagItemUsed = false;
+    this.memorialVisited = false;
+    this.memorialDwell = 0;
+    this.setupMission(0, true);
+  }
+
+  /** Triggered whenever the player interacts/chats with Security NPC Eylül. */
+  notifyEylulGreeted(): boolean {
+    this.eylulGreeted = true;
+    if (this.missionIndex === 0) {
+      this.completeMission("Güvenlik Eylül'e selam ver.", 200);
+      this.setupMission(1, true);
+      return true;
+    }
+    this.cb.onStateChange?.();
+    return false;
+  }
+
+  /** Triggered whenever at least 1 item is used from the player's Bag (InventorySystem). */
+  notifyBagItemUsed(): boolean {
+    this.bagItemUsed = true;
+    if (this.missionIndex === 1) {
+      this.completeMission('Marketten bir eşya alıp çantandan kullan.', 250);
+      this.setupMission(2, true);
+      return true;
+    }
+    this.cb.onStateChange?.();
+    return false;
+  }
+
+  /** Triggered when the player presses [E] or leaves a flower at Serap Güner Memorial. */
+  notifyMemorialInteracted(): boolean {
+    this.memorialVisited = true;
+    if (this.missionIndex === 2) {
+      this.completeMission('Arka bahçedeki Serap Güner anıtını ziyaret et.', 300);
+      this.setupMission(3, true);
+      return true;
+    }
+    this.cb.onStateChange?.();
+    return false;
   }
 
   /** Dev/Mod Menu helper: immediately completes the currently active mission. */
   completeCurrentMission(): boolean {
-    const specs: [string, number][] = [
-      ['Sabah Yoklaması: 6-G', 250],
-      ['Tahta, Öğretmen ve Lena', 250],
-      ['Duyurular ve Atatürk Köşesi', 250],
-      ['Okul Kantini Molası', 250],
-      ['6-G Arkadaşları ve Basket Sahası', 250],
-      ['Kayıp Sınav Kâğıtları', 350],
-      ['Aktaş Kırtasiye Alışverişi', 250],
-      ['Kardeş Payı Market ve Sıcak Noodle', 400],
-      ['Atakent Simit Operasyonu', 450],
-      ['Etimesgut Mahalle Turu', 500],
-      ['Akıl Oyunları ve Atakent Camii', 350],
-      ['Polis ve Trafik Güvenliği', 400],
-      ['İtfaiye 112 ve Yangın Kontrolü', 450],
-    ];
     if (this.missionIndex >= TOTAL_MISSIONS) return false;
+    if (this.missionIndex === 0) this.eylulGreeted = true;
+    if (this.missionIndex === 1) this.bagItemUsed = true;
+    if (this.missionIndex === 2) this.memorialVisited = true;
     if (this.missionIndex === PAGES_MISSION_IDX) {
       for (const p of this.pages) {
         p.collected = true;
         p.mesh.visible = false;
       }
     }
-    const [title, reward] = specs[this.missionIndex];
-    this.completeMission(title, reward);
-    this.setupMission(this.missionIndex + 1);
+    const spec = MISSION_SPECS[this.missionIndex];
+    this.completeMission(spec.title, spec.reward);
+    this.setupMission(this.missionIndex + 1, true);
     return true;
   }
 
@@ -170,14 +277,18 @@ export class MissionSystem {
     }
   }
 
-  private setupMission(index: number): void {
+  private setupMission(index: number, notifySave = true): void {
     this.missionIndex = index;
     this.step = 0;
+    this.memorialDwell = 0;
     for (const p of this.pages) {
       p.collected = false;
       p.mesh.visible = index === PAGES_MISSION_IDX;
     }
     this.refreshTarget();
+    if (notifySave) {
+      this.cb.onStateChange?.();
+    }
   }
 
   private studentPos(name: string, fallback: THREE.Vector3): THREE.Vector3 {
@@ -190,7 +301,36 @@ export class MissionSystem {
     this.interactRadius = 3.2;
 
     switch (this.missionIndex) {
-      case 0: { // Sabah Yoklaması: 6-G
+      case 0: // 1) Güvenlik Eylül'e selam ver.
+        this.targetColor = '#38bdf8';
+        this.activeTarget = this.school.eylulSpot;
+        this.interactLabel = "Güvenlik Eylül'e selam ver";
+        this.interactPos = this.school.eylulSpot;
+        this.interactRadius = 3.8;
+        break;
+
+      case 1: { // 2) Marketten bir eşya alıp çantandan kullan.
+        const hasItems = !!this.cb.hasBagItems?.();
+        this.lastBagHasItems = hasItems;
+        this.targetColor = hasItems ? '#22c55e' : '#f97316';
+        this.activeTarget = hasItems ? null : this.atakent.commercial.marketCounter;
+        // Leave interactLabel null so pressing [E] at marketCounter directly opens MarketMenuModal!
+        break;
+      }
+
+      case 2: { // 3) Arka bahçedeki Serap Güner anıtını ziyaret et.
+        this.targetColor = '#fbbf24';
+        this.activeTarget = this.school.serapMemorial;
+        const hasFlower = !!this.cb.hasMemorialFlower?.();
+        this.interactLabel = hasFlower
+          ? '💐 Serap Güner Anıtı’na çiçek bırak ve ziyaret et'
+          : 'Serap Güner Anıtı’nı saygıyla ziyaret et';
+        this.interactPos = this.school.serapMemorial;
+        this.interactRadius = 4.6;
+        break;
+      }
+
+      case 3: { // Sabah Yoklaması: 6-G
         this.targetColor = '#f5c542';
         if (this.step === 0) {
           this.activeTarget = this.school.entrance;
@@ -204,7 +344,7 @@ export class MissionSystem {
         break;
       }
 
-      case 1: { // Tahta, Öğretmen ve Lena & Betül
+      case 4: { // Tahta, Öğretmen ve Lena & Betül
         this.targetColor = '#38bdf8';
         if (this.step === 0) {
           this.activeTarget = this.school.teacherSpot;
@@ -221,7 +361,7 @@ export class MissionSystem {
         break;
       }
 
-      case 2: // DUYURULAR Panosu ve Atatürk Köşesi
+      case 5: // DUYURULAR Panosu ve Atatürk Köşesi
         this.targetColor = '#ef4444';
         if (this.step === 0) {
           this.activeTarget = NOTICE_BOARD_POS;
@@ -241,7 +381,7 @@ export class MissionSystem {
         }
         break;
 
-      case 3: // Okul Kantini Molası
+      case 6: // Okul Kantini Molası
         this.targetColor = '#f59e0b';
         this.activeTarget = this.school.kantin;
         this.interactLabel = 'Okul Kantini tezgâhından Tost & Ayran al';
@@ -249,7 +389,7 @@ export class MissionSystem {
         this.interactRadius = 3.6;
         break;
 
-      case 4: { // 6-G Arkadaşları & Basketbol Sahası
+      case 7: { // 6-G Arkadaşları & Basketbol Sahası
         this.targetColor = '#22c55e';
         if (this.step === 0) {
           const ihsan = this.studentPos('İhsan', this.school.ihsanSeat);
@@ -266,7 +406,7 @@ export class MissionSystem {
         break;
       }
 
-      case 5: { // Kayıp Sınav Kâğıtları
+      case 8: { // Kayıp Sınav Kâğıtları
         this.targetColor = '#57d38c';
         const remaining = this.pages.find((p) => !p.collected);
         if (remaining) {
@@ -284,7 +424,7 @@ export class MissionSystem {
         break;
       }
 
-      case 6: { // Aktaş Kırtasiye Alışverişi
+      case 9: { // Aktaş Kırtasiye Alışverişi
         this.targetColor = '#60a5fa';
         const st = this.atakent.commercial.stationery[0].pos;
         this.activeTarget = st;
@@ -294,7 +434,7 @@ export class MissionSystem {
         break;
       }
 
-      case 7: // Kardeş Payı Market, Zümra & Nisa ve Sıcak Noodle
+      case 10: // Kardeş Payı Market, Zümra & Nisa ve Sıcak Noodle
         this.targetColor = '#f97316';
         if (this.step === 0) {
           this.activeTarget = MARKET_DUO_POS;
@@ -314,7 +454,7 @@ export class MissionSystem {
         }
         break;
 
-      case 8: // Atakent Simit Operasyonu
+      case 11: // Atakent Simit Operasyonu
         this.targetColor = '#ff7b54';
         if (this.step === 0) {
           this.activeTarget = this.atakent.simitCart;
@@ -329,7 +469,7 @@ export class MissionSystem {
         }
         break;
 
-      case 9: // Etimesgut Mahalle Sürüş Turu
+      case 12: // Etimesgut Mahalle Sürüş Turu
         this.targetColor = '#a78bfa';
         if (this.step === 0) {
           this.activeTarget = SHOPS_PARKING_LOT;
@@ -342,7 +482,7 @@ export class MissionSystem {
         }
         break;
 
-      case 10: // Akıl Oyunları Sınıfı (Satranç) ve Atakent Camii
+      case 13: // Akıl Oyunları Sınıfı (Satranç) ve Atakent Camii
         this.targetColor = '#14b8a6';
         if (this.step === 0) {
           this.activeTarget = this.school.chessTable;
@@ -357,7 +497,7 @@ export class MissionSystem {
         }
         break;
 
-      case 11: // Polis & Trafik / Hava Durumu Güvenliği
+      case 14: // Polis & Trafik / Hava Durumu Güvenliği
         this.targetColor = '#3b82f6';
         if (this.step === 0) {
           this.activeTarget = POLICE_POST;
@@ -372,7 +512,7 @@ export class MissionSystem {
         }
         break;
 
-      case 12: // İtfaiye 112 & Yangın Güvenliği
+      case 15: // İtfaiye 112 & Yangın Güvenliği
         this.targetColor = '#ef4444';
         if (this.step === 0) {
           this.activeTarget = FIRE_POST;
@@ -407,6 +547,12 @@ export class MissionSystem {
   }
 
   getInteractionPrompt(playerPos: THREE.Vector3): string | null {
+    if (this.missionIndex === 2) {
+      const hasFlower = !!this.cb.hasMemorialFlower?.();
+      this.interactLabel = hasFlower
+        ? '💐 Serap Güner Anıtı’na çiçek bırak ve ziyaret et'
+        : 'Serap Güner Anıtı’nı saygıyla ziyaret et';
+    }
     if (!this.interactLabel || !this.interactPos) return null;
     const d = Math.hypot(playerPos.x - this.interactPos.x, playerPos.z - this.interactPos.z);
     return d <= this.interactRadius ? this.interactLabel : null;
@@ -417,51 +563,23 @@ export class MissionSystem {
     const d = Math.hypot(playerPos.x - this.interactPos.x, playerPos.z - this.interactPos.z);
     if (d > this.interactRadius) return false;
 
-    if (this.missionIndex === 0 && this.step === 1) {
-      this.completeMission('Sabah Yoklaması: 6-G', 250);
-      this.setupMission(1);
-      return true;
-    }
-
-    if (this.missionIndex === 1) {
-      if (this.step === 0) {
-        this.step = 1;
-        this.score += 80;
-        this.cb.onPickup();
-        this.cb.onToast('Ders Kontrol Edildi', 'Şimdi orta sıradaki Lena ve Betül ile notları konuş!', 'gold');
-        this.refreshTarget();
-        return true;
-      }
-      this.completeMission('Tahta, Öğretmen ve Lena', 250);
-      this.setupMission(2);
+    if (this.missionIndex === 0) {
+      this.eylulGreeted = true;
+      this.completeMission("Güvenlik Eylül'e selam ver.", 200);
+      this.setupMission(1, true);
       return true;
     }
 
     if (this.missionIndex === 2) {
-      if (this.step === 0) {
-        this.step = 1;
-        this.score += 60;
-        this.cb.onPickup();
-        this.cb.onToast('Duyurular Okundu', 'Bilim Fuarı: 2 Aralık! Şimdi koridordaki Atatürk Köşesi’ne git.', 'gold');
-        this.refreshTarget();
-        return true;
-      }
-      if (this.step === 1) {
-        this.step = 2;
-        this.score += 70;
-        this.cb.onPickup();
-        this.cb.onToast('Koridor Atatürk Köşesi', 'Şimdi bahçedeki Atatürk Büstü’nü ziyaret et!', 'gold');
-        this.refreshTarget();
-        return true;
-      }
-      this.completeMission('Duyurular ve Atatürk Köşesi', 250);
-      this.setupMission(3);
+      this.memorialVisited = true;
+      this.completeMission('Arka bahçedeki Serap Güner anıtını ziyaret et.', 300);
+      this.setupMission(3, true);
       return true;
     }
 
-    if (this.missionIndex === 3) {
-      this.completeMission('Okul Kantini Molası', 250);
-      this.setupMission(4);
+    if (this.missionIndex === 3 && this.step === 1) {
+      this.completeMission('Sabah Yoklaması: 6-G', 250);
+      this.setupMission(4, true);
       return true;
     }
 
@@ -470,12 +588,58 @@ export class MissionSystem {
         this.step = 1;
         this.score += 80;
         this.cb.onPickup();
+        this.cb.onToast('Ders Kontrol Edildi', 'Şimdi orta sıradaki Lena ve Betül ile notları konuş!', 'gold');
+        this.refreshTarget();
+        this.cb.onStateChange?.();
+        return true;
+      }
+      this.completeMission('Tahta, Öğretmen ve Lena', 250);
+      this.setupMission(5, true);
+      return true;
+    }
+
+    if (this.missionIndex === 5) {
+      if (this.step === 0) {
+        this.step = 1;
+        this.score += 60;
+        this.cb.onPickup();
+        this.cb.onToast('Duyurular Okundu', 'Bilim Fuarı: 2 Aralık! Şimdi koridordaki Atatürk Köşesi’ne git.', 'gold');
+        this.refreshTarget();
+        this.cb.onStateChange?.();
+        return true;
+      }
+      if (this.step === 1) {
+        this.step = 2;
+        this.score += 70;
+        this.cb.onPickup();
+        this.cb.onToast('Koridor Atatürk Köşesi', 'Şimdi bahçedeki Atatürk Büstü’nü ziyaret et!', 'gold');
+        this.refreshTarget();
+        this.cb.onStateChange?.();
+        return true;
+      }
+      this.completeMission('Duyurular ve Atatürk Köşesi', 250);
+      this.setupMission(6, true);
+      return true;
+    }
+
+    if (this.missionIndex === 6) {
+      this.completeMission('Okul Kantini Molası', 250);
+      this.setupMission(7, true);
+      return true;
+    }
+
+    if (this.missionIndex === 7) {
+      if (this.step === 0) {
+        this.step = 1;
+        this.score += 80;
+        this.cb.onPickup();
         this.cb.onToast('İhsan & Çınar ile Konuştun', 'Şimdi bahçedeki Basketbol Sahası’na uğra!', 'green');
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       this.completeMission('6-G Arkadaşları ve Basket Sahası', 250);
-      this.setupMission(5);
+      this.setupMission(8, true);
       this.cb.onToast('Yeni Görev', 'Bahçeye uçan 3 sınav kâğıdını topla!', 'gold');
       return true;
     }
@@ -496,28 +660,30 @@ export class MissionSystem {
           'green',
         );
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       if (this.pages.every((p) => p.collected)) {
         this.completeMission('Kayıp Sınav Kâğıtları', 350);
-        this.setupMission(6);
+        this.setupMission(9, true);
         return true;
       }
     }
 
-    if (this.missionIndex === 6) {
+    if (this.missionIndex === 9) {
       this.completeMission('Aktaş Kırtasiye Alışverişi', 250);
-      this.setupMission(7);
+      this.setupMission(10, true);
       return true;
     }
 
-    if (this.missionIndex === 7) {
+    if (this.missionIndex === 10) {
       if (this.step === 0) {
         this.step = 1;
         this.score += 100;
         this.cb.onPickup();
         this.cb.onToast('Zümra & Nisa ile Görüştün', 'Şimdi Kardeş Payı Market içindeki Noodle Rafı’ndan noodle al!', 'gold');
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       if (this.step === 1) {
@@ -526,14 +692,15 @@ export class MissionSystem {
         this.cb.onPickup();
         this.cb.onToast('Bardak Noodle Alındı', 'Şimdi yan tezgahtaki Sıcak Su (Kettle) köşesinde demle!', 'green');
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       this.completeMission('Kardeş Payı Market ve Sıcak Noodle', 400);
-      this.setupMission(8);
+      this.setupMission(11, true);
       return true;
     }
 
-    if (this.missionIndex === 8) {
+    if (this.missionIndex === 11) {
       if (this.step === 0) {
         this.step = 1;
         this.score += 100;
@@ -544,54 +711,58 @@ export class MissionSystem {
           'gold',
         );
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       this.completeMission('Atakent Simit Operasyonu', 450);
-      this.setupMission(9);
+      this.setupMission(12, true);
       return true;
     }
 
-    if (this.missionIndex === 10) {
+    if (this.missionIndex === 13) {
       if (this.step === 0) {
         this.step = 1;
         this.score += 100;
         this.cb.onPickup();
         this.cb.onToast('Satranç Masası İncelendi', 'Şimdi Atakent Camii’nin içine girip mihrap ve kubbeyi gör!', 'green');
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       this.completeMission('Akıl Oyunları ve Atakent Camii', 350);
-      this.setupMission(11);
+      this.setupMission(14, true);
       return true;
     }
 
-    if (this.missionIndex === 11) {
+    if (this.missionIndex === 14) {
       if (this.step === 0) {
         this.step = 1;
         this.score += 100;
         this.cb.onPickup();
         this.cb.onToast('Polis Kontrolü Tamam', 'Şimdi okul önü yaya geçidini ve trafik/hava koşullarını kontrol et!', 'gold');
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       this.completeMission('Polis ve Trafik Güvenliği', 400);
-      this.setupMission(12);
+      this.setupMission(15, true);
       return true;
     }
 
-    if (this.missionIndex === 12) {
+    if (this.missionIndex === 15) {
       if (this.step === 0) {
         this.step = 1;
         this.score += 100;
         this.cb.onPickup();
         this.cb.onToast('İtfaiye 112 Brifingi', 'Şimdi Atakent Parkı girişindeki kırmızı yangın musluğunu kontrol et!', 'gold');
         this.refreshTarget();
+        this.cb.onStateChange?.();
         return true;
       }
       this.completeMission('İtfaiye 112 ve Yangın Kontrolü', 450);
-      this.setupMission(TOTAL_MISSIONS);
+      this.setupMission(TOTAL_MISSIONS, true);
       this.cb.onToast(
-        'Tüm 13 Görev Tamamlandı!',
+        `Tüm ${TOTAL_MISSIONS} Görev Tamamlandı!`,
         'Etimesgut Atakent’te serbest gezebilir, [H] ile havayı değiştirebilir veya [R] ile yeniden oynayabilirsin.',
         'gold',
       );
@@ -607,19 +778,48 @@ export class MissionSystem {
     this.cb.onMissionComplete(title, reward);
   }
 
-  update(t: number, playerPos: THREE.Vector3): void {
+  update(t: number, playerPos: THREE.Vector3, dt = 0.016): void {
+    // Live target updates for Mission 1 (Bag & Market)
+    if (this.missionIndex === 1) {
+      if (this.bagItemUsed) {
+        this.completeMission('Marketten bir eşya alıp çantandan kullan.', 250);
+        this.setupMission(2, true);
+        return;
+      }
+      const hasItems = !!this.cb.hasBagItems?.();
+      if (hasItems !== this.lastBagHasItems) {
+        this.refreshTarget();
+      }
+    }
+
+    // Mission 2: Serap Güner Memorial — completes after 2.0s standing within range OR [E] interaction!
+    if (this.missionIndex === 2) {
+      const dist = Math.hypot(playerPos.x - this.school.serapMemorial.x, playerPos.z - this.school.serapMemorial.z);
+      if (dist <= 4.8 && Math.abs(playerPos.y) < 1.8) {
+        this.memorialDwell += dt;
+        if (this.memorialDwell >= 2.0) {
+          this.memorialVisited = true;
+          this.completeMission('Arka bahçedeki Serap Güner anıtını ziyaret et.', 300);
+          this.setupMission(3, true);
+          return;
+        }
+      } else if (this.memorialDwell > 0) {
+        this.memorialDwell = Math.max(0, this.memorialDwell - dt * 0.6);
+      }
+    }
+
     // Keep student-targeted markers synced live if recess bell moves Sefa, Lena or İhsan
-    if (this.missionIndex === 0 && this.step === 1) {
+    if (this.missionIndex === 3 && this.step === 1) {
       const p = this.studentPos('Sefa', this.school.sefaSeat);
       this.activeTarget = p;
       this.interactPos = p;
       this.marker.position.copy(p);
-    } else if (this.missionIndex === 1 && this.step === 1) {
+    } else if (this.missionIndex === 4 && this.step === 1) {
       const p = this.studentPos('Lena', this.school.lenaSeat);
       this.activeTarget = p;
       this.interactPos = p;
       this.marker.position.copy(p);
-    } else if (this.missionIndex === 4 && this.step === 0) {
+    } else if (this.missionIndex === 7 && this.step === 0) {
       const p = this.studentPos('İhsan', this.school.ihsanSeat);
       this.activeTarget = p;
       this.interactPos = p;
@@ -652,35 +852,39 @@ export class MissionSystem {
       }
     }
 
-    // Auto-waypoint transitions (entrance + Mission 10 neighborhood drive checkpoints)
-    if (this.missionIndex === 0 && this.step === 0) {
+    // Auto-waypoint transitions (entrance + neighborhood drive checkpoints)
+    if (this.missionIndex === 3 && this.step === 0) {
       if (Math.hypot(playerPos.x - this.school.entrance.x, playerPos.z - this.school.entrance.z) < 3.8) {
         this.step = 1;
         this.cb.onToast('Okula Girdin', '6-G sınıfında Sefa yanındaki sırayı tutuyor!', 'gold');
         this.refreshTarget();
+        this.cb.onStateChange?.();
       }
-    } else if (this.missionIndex === 9) {
+    } else if (this.missionIndex === 12) {
       if (this.step === 0 && Math.hypot(playerPos.x - SHOPS_PARKING_LOT.x, playerPos.z - SHOPS_PARKING_LOT.z) < 9.5) {
         this.step = 1;
         this.score += 80;
         this.cb.onPickup();
         this.cb.onToast('Dükkanlar Önü Otoparkı', 'Harika! Şimdi araçla Atakent Camii meydanına sür!', 'gold');
         this.refreshTarget();
+        this.cb.onStateChange?.();
       } else if (this.step === 1 && Math.hypot(playerPos.x - MOSQUE_PLAZA.x, playerPos.z - MOSQUE_PLAZA.z) < 15) {
         this.step = 2;
         this.score += 100;
         this.cb.onPickup();
         this.cb.onToast('Atakent Camii Geçildi', 'Şimdi Atakent Otobüs Durağı önünden geç!', 'gold');
         this.refreshTarget();
+        this.cb.onStateChange?.();
       } else if (this.step === 2 && Math.hypot(playerPos.x - this.atakent.busStop.x, playerPos.z - this.atakent.busStop.z) < 10) {
         this.step = 3;
         this.score += 100;
         this.cb.onPickup();
         this.cb.onToast('Durak Geçildi', 'Okul ana kapısına dön ve turu tamamla!', 'green');
         this.refreshTarget();
+        this.cb.onStateChange?.();
       } else if (this.step === 3 && Math.hypot(playerPos.x - this.school.gate.x, playerPos.z - this.school.gate.z) < 7.5) {
         this.completeMission('Etimesgut Mahalle Turu', 500);
-        this.setupMission(10);
+        this.setupMission(13, true);
         this.cb.onToast('Yeni Görev', 'Akıl Oyunları Sınıfı satranç masasına ve Atakent Camii’ne uğra!', 'gold');
       }
     }
@@ -692,12 +896,40 @@ export class MissionSystem {
       case 0:
         return {
           index: idx, total: TOTAL_MISSIONS,
+          title: "Güvenlik Eylül'e Selam Ver",
+          objective: "Güvenlik Eylül'e selam ver. [E]",
+          hint: 'Okul ana kapısı girişindeki güvenlik kulübesinin önünde bekliyor.',
+          completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
+        };
+      case 1: {
+        const hasItems = !!this.cb.hasBagItems?.();
+        return {
+          index: idx, total: TOTAL_MISSIONS,
+          title: 'Market & Çanta Kullanımı',
+          objective: hasItems
+            ? 'Çantanı aç [B / I veya 🎒] ve aldığın eşyayı "Kullan" ile kullan'
+            : 'Marketten bir eşya alıp çantandan kullan. (Kardeş Payı Market [E])',
+          hint: 'Aldığın su, çiçek veya yiyecekler kalıcı olarak 🎒 Çantana eklenir.',
+          completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
+        };
+      }
+      case 2:
+        return {
+          index: idx, total: TOTAL_MISSIONS,
+          title: 'Serap Güner Anıtı',
+          objective: 'Arka bahçedeki Serap Güner anıtını ziyaret et. (2 sn dur veya [E])',
+          hint: 'Çantanda çiçek varsa [E] ile anıta saygıyla çiçek bırakabilirsin.',
+          completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
+        };
+      case 3:
+        return {
+          index: idx, total: TOTAL_MISSIONS,
           title: 'Sabah Yoklaması: 6-G',
           objective: this.step === 0 ? 'Okulun ana kapısından içeri gir' : 'Sefa’nın yanına git ve yoklama ver [E]',
           hint: 'Koridorda koşmadan sağ köşeden 6-G’ye gir.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 1:
+      case 4:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Tahta, Öğretmen & Lena',
@@ -708,7 +940,7 @@ export class MissionSystem {
           hint: 'Saate göre tüm 14 ders ve öğretmen değişir.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 2:
+      case 5:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Duyurular & Atatürk Köşesi',
@@ -721,7 +953,7 @@ export class MissionSystem {
           hint: 'Bilim Fuarı ve okul duyurularını takip et.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 3:
+      case 6:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Okul Kantini Molası',
@@ -729,7 +961,7 @@ export class MissionSystem {
           hint: 'Koridorun doğu kemerinden kantine doğrudan geçilir.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 4:
+      case 7:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: '6-G Arkadaşları & Saha',
@@ -740,7 +972,7 @@ export class MissionSystem {
           hint: 'Zil çalınca 6-G bahçeye ve kantine dağılır!',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 5: {
+      case 8: {
         const got = this.pages.filter((p) => p.collected).length;
         return {
           index: idx, total: TOTAL_MISSIONS,
@@ -753,7 +985,7 @@ export class MissionSystem {
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
       }
-      case 6:
+      case 9:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Aktaş Kırtasiye',
@@ -761,7 +993,7 @@ export class MissionSystem {
           hint: 'Otoparklı ticari binanın kuzey dükkanı.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 7:
+      case 10:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Kardeş Payı Market & Noodle',
@@ -771,10 +1003,10 @@ export class MissionSystem {
               : this.step === 1
                 ? 'İçerideki Noodle Rafı’ndan noodle al [E]'
                 : 'Sıcak Su (Kettle) köşesinde demle [E]',
-          hint: 'Hazır olunca [Q] ile sıcak noodle içebilirsin!',
+          hint: 'Hazır olunca [Q] veya Çantandan sıcak noodle içebilirsin!',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 8:
+      case 11:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Atakent Simit Operasyonu',
@@ -782,7 +1014,7 @@ export class MissionSystem {
           hint: 'Scooter veya araca [F] ile binebilirsin.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 9:
+      case 12:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Etimesgut Mahalle Turu',
@@ -797,7 +1029,7 @@ export class MissionSystem {
           hint: 'Sürüş için [F] · Kamera açısı için [V].',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 10:
+      case 13:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Satranç & Atakent Camii',
@@ -808,7 +1040,7 @@ export class MissionSystem {
           hint: 'Satranç masasında bilgisayara karşı oynayabilirsin.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 11:
+      case 14:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'Polis & Trafik Güvenliği',
@@ -819,7 +1051,7 @@ export class MissionSystem {
           hint: '[H] ile havayı (Güneşli/Bulutlu/Yağmurlu) değiştir.',
           completedAll: false, score: this.score, targetPos: this.activeTarget, targetColor: this.targetColor,
         };
-      case 12:
+      case 15:
         return {
           index: idx, total: TOTAL_MISSIONS,
           title: 'İtfaiye 112 Kontrolü',
@@ -835,7 +1067,7 @@ export class MissionSystem {
           index: TOTAL_MISSIONS, total: TOTAL_MISSIONS,
           title: 'Serbest Keşif — Atakent',
           objective: 'Okulu, dersleri ve Etimesgut sokaklarını keşfet',
-          hint: '[T] ile zamanı hızlandır veya [R] ile görevleri sıfırla.',
+          hint: '[K] ile zamanı hızlandır, [B] ile çantanı aç veya [R] ile görevleri sıfırla.',
           completedAll: true, score: this.score, targetPos: null, targetColor: '#57d38c',
         };
     }

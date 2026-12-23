@@ -5,6 +5,12 @@ import { assets } from '../systems/AssetLoader';
 import { CONFIG } from '../game/config';
 import type { VehicleSpawn } from '../world/Atakent';
 import { surfaceAt, type SurfaceInfo } from '../world/surfaces';
+import {
+  createRealisticCar,
+  createRealisticEScooter,
+  createRealisticMoto,
+  sharedVehicleAssets,
+} from './VehicleModels';
 
 export type VehicleKind = 'car' | 'scooter' | 'escooter';
 
@@ -26,43 +32,6 @@ interface Spec {
   modelKey: string;
 }
 
-const sharedVehicleAssets = (() => {
-  let cache: {
-    dark: THREE.MeshStandardMaterial;
-    chrome: THREE.MeshStandardMaterial;
-    tire: THREE.MeshStandardMaterial;
-    glass: THREE.MeshPhysicalMaterial;
-    headLight: THREE.MeshStandardMaterial;
-    carWheel: THREE.BufferGeometry;
-    carHub: THREE.BufferGeometry;
-    scooterWheel: THREE.BufferGeometry;
-    escooterWheel: THREE.BufferGeometry;
-  } | null = null;
-  return () => {
-    if (!cache) {
-      cache = {
-        dark: new THREE.MeshStandardMaterial({ color: '#1f2328', roughness: 0.7, metalness: 0.3 }),
-        chrome: new THREE.MeshStandardMaterial({ color: '#d8dee4', roughness: 0.2, metalness: 0.9 }),
-        tire: new THREE.MeshStandardMaterial({ color: '#18181a', roughness: 0.9 }),
-        glass: new THREE.MeshPhysicalMaterial({
-          color: '#a8cbe0',
-          roughness: 0.05,
-          metalness: 0.1,
-          transparent: true,
-          opacity: 0.18,
-          depthWrite: false,
-        }),
-        headLight: new THREE.MeshStandardMaterial({ color: '#fff8de', emissive: '#fff2c2', emissiveIntensity: 1.4 }),
-        carWheel: new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14).rotateZ(Math.PI / 2),
-        carHub: new THREE.CylinderGeometry(0.16, 0.16, 0.24, 10).rotateZ(Math.PI / 2),
-        scooterWheel: new THREE.CylinderGeometry(0.24, 0.24, 0.14, 12).rotateZ(Math.PI / 2),
-        escooterWheel: new THREE.CylinderGeometry(0.13, 0.13, 0.08, 10).rotateZ(Math.PI / 2),
-      };
-    }
-    return cache;
-  };
-})();
-
 const SPECS: Record<VehicleKind, Spec> = {
   car: {
     maxSpeed: 36,
@@ -83,21 +52,21 @@ const SPECS: Record<VehicleKind, Spec> = {
     modelKey: 'car',
   },
   scooter: {
-    maxSpeed: 34,
+    maxSpeed: 38,
     reverseSpeed: 6,
-    accel: 26,
-    brake: 28,
-    drag: 1.85,
-    turnRate: 2.65,
+    accel: 31,
+    brake: 30,
+    drag: 1.65,
+    turnRate: 2.95,
     halfWidth: 0.42,
-    halfLength: 0.95,
-    seatOffset: new THREE.Vector3(0, 0.36, 0.22),
+    halfLength: 1.0,
+    seatOffset: new THREE.Vector3(0, 0.42, 0.22),
     // Forward & slightly above handlebar/dash so road & bars are unobstructed
-    eyeOffset: new THREE.Vector3(0, 1.58, -0.26),
-    chaseDist: 4.3,
-    chaseHeight: 2.2,
-    chaseLookAhead: 3.5,
-    chaseLookHeight: 1.15,
+    eyeOffset: new THREE.Vector3(0, 1.56, -0.22),
+    chaseDist: 4.5,
+    chaseHeight: 2.15,
+    chaseLookAhead: 3.8,
+    chaseLookHeight: 1.12,
     modelKey: 'scooter',
   },
   escooter: {
@@ -141,6 +110,8 @@ export class Vehicle {
   hitTree = false;
   hitCar = false;
   occupied = false;
+  /** Toggleable Drift Mode (PC: G/X, Mobile: DRIFT button). Lowers rear lateral grip for smooth sliding! */
+  driftMode = false;
 
   /** World-space planar velocity (allows lateral slide / drift). */
   readonly vel = new THREE.Vector3();
@@ -159,6 +130,10 @@ export class Vehicle {
   private frontPivots: THREE.Object3D[] = [];
   private handleBar: THREE.Object3D | null = null;
   private brakeLights: THREE.MeshStandardMaterial[] = [];
+  private smokePuffs: { mesh: THREE.Mesh; life: number; vx: number; vz: number }[] = [];
+  private smokeCooldown = 0;
+  private skidMarks: { mesh: THREE.Mesh; life: number }[] = [];
+  private skidCooldown = 0;
   private readonly spawnPos = new THREE.Vector3();
   private readonly spawnHeading: number;
   private rumblePhase = 0;
@@ -177,6 +152,23 @@ export class Vehicle {
 
     this.root.add(this.body);
     this.buildProcedural(spawn.color);
+    if (this.kind === 'car') {
+      const sh = sharedVehicleAssets();
+      const smokeCount = CONFIG.graphics.isMobile ? 6 : 10;
+      for (let i = 0; i < smokeCount; i++) {
+        const m = new THREE.Mesh(sh.smokeGeo, sh.smokeMat);
+        m.visible = false;
+        scene.add(m);
+        this.smokePuffs.push({ mesh: m, life: 0, vx: 0, vz: 0 });
+      }
+      const skidCount = CONFIG.graphics.isMobile ? 12 : 20;
+      for (let i = 0; i < skidCount; i++) {
+        const sk = new THREE.Mesh(sh.skidGeo, sh.skidMat);
+        sk.visible = false;
+        scene.add(sk);
+        this.skidMarks.push({ mesh: sk, life: 0 });
+      }
+    }
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
     scene.add(this.root);
@@ -295,7 +287,8 @@ export class Vehicle {
     this.vel.z = fz * vf + rz * vl;
     if (speedAbs > 0.08) {
       const sf = Math.min(1, speedAbs / 4.5);
-      const yaw = this.steer * s.turnRate * sf * Math.sign(vf) * dt;
+      const driftTurnBoost = this.kind === 'car' && this.driftMode && throttle > 0 ? 1.2 : 1.0;
+      const yaw = this.steer * s.turnRate * driftTurnBoost * sf * Math.sign(vf) * dt;
       this.heading += yaw;
       this.headingDelta = yaw;
     }
@@ -304,10 +297,10 @@ export class Vehicle {
     vf = this.vel.x * fx + this.vel.z * fz;
     vl = this.vel.x * rx + this.vel.z * rz;
 
-    // Lateral tyre grip: weaker with handbrake, sharp turns at speed, and loose surfaces => slide
-    const baseGrip = this.kind === 'car' ? 7.2 : 9.5;
+    // Lateral tyre grip: Drift Mode lowers rear lateral grip so tail slides smoothly & recovers with counter-steer!
+    const baseGrip = this.kind === 'car' ? (this.driftMode ? 3.1 : 7.2) : 9.5;
     const sharp = Math.abs(this.steer) * Math.min(1, speedAbs / (s.maxSpeed * 0.7));
-    const grip = baseGrip * surf.grip * (handbrake ? 0.28 : 1) * (1 - 0.45 * sharp);
+    const grip = baseGrip * surf.grip * (handbrake ? 0.25 : 1) * (1 - 0.45 * sharp);
     vl *= Math.exp(-grip * dt);
     this.vel.x = fx * vf + rx * vl;
     this.vel.z = fz * vf + rz * vl;
@@ -345,32 +338,96 @@ export class Vehicle {
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
 
-    // --- chassis animation: roll, dive/squat, surface rumble
+    // --- chassis animation: realistic body roll, brake dive / accel squat, motorcycle banking lean
     const sp = Math.abs(this.speed);
     const latRatio = THREE.MathUtils.clamp(vl / 6, -1, 1);
     const kBody = 1 - Math.exp(-dt * 10);
     if (this.kind === 'car') {
-      const rollTarget = this.steer * Math.min(1, sp / 14) * 0.045 + latRatio * 0.03;
+      const rollTarget = this.steer * Math.min(1, sp / 12) * 0.068 + latRatio * 0.042;
       this.body.rotation.z += (rollTarget - this.body.rotation.z) * kBody;
     } else {
-      const leanTarget = -this.steer * Math.min(1, sp / 9) * 0.26 - latRatio * 0.08;
+      // Motorcycles lean clearly INTO turns for authentic banking feel!
+      const maxLean = this.kind === 'scooter' ? 0.42 : 0.24;
+      const leanTarget = -this.steer * Math.min(1, sp / 8.5) * maxLean - latRatio * 0.08;
       this.body.rotation.z += (leanTarget - this.body.rotation.z) * kBody;
     }
-    const pitchTarget = THREE.MathUtils.clamp(this.longAccel * 0.0035, -0.055, 0.04);
+    const pitchTarget = THREE.MathUtils.clamp(this.longAccel * 0.0042, -0.065, 0.05);
     this.body.rotation.x += (pitchTarget - this.body.rotation.x) * kBody;
     this.rumblePhase += dt * (6 + sp * 2.2);
     this.body.position.y = Math.sin(this.rumblePhase) * surf.rough * 0.018 * Math.min(1, sp / 5);
 
+    // Lightweight pooled tyre drift/handbrake smoke particles + short-lived asphalt skid marks
+    if (this.smokePuffs.length > 0) {
+      const drifting =
+        this.occupied &&
+        sp > 4.8 &&
+        (this.slip > (this.driftMode ? 0.16 : 0.26) || handbrake);
+      this.smokeCooldown -= dt;
+      if (drifting && this.smokeCooldown <= 0) {
+        this.smokeCooldown = 0.06;
+        for (const side of [-0.78, 0.78]) {
+          const puff = this.smokePuffs.find((p) => p.life <= 0);
+          if (!puff) break;
+          puff.life = 0.48;
+          puff.mesh.visible = true;
+          puff.mesh.scale.setScalar(0.55);
+          puff.mesh.position.set(
+            this.pos.x + rx * side - fx * 1.32,
+            this.pos.y + 0.16,
+            this.pos.z + rz * side - fz * 1.32,
+          );
+          puff.vx = (Math.random() - 0.5) * 0.9 - fx * 1.2;
+          puff.vz = (Math.random() - 0.5) * 0.9 - fz * 1.2;
+        }
+      }
+      for (const puff of this.smokePuffs) {
+        if (puff.life <= 0) continue;
+        puff.life -= dt;
+        if (puff.life <= 0) {
+          puff.mesh.visible = false;
+        } else {
+          puff.mesh.position.x += puff.vx * dt;
+          puff.mesh.position.y += dt * 0.85;
+          puff.mesh.position.z += puff.vz * dt;
+          const sScale = 0.55 + (0.48 - puff.life) * 2.6;
+          puff.mesh.scale.setScalar(sScale);
+        }
+      }
+
+      // Pooled tyre skid marks on the road surface
+      this.skidCooldown -= dt;
+      if (drifting && this.skidCooldown <= 0) {
+        this.skidCooldown = 0.075;
+        for (const side of [-0.82, 0.82]) {
+          const mark = this.skidMarks.find((m) => m.life <= 0) ?? this.skidMarks[0];
+          if (!mark) break;
+          mark.life = 3.2;
+          mark.mesh.visible = true;
+          mark.mesh.position.set(
+            this.pos.x + rx * side - fx * 1.28,
+            this.pos.y + 0.032,
+            this.pos.z + rz * side - fz * 1.28,
+          );
+          mark.mesh.rotation.y = this.heading;
+        }
+      }
+      for (const mark of this.skidMarks) {
+        if (mark.life <= 0) continue;
+        mark.life -= dt;
+        if (mark.life <= 0) mark.mesh.visible = false;
+      }
+    }
+
     // Wheel spin, visible front-wheel / handlebar steering angle
-    const wheelR = this.kind === 'car' ? 0.32 : this.kind === 'scooter' ? 0.24 : 0.13;
+    const wheelR = this.kind === 'car' ? 0.33 : this.kind === 'scooter' ? 0.28 : 0.13;
     const spin = (-this.speed * dt) / wheelR;
     for (const w of this.wheels) w.rotation.x += spin;
-    const steerAngle = this.steer * (this.kind === 'car' ? 0.5 : 0.45);
+    const steerAngle = this.steer * (this.kind === 'car' ? 0.5 : 0.46);
     for (const p of this.frontPivots) p.rotation.y = steerAngle;
     if (this.handleBar) this.handleBar.rotation.y = this.kind === 'car' ? 0 : steerAngle;
     if (this.kind === 'car' && this.handleBar) this.handleBar.rotation.z = -this.steer * 1.6;
     for (const bl of this.brakeLights) {
-      bl.emissiveIntensity = braking ? 2.4 : this.occupied ? 0.8 : 0.15;
+      bl.emissiveIntensity = braking ? 3.2 : this.occupied ? 0.85 : 0.18;
     }
   }
 
@@ -453,176 +510,16 @@ export class Vehicle {
   private static tmp = new THREE.Vector3();
 
   private buildProcedural(hexColor: string): void {
-    const shared = sharedVehicleAssets();
-    const paint = new THREE.MeshPhysicalMaterial({
-      color: hexColor,
-      roughness: 0.22,
-      metalness: 0.35,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.15,
-    });
-    const { dark, chrome, tire, glass, headLight } = shared;
-    const tailLight = new THREE.MeshStandardMaterial({ color: '#c8102e', emissive: '#ff1f3d', emissiveIntensity: 0.25 });
-    this.brakeLights.push(tailLight);
-
-    if (this.kind === 'car') {
-      // Classic Turkish sedan silhouette (Tofaş Şahin / Toros / Doblo)
-      const lower = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.56, 4.05), paint);
-      lower.position.y = 0.56;
-      const bumperF = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 0.18), dark);
-      bumperF.position.set(0, 0.36, -2.04);
-      const bumperR = bumperF.clone();
-      bumperR.position.z = 2.04;
-
-      // Cabin pillars + higher roof (airy hollow interior for unobstructed FPP view)
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.09, 1.95), paint);
-      roof.position.set(0, 1.62, 0.2);
-      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.08, 1.15), paint);
-      hood.position.set(0, 0.86, -1.42);
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.22, 0.42), dark);
-      dash.position.set(0, 0.9, -0.74);
-      const steering = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 16), dark);
-      steering.position.set(-0.36, 1.03, -0.5);
-      steering.rotation.x = 0.35;
-      this.handleBar = steering;
-
-      // Thin A/C pillars
-      for (const sx of [-0.74, 0.74]) {
-        const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.8, 0.07), paint);
-        aPillar.position.set(sx, 1.24, -0.82);
-        aPillar.rotation.x = 0.24;
-        const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.8, 0.11), paint);
-        cPillar.position.set(sx, 1.24, 1.12);
-        cPillar.rotation.x = -0.2;
-        this.body.add(aPillar, cPillar);
-      }
-
-      // Windshield & rear glass
-      const wind = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 0.76), glass);
-      wind.position.set(0, 1.25, -0.85);
-      wind.rotation.x = -0.24;
-      const rearWind = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 0.72), glass);
-      rearWind.position.set(0, 1.25, 1.16);
-      rearWind.rotation.y = Math.PI;
-      rearWind.rotation.x = -0.2;
-
-      // Grille, headlights, taillights, Turkish plate (06 ATK 06)
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.24, 0.06), dark);
-      grille.position.set(0, 0.62, -2.03);
-      for (const sx of [-0.66, 0.66]) {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), headLight);
-        hl.position.set(sx, 0.62, -2.02);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.08), tailLight);
-        tl.position.set(sx, 0.64, 2.02);
-        this.body.add(hl, tl);
-      }
-
-      // Wheels (shared geometries across all cars)
-      const wGeo = shared.carWheel;
-      const hubGeo = shared.carHub;
-      for (const [wx, wz] of [[-0.86, -1.28], [0.86, -1.28], [-0.86, 1.28], [0.86, 1.28]]) {
-        const wg = new THREE.Group();
-        wg.add(new THREE.Mesh(wGeo, tire), new THREE.Mesh(hubGeo, chrome));
-        this.wheels.push(wg);
-        if (wz < 0) {
-          // Front wheels sit in a steering pivot so the steer angle is clearly visible
-          const pivot = new THREE.Group();
-          pivot.position.set(wx, 0.32, wz);
-          pivot.add(wg);
-          this.frontPivots.push(pivot);
-          this.body.add(pivot);
-        } else {
-          wg.position.set(wx, 0.32, wz);
-          this.body.add(wg);
-        }
-      }
-
-      this.body.add(lower, bumperF, bumperR, roof, hood, dash, steering, wind, rearWind, grille);
-    } else if (this.kind === 'scooter') {
-      // Moped / Motorlu Scooter
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 1.35), paint);
-      deck.position.set(0, 0.34, 0.05);
-      const rearBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.44, 0.78), paint);
-      rearBody.position.set(0, 0.56, 0.36);
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.66), dark);
-      seat.position.set(0, 0.82, 0.28);
-      const frontShield = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.66, 0.22), paint);
-      frontShield.position.set(0, 0.68, -0.58);
-      frontShield.rotation.x = 0.18;
-
-      const barGroup = new THREE.Group();
-      barGroup.position.set(0, 1.04, -0.52);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.68, 8).rotateZ(Math.PI / 2), chrome);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.1), headLight);
-      hl.position.set(0, 0.02, -0.1);
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.14), dark);
-      dash.position.set(0, 0.03, 0);
-      barGroup.add(bar, hl, dash);
-      this.handleBar = barGroup;
-
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.06), tailLight);
-      tl.position.set(0, 0.66, 0.76);
-
-      const wGeo = shared.scooterWheel;
-      for (const wz of [-0.66, 0.64]) {
-        this.addTwoWheel(wGeo, tire, 0.24, wz);
-      }
-
-      this.body.add(deck, rearBody, seat, frontShield, barGroup, tl);
-    } else {
-      // Standing E-Scooter (Martı / BinBin style)
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 1.05), dark);
-      deck.position.set(0, 0.16, 0.02);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.85), paint);
-      trim.position.set(0, 0.16, 0.02);
-
-      const barGroup = new THREE.Group();
-      barGroup.position.set(0, 0.18, -0.45);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 1.04, 10), paint);
-      stem.position.set(0, 0.52, 0);
-      stem.rotation.x = 0.12;
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.54, 8).rotateZ(Math.PI / 2), dark);
-      bar.position.set(0, 1.02, 0.06);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.08), headLight);
-      hl.position.set(0, 0.98, 0.0);
-      barGroup.add(stem, bar, hl);
-      this.handleBar = barGroup;
-
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.04), tailLight);
-      tl.position.set(0, 0.2, 0.55);
-
-      const wGeo = shared.escooterWheel;
-      for (const wz of [-0.48, 0.48]) {
-        this.addTwoWheel(wGeo, tire, 0.13, wz);
-      }
-      this.body.add(deck, trim, barGroup, tl);
-    }
-
-    this.body.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) {
-        // Tiny parts (lights, bars, hubs) don't need to cast shadows
-        m.geometry.computeBoundingSphere();
-        const r = m.geometry.boundingSphere?.radius ?? 1;
-        m.castShadow = r > 0.15;
-        m.receiveShadow = r > 0.3;
-      }
-    });
-  }
-
-  /** Two-wheeler wheel: the front one goes into a steering pivot. */
-  private addTwoWheel(geo: THREE.BufferGeometry, mat: THREE.Material, radius: number, wz: number): void {
-    const w = new THREE.Mesh(geo, mat);
-    this.wheels.push(w);
-    if (wz < 0) {
-      const pivot = new THREE.Group();
-      pivot.position.set(0, radius, wz);
-      pivot.add(w);
-      this.frontPivots.push(pivot);
-      this.body.add(pivot);
-    } else {
-      w.position.set(0, radius, wz);
-      this.body.add(w);
-    }
+    const built =
+      this.kind === 'car'
+        ? createRealisticCar(hexColor)
+        : this.kind === 'scooter'
+          ? createRealisticMoto(hexColor, false)
+          : createRealisticEScooter(hexColor);
+    this.body.add(built.root);
+    this.wheels.push(...built.wheels);
+    this.frontPivots.push(...built.frontPivots);
+    this.handleBar = built.handleBar;
+    this.brakeLights.push(...built.brakeLights);
   }
 }

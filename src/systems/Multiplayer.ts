@@ -513,6 +513,15 @@ export class MultiplayerSystem {
     }
   }
 
+  /** Returns live active remote player positions from the already-synced Firebase map (zero extra RTDB reads). */
+  getRemotePlayers(): { id: string; name: string; color: string; pos: THREE.Vector3 }[] {
+    const list: { id: string; name: string; color: string; pos: THREE.Vector3 }[] = [];
+    for (const r of this.remotes.values()) {
+      list.push({ id: r.id, name: r.name, color: r.color, pos: r.pos });
+    }
+    return list;
+  }
+
   dispose(): void {
     window.removeEventListener('beforeunload', this.handleUnload);
     for (const u of this.unsubs) u();

@@ -60,6 +60,7 @@ export class AuthorityNPC {
   private lastKnown = new THREE.Vector3();
   private sharpness: number;
   private statusSprite: THREE.Sprite;
+  private tagSprite: THREE.Sprite;
   private warnTex: THREE.Texture;
   private chaseTex: THREE.Texture;
   private stuckTimer = 0;
@@ -80,14 +81,15 @@ export class AuthorityNPC {
     this.model.root.position.copy(this.pos);
     scene.add(this.model.root);
 
-    // Floating name tag (kept when .glb is swapped in)
-    const tag = new THREE.Sprite(
+    // Floating name tag (kept when .glb is swapped in; distance-culled in update() so corridor stays clean)
+    this.tagSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: nameTagTexture(spec.name, spec.role, spec.color), transparent: true, depthTest: false }),
     );
-    tag.scale.set(1.9, 0.48, 1);
-    tag.position.set(0, 2.28, 0);
-    tag.userData.keepOnSwap = true;
-    this.model.root.add(tag);
+    this.tagSprite.scale.set(1.72, 0.42, 1);
+    this.tagSprite.position.set(0, 2.24, 0);
+    this.tagSprite.visible = false;
+    this.tagSprite.userData.keepOnSwap = true;
+    this.model.root.add(this.tagSprite);
 
     this.warnTex = iconTexture('?', '#f5c542');
     this.chaseTex = iconTexture('!', '#ff4757');
@@ -262,7 +264,8 @@ export class AuthorityNPC {
       wave: this.state === 'chase' && dist < 8,
     });
 
-    // Status sprite above head
+    // Status sprite & distance-culled nameplate above head
+    this.tagSprite.visible = dist < 6.8 && Math.abs(this.pos.y - player.pos.y) < 2.2;
     if (this.state === 'chase') {
       this.statusSprite.visible = true;
       (this.statusSprite.material as THREE.SpriteMaterial).map = this.chaseTex;

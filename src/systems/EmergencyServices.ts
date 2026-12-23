@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterLook } from '../entities/Character';
+import { createRealisticPoliceCar } from '../entities/VehicleModels';
+import { CONFIG } from '../game/config';
 import { nameTagTexture, signTexture } from '../world/textures';
 import type { CollisionWorld } from './Collision';
 import type { WeatherKind } from './WeatherSystem';
@@ -77,6 +79,11 @@ export class EmergencyServices {
   private policeCarGroup = new THREE.Group();
   private policeCarPos = new THREE.Vector3();
   private policeCarHome = new THREE.Vector3();
+  private policeCarWheels: THREE.Object3D[] = [];
+  private policeBrakeLights: THREE.MeshStandardMaterial[] = [];
+  private policeRoofLight: THREE.PointLight | null = null;
+  private policeGroundGlowMat: THREE.MeshBasicMaterial | null = null;
+  private policeSpeed = 0;
   private fireModel: CharacterModel;
   private fireTag: THREE.Sprite;
 
@@ -90,6 +97,8 @@ export class EmergencyServices {
   private fireLineIdx = 0;
   private chaseTimer = 0;
   private sirenAccum = 0;
+  private arrestTimer = 0;
+  private escapeTimer = 0;
 
   constructor(scene: THREE.Scene, collision: CollisionWorld) {
     this.spots = {
@@ -151,51 +160,12 @@ export class EmergencyServices {
     g.position.copy(p);
     g.rotation.y = -Math.PI / 2; // facing east along Atakent Caddesi
 
-    const white = new THREE.MeshStandardMaterial({ color: '#f4f6f9', roughness: 0.3, metalness: 0.25 });
-    const navy = new THREE.MeshStandardMaterial({ color: '#142d63', roughness: 0.35, metalness: 0.3 });
-    const glass = new THREE.MeshStandardMaterial({ color: '#263847', roughness: 0.12, metalness: 0.3 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#1b1e23', roughness: 0.8 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.6, 4.35), white);
-    body.position.y = 0.58;
-    body.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.2, 4.37), navy);
-    stripe.position.y = 0.56;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.56, 2.1), white);
-    cabin.position.set(0, 1.14, 0.1);
-    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.44, 1.82), glass);
-    wind.position.set(0, 1.13, 0.1);
-
-    // Side POLİS signage
-    const sideMat = new THREE.MeshStandardMaterial({
-      map: signTexture(['POLİS 155'], { w: 320, h: 80, bg: '#142d63', fg: '#ffffff' }),
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
-    const leftSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.34), sideMat);
-    leftSign.position.set(-0.95, 0.58, 0);
-    leftSign.rotation.y = -Math.PI / 2;
-    const rightSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.34), sideMat);
-    rightSign.position.set(0.95, 0.58, 0);
-    rightSign.rotation.y = Math.PI / 2;
-
-    // Flashing blue/red roof lightbar
-    const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.24), dark);
-    barBase.position.set(0, 1.46, 0.05);
-    const blueLamp = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.22), this.policeBlueMat);
-    blueLamp.position.set(-0.32, 1.54, 0.05);
-    const redLamp = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.22), this.policeRedMat);
-    redLamp.position.set(0.32, 1.54, 0.05);
-
-    const wGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.22, 10).rotateZ(Math.PI / 2);
-    for (const [wx, wz] of [[-0.9, -1.35], [0.9, -1.35], [-0.9, 1.35], [0.9, 1.35]]) {
-      const w = new THREE.Mesh(wGeo, dark);
-      w.position.set(wx, 0.33, wz);
-      g.add(w);
-    }
-
-    g.add(body, stripe, cabin, wind, leftSign, rightSign, barBase, blueLamp, redLamp);
+    const built = createRealisticPoliceCar(this.policeBlueMat, this.policeRedMat);
+    this.policeCarWheels = built.wheels;
+    this.policeBrakeLights = built.brakeLights;
+    this.policeRoofLight = built.roofLight;
+    this.policeGroundGlowMat = built.groundGlowMat;
+    g.add(built.root);
     this.root.add(g);
   }
 
@@ -357,14 +327,27 @@ export class EmergencyServices {
     return best;
   }
 
-  /** Triggers a lively siren chase when the player steals a car! */
+  /** Triggers a lively siren chase when the player steals a car or commits an infraction! */
   startCarTheftChase(): void {
-    this.chaseTimer = 18;
+    this.chaseTimer = Math.max(this.chaseTimer, 22);
     this.sirenAccum = 0;
+    this.escapeTimer = 0;
   }
 
   stopChase(): void {
     this.chaseTimer = 0;
+    this.arrestTimer = 0;
+    this.escapeTimer = 0;
+  }
+
+  resetAfterArrest(): void {
+    this.chaseTimer = 0;
+    this.arrestTimer = 0;
+    this.escapeTimer = 0;
+    this.policeSpeed = 0;
+    this.policeCarPos.copy(this.policeCarHome);
+    this.policeCarGroup.position.copy(this.policeCarHome);
+    this.policeCarGroup.rotation.y = -Math.PI / 2;
   }
 
   get isChasing(): boolean {
@@ -375,61 +358,133 @@ export class EmergencyServices {
     return this.policeCarPos;
   }
 
-  update(dt: number, playerPos: THREE.Vector3, onSirenPulse?: () => void): void {
+  update(
+    dt: number,
+    playerPos: THREE.Vector3,
+    wantedStars = 0,
+    onSirenPulse?: () => void,
+  ): { busted: boolean; escaped: boolean } {
     const dPol = Math.hypot(playerPos.x - this.spots.policeOfficer.x, playerPos.z - this.spots.policeOfficer.z);
     const dFire = Math.hypot(playerPos.x - this.spots.firefighter.x, playerPos.z - this.spots.firefighter.z);
     const dCar = Math.hypot(playerPos.x - this.policeCarPos.x, playerPos.z - this.policeCarPos.z);
-    this.root.visible = this.chaseTimer > 0 || Math.min(dPol, dFire, dCar) < 185;
-    if (!this.root.visible) return;
 
-    // Police car siren chase behavior
-    if (this.chaseTimer > 0) {
-      this.chaseTimer -= dt;
+    // Keep chase active whenever player has wanted stars
+    const activeChase = wantedStars > 0 || this.chaseTimer > 0;
+    const cullDist = CONFIG.graphics.isMobile ? 42 : 185;
+    this.root.visible = activeChase || Math.min(dPol, dFire, dCar) < cullDist;
+    if (!this.root.visible) return { busted: false, escaped: false };
+
+    let busted = false;
+    let escaped = false;
+    let braking = false;
+
+    // Police car pursuit, arrest & escape AI
+    if (activeChase) {
+      if (this.chaseTimer > 0) this.chaseTimer = Math.max(0, this.chaseTimer - dt);
       this.sirenAccum -= dt;
       if (this.sirenAccum <= 0) {
-        this.sirenAccum = 1.05;
+        this.sirenAccum = 1.15;
         onSirenPulse?.();
       }
+
       const dx = playerPos.x - this.policeCarPos.x;
       const dz = playerPos.z - this.policeCarPos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 6.5) {
-        const chaseSpd = Math.min(13.0, 7.0 + dist * 0.2);
-        const step = Math.min(dist - 6.0, chaseSpd * dt);
+
+      // Smooth pursuit down to 3.4m arrest range
+      const targetSpd = dist > 3.6 ? Math.min(15.5, 8.2 + dist * 0.24) : 0;
+      braking = targetSpd < this.policeSpeed - 0.5 || targetSpd === 0;
+      const accelRate = braking ? 7.5 : 4.2;
+      this.policeSpeed += (targetSpd - this.policeSpeed) * Math.min(1, dt * accelRate);
+
+      if (dist > 0.2 && this.policeSpeed > 0.05) {
+        const step = Math.min(Math.max(0, dist - 3.2), this.policeSpeed * dt);
         this.policeCarPos.x += (dx / dist) * step;
         this.policeCarPos.z += (dz / dist) * step;
         const targetYaw = Math.atan2(-dx, -dz);
         const diff = THREE.MathUtils.euclideanModulo(targetYaw - this.policeCarGroup.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-        this.policeCarGroup.rotation.y += diff * Math.min(1, dt * 6);
+        this.policeCarGroup.rotation.y += diff * Math.min(1, dt * 5.2);
         this.policeCarGroup.position.copy(this.policeCarPos);
       }
+
+      // Arrest check: within 5.0m of police car or Officer Serkan for 2.0s => YAKALANDIN!
+      const nearestPol = Math.min(dist, dPol);
+      if (wantedStars > 0 && nearestPol <= 5.0 && Math.abs(playerPos.y) < 1.8) {
+        this.arrestTimer += dt;
+        this.escapeTimer = 0;
+        if (this.arrestTimer >= 2.0) {
+          busted = true;
+          this.arrestTimer = 0;
+        }
+      } else {
+        this.arrestTimer = Math.max(0, this.arrestTimer - dt * 1.4);
+      }
+
+      // Escape check ("Gözden Kayboldun"): stay > 34m away from police for 11s
+      if (wantedStars > 0 && nearestPol > 34) {
+        this.escapeTimer += dt;
+        if (this.escapeTimer >= 11.0) {
+          escaped = true;
+          this.escapeTimer = 0;
+          this.chaseTimer = 0;
+        }
+      } else if (nearestPol <= 28) {
+        this.escapeTimer = Math.max(0, this.escapeTimer - dt * 2.0);
+      }
     } else {
+      this.arrestTimer = 0;
+      this.escapeTimer = 0;
       // Gently return police car to Atakent intersection patrol spot when chase ends
       const dx = this.policeCarHome.x - this.policeCarPos.x;
       const dz = this.policeCarHome.z - this.policeCarPos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.4) {
-        const step = Math.min(dist, 8.0 * dt);
+        this.policeSpeed = 8.0;
+        const step = Math.min(dist, this.policeSpeed * dt);
         this.policeCarPos.x += (dx / dist) * step;
         this.policeCarPos.z += (dz / dist) * step;
-        this.policeCarGroup.rotation.y = Math.atan2(-dx, -dz);
+        const targetYaw = Math.atan2(-dx, -dz);
+        const diff = THREE.MathUtils.euclideanModulo(targetYaw - this.policeCarGroup.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+        this.policeCarGroup.rotation.y += diff * Math.min(1, dt * 5.5);
         this.policeCarGroup.position.copy(this.policeCarPos);
       } else {
+        this.policeSpeed = 0;
+        braking = false;
         this.policeCarGroup.rotation.y = -Math.PI / 2;
       }
     }
 
-    // Alternate emergency roof beacons cleanly (faster during siren chase!)
-    this.flashTimer += dt * (this.chaseTimer > 0 ? 1.8 : 1.0);
-    const phase = Math.floor(this.flashTimer * 4.5) % 2 === 0;
-    this.policeBlueMat.emissiveIntensity = phase ? 2.8 : 0.15;
-    this.policeRedMat.emissiveIntensity = phase ? 0.15 : 2.8;
-    this.fireRedMat.emissiveIntensity = phase ? 2.6 : 0.2;
-    this.fireAmberMat.emissiveIntensity = phase ? 0.2 : 2.4;
+    // Spin 4 realistic alloy wheels & update reactive red brake lights
+    if (this.policeSpeed > 0.08) {
+      const spin = (this.policeSpeed * dt) / 0.33;
+      for (const w of this.policeCarWheels) w.rotation.x -= spin;
+    }
+    const blGlow = braking ? 3.2 : activeChase ? 0.85 : 0.22;
+    for (const bl of this.policeBrakeLights) bl.emissiveIntensity = blGlow;
+
+    // Alternating red/blue police lightbar + ground reflection glow
+    this.flashTimer += dt * (activeChase ? 9.5 : 3.5);
+    const blueOn = Math.floor(this.flashTimer) % 2 === 0;
+    this.policeBlueMat.emissiveIntensity = activeChase ? (blueOn ? 3.2 : 0.15) : (blueOn ? 1.4 : 0.1);
+    this.policeRedMat.emissiveIntensity = activeChase ? (blueOn ? 0.15 : 3.2) : (blueOn ? 0.1 : 1.4);
+    if (this.policeRoofLight) {
+      this.policeRoofLight.intensity = activeChase ? 11 : 0;
+      this.policeRoofLight.color.setHex(blueOn ? 0x3b82f6 : 0xef4444);
+    }
+    if (this.policeGroundGlowMat) {
+      this.policeGroundGlowMat.opacity = activeChase ? 0.24 : 0;
+      this.policeGroundGlowMat.color.setHex(blueOn ? 0x3b82f6 : 0xef4444);
+    }
+
+    const fireOn = Math.floor(this.flashTimer * 0.7) % 2 === 0;
+    this.fireRedMat.emissiveIntensity = fireOn ? 2.6 : 0.2;
+    this.fireAmberMat.emissiveIntensity = fireOn ? 0.2 : 2.4;
 
     this.policeTag.visible = dPol < 5.5;
     this.fireTag.visible = dFire < 5.5;
-    if (dPol < 60) this.policeModel.update(dt, 0, { wave: dPol < 5.0 && dPol > 1.8 });
-    if (dFire < 60) this.fireModel.update(dt, 0, { wave: dFire < 5.0 && dFire > 1.8 });
+    if (dPol < 25) this.policeModel.update(dt, 0, { wave: dPol < 5.0 && dPol > 1.8 });
+    if (dFire < 25) this.fireModel.update(dt, 0, { wave: dFire < 5.0 && dFire > 1.8 });
+
+    return { busted, escaped };
   }
 }

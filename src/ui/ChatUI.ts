@@ -94,6 +94,21 @@ export class ChatUI {
       }
     });
 
+    // Global capture-phase Escape closes ONLY the chat (never opens the Pause screen!)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!this.open) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.inputEl.value = '';
+          this.setOpen(false);
+        }
+      },
+      true,
+    );
+
     // Keep mobile chat drawer neatly positioned above the soft keyboard when open
     if (typeof window !== 'undefined' && window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
@@ -109,17 +124,23 @@ export class ChatUI {
     this.open = open;
     this.drawerEl.hidden = !open;
     this.root.classList.toggle('open', open);
+    // Notify Game first so Pointer Lock exits BEFORE focusing the input!
+    this.opts.onToggleOpen(open);
     if (open) {
       this.unreadCount = 0;
       this.unreadEl.hidden = true;
+      // Focus synchronously AND after pointerlockchange settles
+      this.inputEl.focus();
+      requestAnimationFrame(() => {
+        if (this.open) this.inputEl.focus();
+      });
       setTimeout(() => {
         if (this.open) this.inputEl.focus();
-      }, 30);
+      }, 45);
     } else {
       this.root.style.setProperty('--kb-offset', '0px');
       this.inputEl.blur();
     }
-    this.opts.onToggleOpen(open);
   }
 
   setOnlineCount(count: number): void {

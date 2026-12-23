@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import './styles.css';
-import { Minimap } from './Minimap';
+import { Minimap, type MinimapPlayerDot } from './Minimap';
 import type { MapFeature } from '../world/types';
 import type { AuthorityNPC } from '../entities/AuthorityNPC';
 import type { Vehicle } from '../entities/Vehicle';
@@ -26,8 +26,15 @@ export interface HUDUpdate {
   interactPrompt: string | null;
   vehiclePrompt: string | null;
   consumePrompt: string | null;
+  bagCount: number;
+  speedBoostLeft: number;
+  memorialTributeVisible: boolean;
+  manifestPhase?: 'idle' | 'countdown' | 'live';
+  manifestCountdownSec?: number;
+  manifestIndoors?: boolean;
   npcs: AuthorityNPC[];
   vehicles: Vehicle[];
+  remotePlayers?: MinimapPlayerDot[];
   time: number;
 }
 
@@ -90,6 +97,9 @@ export class HUD {
   private schedLessonEl: HTMLElement;
   private schedTeacherEl: HTMLElement;
   private weatherPillEl: HTMLElement;
+  private bagCountEls: HTMLElement[];
+  private memorialTributeEl: HTMLElement;
+  private concertBannerEl: HTMLElement;
 
   private toastTimer = 0;
   private photoTimer = 0;
@@ -104,6 +114,7 @@ export class HUD {
     onPromptAction?: (code: 'KeyE' | 'KeyQ' | 'KeyF') => void,
     onWeatherClick?: () => void,
     onMapClick?: () => void,
+    onBagClick?: () => void,
   ) {
     this.minimap = new Minimap(mapFeatures);
 
@@ -148,10 +159,10 @@ export class HUD {
           <div class="schedule-lesson">Matematik</div>
           <div class="schedule-teacher">Mihrican</div>
         </div>
-        <div class="hud-panel bag-card">
+        <div class="hud-panel bag-card" title="Çantayı Aç (B / I)">
           <div class="bag-row">
             <span class="money-tag">₺150</span>
-            <span class="bag-tag">Kırtasiye: 0/3</span>
+            <span class="bag-tag">🎒 Çanta: <b class="bag-count-val">0</b></span>
           </div>
           <div class="noodle-status">
             <span class="noodle-text"></span>
@@ -203,6 +214,7 @@ export class HUD {
         <span><b>H</b> Korna</span>
         <span><b>V</b> Kamera</span>
         <span><b>M</b> Harita</span>
+        <span><b>B / I</b> Çanta</span>
         <span><b>T / Enter</b> Sohbet</span>
       </div>
 
@@ -215,6 +227,18 @@ export class HUD {
 
       <button type="button" class="hud-panel mute-btn" title="Sesi Aç / Kapat">🔊 Ses Açık</button>
       <button type="button" class="hud-panel map-btn" title="Kuş Bakışı Harita (M)">🗺️ Harita [M]</button>
+      <button type="button" class="hud-panel bag-btn" title="Çanta / Envanter (B veya I)">
+        <span class="bag-btn-icon">🎒</span>
+        <span class="bag-btn-label">Çanta [B]</span>
+        <span class="bag-count-pill bag-count-val">0</span>
+      </button>
+
+      <div class="hud-panel memorial-tribute" aria-live="polite">
+        <div class="memorial-tribute-flower">🕊️</div>
+        <div class="memorial-tribute-text">Serap Güner'in anısına... Saygı ve rahmetle.</div>
+      </div>
+
+      <div class="hud-panel concert-banner" aria-live="polite"></div>
 
       <div class="detention-banner">
         <div class="detention-title">YAKALANDIN!</div>
@@ -235,6 +259,7 @@ export class HUD {
             <div><span class="keycap">C</span> Eğil</div>
             <div><span class="keycap">E</span> Etkileş</div>
             <div><span class="keycap">F</span> Araç</div>
+            <div><span class="keycap">B / I</span> Çanta</div>
             <div><span class="keycap">T</span> Sohbet</div>
             <div><span class="keycap">M</span> Harita</div>
           </div>
@@ -308,6 +333,9 @@ export class HUD {
     this.schedLessonEl = container.querySelector('.schedule-lesson')!;
     this.schedTeacherEl = container.querySelector('.schedule-teacher')!;
     this.weatherPillEl = container.querySelector('.weather-pill')!;
+    this.bagCountEls = Array.from(container.querySelectorAll('.bag-count-val'));
+    this.memorialTributeEl = container.querySelector('.memorial-tribute')!;
+    this.concertBannerEl = container.querySelector('.concert-banner')!;
 
     const LOCKED_NAME_KEY = 'hasan_sukran_locked_name_v1';
     try {
@@ -381,6 +409,18 @@ export class HUD {
         onMapClick();
       });
     }
+    const bagBtn = container.querySelector('.bag-btn');
+    const bagCard = container.querySelector('.bag-card');
+    if (onBagClick) {
+      bagBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onBagClick();
+      });
+      bagCard?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onBagClick();
+      });
+    }
     const scheduleCard = container.querySelector('.schedule-card');
     if (scheduleCard && onTimeScaleClick) {
       scheduleCard.addEventListener('click', (e) => {
@@ -452,9 +492,20 @@ export class HUD {
   }
 
   showDetention(officerName: string, message: string): void {
+    const titleEl = this.detentionEl.querySelector('.detention-title');
+    if (titleEl) titleEl.textContent = 'DİSİPLİN UYARISI!';
     this.detentionSubEl.textContent = `${officerName}: "${message}" — Koridorda kısa bir uyarı aldın!`;
     this.detentionEl.classList.add('visible');
     setTimeout(() => this.detentionEl.classList.remove('visible'), 2500);
+  }
+
+  showArrest(fine: number, remainingMoney: number): void {
+    const titleEl = this.detentionEl.querySelector('.detention-title');
+    if (titleEl) titleEl.textContent = '🚨 YAKALANDIN!';
+    this.detentionSubEl.textContent =
+      `Polis tarafından yakalandın! ₺${fine} para cezası kesildi (Kalan: ₺${remainingMoney}) · Okul kapısına bırakıldın.`;
+    this.detentionEl.classList.add('visible');
+    setTimeout(() => this.detentionEl.classList.remove('visible'), 3000);
   }
 
   update(dt: number, state: HUDUpdate): void {
@@ -520,9 +571,28 @@ export class HUD {
       this.schedTeacherEl.textContent = `${sc.teacher.name} (${sc.minutesLeft} dk)`;
     }
 
-    // Shop / pocket money / noodle kettle status
+    // Shop / pocket money / bag count / noodle kettle status
     this.moneyTagEl.textContent = `₺${state.shop.money}`;
-    this.bagTagEl.textContent = `Kırtasiye: ${state.shop.stationeryCount}/${state.shop.stationeryTotal}`;
+    const boostTag = state.speedBoostLeft > 0 ? ` · ⚡${Math.ceil(state.speedBoostLeft)}s` : '';
+    this.bagTagEl.innerHTML = `🎒 Çanta: <b class="bag-count-val">${state.bagCount}</b>${boostTag}`;
+    for (const el of this.bagCountEls) {
+      el.textContent = String(state.bagCount);
+      el.classList.toggle('has-items', state.bagCount > 0);
+    }
+    this.memorialTributeEl.classList.toggle('visible', state.memorialTributeVisible);
+    const mPhase = state.manifestPhase ?? 'idle';
+    if (mPhase === 'countdown') {
+      const sec = Math.max(1, Math.ceil(state.manifestCountdownSec ?? 0));
+      this.concertBannerEl.className = 'hud-panel concert-banner visible countdown';
+      this.concertBannerEl.textContent = `🎤 Manifest Konseri ${sec} sn sonra başlıyor! Bahçede toplan!`;
+    } else if (mPhase === 'live') {
+      this.concertBannerEl.className = 'hud-panel concert-banner visible live';
+      this.concertBannerEl.textContent = state.manifestIndoors
+        ? '🎶 Manifest Konseri Başladı! · Bahçeye çık!'
+        : '🎶 Manifest Konseri Başladı! · Okul Bahçesi';
+    } else {
+      this.concertBannerEl.className = 'hud-panel concert-banner';
+    }
     if (state.shop.noodleState === 'none') {
       this.noodleStatusEl.classList.remove('visible');
     } else {
@@ -593,6 +663,7 @@ export class HUD {
         state.mission.targetPos,
         state.mission.targetColor,
         state.time,
+        state.remotePlayers ?? [],
       );
     }
   }

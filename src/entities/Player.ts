@@ -415,7 +415,8 @@ export class Player {
         camera.position.copy(safeTarget);
         this.vehicleCamSnap = false;
       } else {
-        camera.position.lerp(safeTarget, 1 - Math.exp(-dt * 14));
+        // Springy smooth chase follow for racing-game feel
+        camera.position.lerp(safeTarget, 1 - Math.exp(-dt * 8.5));
       }
 
       const lookAt = new THREE.Vector3(
@@ -445,9 +446,10 @@ export class Player {
     }
 
     const portraitBoost = camera.aspect < 0.92 ? Math.min(12, (0.92 - camera.aspect) * 26) : 0;
-    const targetFov = 74 + Math.min(13, Math.abs(v.speed) * 0.65) + portraitBoost;
+    const baseFov = thirdPerson ? 64 : 72;
+    const targetFov = baseFov + Math.min(14, speedK * 13) + portraitBoost;
     if (Math.abs(this.currentFov - targetFov) > 0.05) {
-      this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-dt * 6));
+      this.currentFov += (targetFov - this.currentFov) * (1 - Math.exp(-dt * 5.5));
       camera.fov = this.currentFov;
       camera.updateProjectionMatrix();
     }

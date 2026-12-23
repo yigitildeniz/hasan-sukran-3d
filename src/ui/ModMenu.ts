@@ -10,6 +10,7 @@ export interface ModMenuActions {
   onSpeedChange: (multiplier: number) => void;
   onTimeScaleChange: (scale: number) => void;
   onSkipNextBell: () => void;
+  onStartManifestConcert?: () => void;
   onWeatherChange: (weather: WeatherKind) => void;
   onTeleport: (targetId: string) => void;
   onCompleteCurrentMission: () => void;
@@ -83,6 +84,7 @@ export class ModMenu {
         </div>
         <div class="mod-grid">
           <button type="button" class="mod-btn accent-gold full" data-act="skip-bell">🔔 Sonraki Zile / Derse Geç</button>
+          <button type="button" class="mod-btn accent-gold full" data-act="manifest-concert">🎤 Manifest Konseri Başlat (30 sn)</button>
         </div>
       </div>
 
@@ -171,6 +173,10 @@ export class ModMenu {
         switch (btn.dataset.act) {
           case 'skip-bell':
             this.actions.onSkipNextBell();
+            break;
+          case 'manifest-concert':
+            this.actions.onStartManifestConcert?.();
+            this.setOpen(false);
             break;
           case 'mission-next':
             this.actions.onCompleteCurrentMission();

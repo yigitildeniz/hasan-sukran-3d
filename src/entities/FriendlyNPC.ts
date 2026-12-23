@@ -21,6 +21,7 @@ export class FriendlyNPC {
   readonly name: string;
   readonly pos: THREE.Vector3;
   readonly model: CharacterModel;
+  private tag: THREE.Sprite;
   private sit: boolean;
   private baseHeading: number;
 
@@ -36,19 +37,21 @@ export class FriendlyNPC {
     this.model.root.rotation.y = this.baseHeading;
     scene.add(this.model.root);
 
-    const tag = new THREE.Sprite(
+    this.tag = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: nameTagTexture(spec.name, spec.role, spec.color), transparent: true, depthTest: false }),
     );
-    tag.scale.set(1.75, 0.44, 1);
-    tag.position.set(0, this.sit ? 1.85 : 2.15, 0);
-    tag.userData.keepOnSwap = true;
-    this.model.root.add(tag);
+    this.tag.scale.set(1.7, 0.42, 1);
+    this.tag.position.set(0, this.sit ? 1.85 : 2.15, 0);
+    this.tag.visible = false;
+    this.tag.userData.keepOnSwap = true;
+    this.model.root.add(this.tag);
 
     assets.swapIn(spec.modelKey, this.model.body);
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
     const dist = this.pos.distanceTo(playerPos);
+    this.tag.visible = dist < 7.2 && Math.abs(this.pos.y - playerPos.y) < 2.2;
     if (!this.sit && dist < 8) {
       const target = Math.atan2(-(playerPos.x - this.pos.x), -(playerPos.z - this.pos.z));
       const diff = THREE.MathUtils.euclideanModulo(target - this.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;

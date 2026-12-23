@@ -10,6 +10,7 @@ export class Input {
   readonly isTouchDevice: boolean;
   touchMode = false;
   locked = false;
+  blocked = false;
   onLockChange: ((locked: boolean) => void) | null = null;
 
   constructor(private element: HTMLElement) {
@@ -19,6 +20,7 @@ export class Input {
       window.matchMedia('(pointer: coarse)').matches;
 
     window.addEventListener('keydown', (e) => {
+      if (this.blocked) return;
       const ae = document.activeElement;
       if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || (ae as HTMLElement).isContentEditable)) {
         return;
@@ -34,12 +36,12 @@ export class Input {
       this.virtualMoveY = 0;
     });
     window.addEventListener('mousemove', (e) => {
-      if (!this.locked || this.touchMode) return;
+      if (this.blocked || !this.locked || this.touchMode) return;
       this.mouseDX += e.movementX;
       this.mouseDY += e.movementY;
     });
     window.addEventListener('mousedown', (e) => {
-      if (!this.locked || this.touchMode) return;
+      if (this.blocked || !this.locked || this.touchMode) return;
       const code = `Mouse${e.button}`;
       if (!this.down.has(code)) this.pressed.add(code);
       this.down.add(code);
@@ -51,6 +53,18 @@ export class Input {
       if (!this.locked) this.down.clear();
       this.onLockChange?.(this.locked);
     });
+  }
+
+  setBlocked(blocked: boolean): void {
+    this.blocked = blocked;
+    if (blocked) {
+      this.down.clear();
+      this.pressed.clear();
+      this.mouseDX = 0;
+      this.mouseDY = 0;
+      this.virtualMoveX = 0;
+      this.virtualMoveY = 0;
+    }
   }
 
   requestLock(onRejected?: () => void): void {

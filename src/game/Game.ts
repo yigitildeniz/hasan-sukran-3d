@@ -16,7 +16,9 @@ import { EmergencyServices } from '../systems/EmergencyServices';
 import { MultiplayerSystem } from '../systems/Multiplayer';
 import { WorldStateSync } from '../systems/WorldStateSync';
 import { SoundEngine } from '../systems/Audio';
-import { progressService } from '../services/firebase';
+import { SaveManager, type PlayerSaveData } from '../systems/SaveManager';
+import { InventorySystem } from '../systems/InventorySystem';
+import { WorldPickups } from '../systems/WorldPickups';
 import { Environment } from '../world/Environment';
 import { PropField } from '../world/Props';
 import { buildSchool, type SchoolSpots } from '../world/School';
@@ -30,7 +32,9 @@ import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
 import { Classroom8N } from '../entities/Classroom8N';
+import { SchoolFaculty } from '../entities/SchoolFaculty';
 import { CampusBots } from '../entities/CampusBots';
+import { ManifestGroup } from '../entities/ManifestGroup';
 import { Football } from '../entities/Football';
 import { StreetCats } from '../entities/StreetCats';
 import { LOOKS } from '../entities/Character';
@@ -40,6 +44,8 @@ import { ChessGameModal } from '../ui/ChessGame';
 import { KantinMenuModal } from '../ui/KantinMenu';
 import { KomageneMenuModal } from '../ui/KomageneMenu';
 import { PideMenuModal } from '../ui/PideMenu';
+import { MarketMenuModal } from '../ui/MarketMenu';
+import { BagModal } from '../ui/BagModal';
 import { ElevatorModal } from '../ui/ElevatorModal';
 import { NpcChatModal, type ActiveNpcChatTarget } from '../ui/NpcChatModal';
 import { FullMapModal } from '../ui/FullMap';
@@ -69,7 +75,10 @@ export class Game {
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
   private classroom8N: Classroom8N;
+  private schoolFaculty: SchoolFaculty;
   private campusBots: CampusBots;
+  private manifestGroup: ManifestGroup;
+  private worldPickups: WorldPickups;
   private football: Football;
   private streetCats: StreetCats;
   private streetLife: StreetLifeSystem;
@@ -77,6 +86,8 @@ export class Game {
   private emergency: EmergencyServices;
   private multiplayer: MultiplayerSystem;
   private worldState: WorldStateSync;
+  private save = new SaveManager();
+  private inventory: InventorySystem;
   private heat = new HeatSystem();
   private missions: MissionSystem;
   private shops: ShopSystem;
@@ -88,19 +99,22 @@ export class Game {
   private kantinMenu: KantinMenuModal;
   private komageneMenu: KomageneMenuModal;
   private pideMenu: PideMenuModal;
+  private marketMenu: MarketMenuModal;
+  private bagModal: BagModal;
   private elevatorModal: ElevatorModal;
   private npcChatModal: NpcChatModal;
   private fullMap: FullMapModal;
   private chatUI: ChatUI;
   private touchControls: TouchControls;
   private speedMultiplier = 1;
+  private itemSpeedBoostTimer = 0;
   private enesCrashTriggered = false;
 
   private clock = new THREE.Clock();
   private elapsed = 0;
   private startedOnce = false;
   private freeCursorResume = false;
-  private thirdPersonVehicle = false;
+  private thirdPersonVehicle = true;
   private detentionLockTimer = 0;
   private trafficHitCooldown = 0;
   private highScore = 0;
@@ -108,13 +122,13 @@ export class Game {
 
   constructor(canvasHost: HTMLElement, hudHost: HTMLElement) {
     // Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !CONFIG.graphics.isMobile, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.graphics.maxPixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !CONFIG.graphics.isMobile;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = CONFIG.graphics.isMobile ? 1.08 : 1.05;
     canvasHost.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -158,6 +172,14 @@ export class Game {
     this.schoolSpots = buildSchool(this.world);
     this.atakentSpots = buildAtakent(this.world);
     this.world.props.build();
+    // On mobile devices, disable expensive local PointLights (bright hemisphere fill keeps scenes well-lit!)
+    if (CONFIG.graphics.isMobile) {
+      root.traverse((obj) => {
+        if ((obj as THREE.PointLight).isPointLight) {
+          obj.visible = false;
+        }
+      });
+    }
 
     // Entities
     this.player = new Player(this.scene);
@@ -278,10 +300,69 @@ export class Game {
         },
         this.scene,
       ),
+      new FriendlyNPC(
+        {
+          id: 'eylul',
+          name: 'Eylül',
+          role: 'Okul Güvenliği • [E]',
+          color: '#38bdf8',
+          modelKey: 'eylul',
+          look: LOOKS.eylulSecurity,
+          pos: this.schoolSpots.eylulSpot.clone(),
+          heading: 0.32,
+        },
+        this.scene,
+      ),
+      new FriendlyNPC(
+        {
+          id: 'abla_fatma',
+          name: 'Abla Fatma',
+          role: 'Aktaş Kırtasiye • 🐾 [E]',
+          color: '#fb923c',
+          modelKey: 'abla_fatma',
+          look: LOOKS.ablaFatma,
+          pos: this.atakentSpots.commercial.ablaFatmaSpot.clone(),
+          heading: 0,
+        },
+        this.scene,
+      ),
     ];
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.classroom8N = new Classroom8N(this.scene);
+    this.schoolFaculty = new SchoolFaculty(this.scene);
+    this.manifestGroup = new ManifestGroup(this.scene, {
+      onCountdownStart: () => {
+        this.audio.schoolBell();
+        this.hud.showToast(
+          '🎤 Manifest Konseri 30 sn Sonra Başlıyor!',
+          'Özel konser sahnesi kuruldu — hemen okul bahçesinde toplan!',
+          'gold',
+          5.0,
+        );
+      },
+      onConcertStart: () => {
+        this.audio.missionComplete();
+        this.hud.showToast(
+          '🎶 Manifest Konseri Başladı!',
+          'Mina, Esin, Lidya, Hilal, Sueda ve Zeynep okul bahçesinde sahnede!',
+          'green',
+          5.2,
+        );
+      },
+      onConcertEnd: () => {
+        this.hud.showToast(
+          '✨ Manifest Konseri Sona Erdi',
+          'Sahne toplandı — harika bir konserdi!',
+          'gold',
+          3.6,
+        );
+      },
+      onSongEnded: () => {
+        this.worldState.stopManifestConcert();
+      },
+    });
+    this.worldPickups = new WorldPickups(this.scene);
     this.campusBots = new CampusBots(this.scene, {
       onBusArrived: () => {
         this.audio.schoolBell();
@@ -397,13 +478,41 @@ export class Game {
       () => {
         this.fullMap.setOpen(!this.fullMap.open);
       },
+      () => {
+        this.bagModal.setOpen(!this.bagModal.open);
+      },
     );
     this.hud.setMuted(this.audio.muted);
-    this.audio.onMuteChange = (muted) => this.hud.setMuted(muted);
+    this.manifestGroup.setMuted(this.audio.muted);
+    this.audio.onMuteChange = (muted) => {
+      this.hud.setMuted(muted);
+      this.manifestGroup.setMuted(muted);
+    };
     window.addEventListener('blur', () => this.audio.silenceLoops());
 
     this.touchControls = new TouchControls(hudHost, this.input, () => {
       this.input.setTouchLocked(false);
+    });
+
+    this.inventory = new InventorySystem(this.save, {
+      isNearMemorial: () => this.isNearMemorial(this.player.pos),
+      onPlaceMemorialFlower: () => this.placeFlowerOnMemorial(),
+      onApplyEffect: (def) => {
+        this.player.stamina = Math.min(
+          CONFIG.player.staminaMax,
+          this.player.stamina + (def.energyPct / 100) * CONFIG.player.staminaMax,
+        );
+        this.missions.score += def.scoreBonus;
+        if (def.speedBoostSec) {
+          this.itemSpeedBoostTimer = Math.max(this.itemSpeedBoostTimer, def.speedBoostSec);
+          this.syncEffectivePlayerSpeed();
+        }
+        this.audio.pickup();
+        this.persistProgress();
+      },
+      onItemUsedQuestHook: () => {
+        this.missions.notifyBagItemUsed();
+      },
     });
 
     this.missions = new MissionSystem(this.scene, this.schoolSpots, this.atakentSpots, {
@@ -415,10 +524,13 @@ export class Game {
         this.persistProgress();
       },
       onPickup: () => this.audio.pickup(),
+      onStateChange: () => this.persistProgress(),
       locateStudent: (name) => this.classroom6G.getStudentPos(name),
+      hasBagItems: () => this.inventory.getTotalCount() > 0,
+      hasMemorialFlower: () => this.inventory.getCount('cicek') > 0,
     });
 
-    this.shops = new ShopSystem(this.atakentSpots.commercial, {
+    this.shops = new ShopSystem(this.atakentSpots.commercial, this.save, {
       onToast: (title, detail, tone) => this.hud.showToast(title, detail, tone),
       onPickup: () => this.audio.pickup(),
       onInteract: () => this.audio.interact(),
@@ -430,6 +542,13 @@ export class Game {
       },
       onRestoreStamina: () => {
         this.player.stamina = CONFIG.player.staminaMax;
+      },
+      onOpenMarketMenu: () => {
+        this.marketMenu.setOpen(true);
+      },
+      onAddInventoryItem: (itemId, count = 1) => {
+        this.inventory.addItem(itemId, count);
+        this.bagModal?.refreshIfOpen();
       },
     });
 
@@ -452,23 +571,26 @@ export class Game {
       () => this.audio.interact(),
     );
 
+    const handleShopModalToggle = (open: boolean) => {
+      if (open) {
+        this.freeCursorResume = false;
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.input.setTouchLocked(false);
+        this.hud.setPaused(false, this.startedOnce, this.highScore);
+        this.audio.silenceLoops();
+      } else {
+        if (this.startedOnce) {
+          this.resumeGameplayFromModal();
+        } else {
+          this.hud.setPaused(true, false, this.highScore);
+        }
+      }
+    };
+
     this.kantinMenu = new KantinMenuModal(hudHost, {
       getBalance: () => this.shops.money,
       getScore: () => this.missions.score,
-      onToggleOpen: (open) => {
-        if (open) {
-          if (document.pointerLockElement) document.exitPointerLock();
-          this.input.setTouchLocked(false);
-          this.hud.setPaused(false, this.startedOnce, this.highScore);
-          this.audio.silenceLoops();
-        } else {
-          if (this.startedOnce) {
-            this.input.requestLock();
-          } else {
-            this.hud.setPaused(true, false, this.highScore);
-          }
-        }
-      },
+      onToggleOpen: handleShopModalToggle,
       onPurchase: (item) => {
         if (this.shops.money < item.price) {
           this.audio.interact();
@@ -478,16 +600,13 @@ export class Game {
           };
         }
         this.shops.addMoney(-item.price);
-        this.player.stamina = Math.min(
-          CONFIG.player.staminaMax,
-          this.player.stamina + (item.energyPct / 100) * CONFIG.player.staminaMax,
-        );
-        this.missions.score += item.scoreBonus;
+        this.inventory.addItem(item.id, 1);
+        this.bagModal?.refreshIfOpen();
         this.audio.pickup();
         this.persistProgress();
         return {
           ok: true,
-          message: `${item.icon} ${item.name} alındı! (-₺${item.price} · +%${item.energyPct} Enerji · +${item.scoreBonus} Puan)`,
+          message: `${item.icon} ${item.name} 🎒 Çantana eklendi! (-₺${item.price} · Çantadan [B / I] kullanabilirsin)`,
         };
       },
     });
@@ -495,20 +614,7 @@ export class Game {
     this.komageneMenu = new KomageneMenuModal(hudHost, {
       getBalance: () => this.shops.money,
       getScore: () => this.missions.score,
-      onToggleOpen: (open) => {
-        if (open) {
-          if (document.pointerLockElement) document.exitPointerLock();
-          this.input.setTouchLocked(false);
-          this.hud.setPaused(false, this.startedOnce, this.highScore);
-          this.audio.silenceLoops();
-        } else {
-          if (this.startedOnce) {
-            this.input.requestLock();
-          } else {
-            this.hud.setPaused(true, false, this.highScore);
-          }
-        }
-      },
+      onToggleOpen: handleShopModalToggle,
       onPurchase: (item) => {
         if (this.shops.money < item.price) {
           this.audio.interact();
@@ -518,16 +624,13 @@ export class Game {
           };
         }
         this.shops.addMoney(-item.price);
-        this.player.stamina = Math.min(
-          CONFIG.player.staminaMax,
-          this.player.stamina + (item.energyPct / 100) * CONFIG.player.staminaMax,
-        );
-        this.missions.score += item.scoreBonus;
+        this.inventory.addItem(item.id, 1);
+        this.bagModal?.refreshIfOpen();
         this.audio.pickup();
         this.persistProgress();
         return {
           ok: true,
-          message: `${item.icon} ${item.name} alındı! (-₺${item.price} · +%${item.energyPct} Enerji · +${item.scoreBonus} Puan)`,
+          message: `${item.icon} ${item.name} 🎒 Çantana eklendi! (-₺${item.price} · Çantadan [B / I] kullanabilirsin)`,
         };
       },
     });
@@ -535,20 +638,7 @@ export class Game {
     this.pideMenu = new PideMenuModal(hudHost, {
       getBalance: () => this.shops.money,
       getScore: () => this.missions.score,
-      onToggleOpen: (open) => {
-        if (open) {
-          if (document.pointerLockElement) document.exitPointerLock();
-          this.input.setTouchLocked(false);
-          this.hud.setPaused(false, this.startedOnce, this.highScore);
-          this.audio.silenceLoops();
-        } else {
-          if (this.startedOnce) {
-            this.input.requestLock();
-          } else {
-            this.hud.setPaused(true, false, this.highScore);
-          }
-        }
-      },
+      onToggleOpen: handleShopModalToggle,
       onPurchase: (item) => {
         if (this.shops.money < item.price) {
           this.audio.interact();
@@ -558,17 +648,59 @@ export class Game {
           };
         }
         this.shops.addMoney(-item.price);
-        this.player.stamina = Math.min(
-          CONFIG.player.staminaMax,
-          this.player.stamina + (item.energyPct / 100) * CONFIG.player.staminaMax,
-        );
-        this.missions.score += item.scoreBonus;
+        this.inventory.addItem(item.id, 1);
+        this.bagModal?.refreshIfOpen();
         this.audio.pickup();
         this.persistProgress();
         return {
           ok: true,
-          message: `Hatice Abla: "Afiyet olsun! ${item.icon} ${item.name} hazır!" (-₺${item.price} · +%${item.energyPct} Enerji · +${item.scoreBonus} Puan)`,
+          message: `Hatice Abla: "Paketledim kuzum! ${item.icon} ${item.name} 🎒 Çantana eklendi!" (-₺${item.price})`,
         };
+      },
+    });
+
+    this.marketMenu = new MarketMenuModal(hudHost, {
+      getBalance: () => this.shops.money,
+      getScore: () => this.missions.score,
+      onToggleOpen: handleShopModalToggle,
+      onPurchase: (item) => {
+        if (this.shops.money < item.price) {
+          this.audio.interact();
+          return {
+            ok: false,
+            message: `Yetersiz harçlık! ${item.name} için ₺${item.price} gerekiyor (Mevcut: ₺${this.shops.money}).`,
+          };
+        }
+        this.shops.addMoney(-item.price);
+        this.inventory.addItem(item.id, 1);
+        this.bagModal?.refreshIfOpen();
+        this.audio.pickup();
+        this.persistProgress();
+        return {
+          ok: true,
+          message: `${item.icon} ${item.name} 🎒 Çantana eklendi! (-₺${item.price} · Çantadan [B / I] kullan)`,
+        };
+      },
+    });
+
+    this.bagModal = new BagModal(hudHost, {
+      getStacks: () => this.inventory.getStacks(),
+      getBalance: () => this.shops.money,
+      isNearMemorial: () => this.isNearMemorial(this.player.pos),
+      onToggleOpen: handleShopModalToggle,
+      onUseItem: (itemId) => {
+        const res = this.inventory.useItem(itemId);
+        if (res.ok) {
+          this.hud.showToast(
+            res.placedOnMemorial ? '💐 Serap Güner Anıtı' : '🎒 Çanta',
+            res.message,
+            res.placedOnMemorial ? 'gold' : 'green',
+            3.2,
+          );
+        } else {
+          this.audio.interact();
+        }
+        return { ok: res.ok, message: res.message };
       },
     });
 
@@ -589,12 +721,15 @@ export class Game {
       },
       onToggleOpen: (open) => {
         if (open) {
-          this.freeCursorResume = false;
+          // Keep gameplay alive (no Pause menu!), block all game keys, and release Pointer Lock cleanly
+          this.freeCursorResume = true;
+          this.input.setBlocked(true);
           if (document.pointerLockElement) document.exitPointerLock();
-          this.input.setTouchLocked(false);
+          if (this.input.touchMode) this.input.setTouchLocked(false);
           this.hud.setPaused(false, this.startedOnce, this.highScore);
           this.audio.silenceLoops();
         } else {
+          this.input.setBlocked(false);
           if (this.startedOnce) {
             this.resumeGameplayFromModal();
           } else {
@@ -607,12 +742,15 @@ export class Game {
     this.npcChatModal = new NpcChatModal(hudHost, {
       onToggleOpen: (open) => {
         if (open) {
-          this.freeCursorResume = false;
+          // Keep gameplay alive (no Pause menu!), block all game keys, and release Pointer Lock cleanly
+          this.freeCursorResume = true;
+          this.input.setBlocked(true);
           if (document.pointerLockElement) document.exitPointerLock();
-          this.input.setTouchLocked(false);
+          if (this.input.touchMode) this.input.setTouchLocked(false);
           this.hud.setPaused(false, this.startedOnce, this.highScore);
           this.audio.silenceLoops();
         } else {
+          this.input.setBlocked(false);
           if (this.startedOnce) {
             this.resumeGameplayFromModal();
           } else {
@@ -661,12 +799,15 @@ export class Game {
       },
       onToggleOpen: (open) => {
         if (open) {
-          this.freeCursorResume = false;
+          // Keep gameplay alive (no Pause menu!), block all game keys, and release Pointer Lock cleanly
+          this.freeCursorResume = true;
+          this.input.setBlocked(true);
           if (document.pointerLockElement) document.exitPointerLock();
-          this.input.setTouchLocked(false);
+          if (this.input.touchMode) this.input.setTouchLocked(false);
           this.hud.setPaused(false, this.startedOnce, this.highScore);
           this.audio.silenceLoops();
         } else {
+          this.input.setBlocked(false);
           if (this.startedOnce) {
             this.resumeGameplayFromModal();
           } else {
@@ -681,6 +822,11 @@ export class Game {
       hudHost,
       [
         { id: 'school-front', label: 'Okul Önü' },
+        { id: 'security-eylul', label: 'Güvenlik Eylül (Kapı)' },
+        { id: 'memorial', label: 'Serap Güner Anıtı' },
+        { id: 'manifest', label: 'Manifest Sahnesi 🎤' },
+        { id: 'kirtasiye', label: 'Aktaş Kırtasiye (Abla Fatma)' },
+        { id: 'market', label: 'Kardeş Payı Market' },
         { id: 'shops-parking', label: 'Dükkanlar / Otopark' },
         { id: 'komagene', label: 'Komagene Çiğ Köfte' },
         { id: 'ataturk', label: 'Atatürk Köşesi' },
@@ -710,7 +856,7 @@ export class Game {
         },
         onSpeedChange: (mult) => {
           this.speedMultiplier = mult;
-          this.player.speedMultiplier = mult;
+          this.syncEffectivePlayerSpeed();
         },
         onTimeScaleChange: (scale) => {
           this.schedule.setTimeScale(scale);
@@ -720,6 +866,9 @@ export class Game {
           this.worldState.shiftMinutes(this.schedule.minutesToNextBell());
           const c = this.worldState.getClock();
           this.handleScheduleTick(this.schedule.syncExternal(c.dayIndex, c.minutesOfDay));
+        },
+        onStartManifestConcert: () => {
+          this.worldState.triggerManifestConcert(30);
         },
         onWeatherChange: (kind) => {
           const w = this.weather.setWeather(kind);
@@ -781,26 +930,42 @@ export class Game {
       this.audio.silenceLoops();
     };
 
-    // Seamless PC chat shortcut (Enter or T opens chat directly without ESC pause)
-    // and click-to-relock when returning smoothly from ESC-closed chat.
-    window.addEventListener('keydown', (e) => {
-      const ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || (ae as HTMLElement).isContentEditable)) {
-        return;
-      }
-      if (!this.startedOnce || this.isAnyModalOpen() || this.hud.isOverlayOpen()) return;
-      if (e.code === 'Enter' || e.code === 'KeyT') {
-        e.preventDefault();
-        e.stopPropagation();
-        this.chatUI.setOpen(true);
-        return;
-      }
-      if (e.code === 'Escape' && this.freeCursorResume && !this.input.locked) {
-        e.preventDefault();
-        this.freeCursorResume = false;
-        this.hud.setPaused(true, this.startedOnce, this.highScore);
-      }
-    });
+    // Capture-phase PC chat & bag shortcuts (runs BEFORE Input.ts so 'T'/'Enter' never leaks into gameplay
+    // and never triggers the Pause screen when exiting Pointer Lock!)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || (ae as HTMLElement).isContentEditable)) {
+          return;
+        }
+        if (!this.startedOnce || this.isAnyModalOpen() || this.hud.isOverlayOpen()) return;
+        if (e.code === 'F8') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.worldState.triggerManifestConcert(30);
+          return;
+        }
+        if (e.code === 'KeyB' || e.code === 'KeyI') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.bagModal.setOpen(true);
+          return;
+        }
+        if (e.code === 'Enter' || e.code === 'KeyT') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.chatUI.setOpen(true);
+          return;
+        }
+        if (e.code === 'Escape' && this.freeCursorResume && !this.input.locked) {
+          e.preventDefault();
+          this.freeCursorResume = false;
+          this.hud.setPaused(true, this.startedOnce, this.highScore);
+        }
+      },
+      true,
+    );
 
     this.renderer.domElement.addEventListener('mousedown', () => {
       if (this.startedOnce && !this.isAnyModalOpen() && !this.hud.isOverlayOpen() && !this.input.locked) {
@@ -811,9 +976,16 @@ export class Game {
 
     window.addEventListener('resize', () => this.onResize());
 
-    progressService.load().then((saved) => {
-      this.highScore = saved.highScore;
-      this.heat.detentions = saved.detentions;
+    // Convenient dev/test console triggers for Manifest Concert Event
+    const win = window as unknown as Record<string, unknown>;
+    win.startManifestConcert = (countdownSec = 30) => this.worldState.triggerManifestConcert(countdownSec);
+    win.startManifestConcertNow = () => this.worldState.triggerManifestConcert(3);
+    win.stopManifestConcert = () => this.worldState.stopManifestConcert();
+
+    // Frame-0 synchronous hydration from localStorage + async Firebase RTDB reconciliation (race-condition safe)
+    this.applyLoadedSave(this.save.snapshot);
+    this.save.initFromCloud().then((cloudSnap) => {
+      this.applyLoadedSave(cloudSnap);
     });
 
     // Initial render so the player sees the vibrant Atakent world behind the start screen
@@ -854,6 +1026,7 @@ export class Game {
       this.player.pos.set(...cfg.pos);
       this.env.update(this.player.pos);
       this.classroom6G.update(0.016, this.player.pos);
+      this.schoolFaculty.update(0.016, this.player.pos);
       const showBusInShot = reelShot === 'ai1' || reelShot === 'ai2';
       this.campusBots.update(showBusInShot ? 3.0 : 0.016, this.player.pos, showBusInShot, false);
       if (showBusInShot) {
@@ -933,12 +1106,34 @@ export class Game {
     this.persistProgress();
   }
 
+  private triggerPoliceArrest(): void {
+    const stars = Math.max(1, this.heat.stars);
+    const fine = stars >= 3 ? 100 : stars === 2 ? 50 : 25;
+    this.detentionLockTimer = 2.6;
+    this.audio.whistle();
+    this.shops.addMoney(-fine); // clamped >= 0 and persisted immediately to localStorage + Firebase RTDB
+    this.heat.clear();
+    if (this.player.vehicle) {
+      this.player.exitVehicle(this.world.collision);
+    }
+    this.emergency.resetAfterArrest();
+    for (const npc of this.authorities) npc.resetToPatrol();
+    this.player.teleport(new THREE.Vector3(-8, 0, 26.8), Math.PI);
+    this.hud.showArrest(fine, this.shops.money);
+    this.persistProgress();
+  }
+
   private teleportToPreset(id: string): void {
     if (this.player.vehicle) {
       this.player.exitVehicle(this.world.collision);
     }
     const targets: Record<string, { pos: THREE.Vector3; yaw: number; label: string }> = {
       'school-front': { pos: new THREE.Vector3(-8, 0, 29.2), yaw: 0, label: 'Okul Önü' },
+      'security-eylul': { pos: new THREE.Vector3(-4.0, 0, 25.2), yaw: -Math.PI * 0.35, label: 'Güvenlik Eylül (Ana Kapı)' },
+      memorial: { pos: new THREE.Vector3(-6.0, 0, -33.6), yaw: 0, label: 'Serap Güner Anıtı (Arka Bahçe)' },
+      manifest: { pos: new THREE.Vector3(-29.5, 0, 2.2), yaw: 0, label: 'Manifest Okul Sahnesi 🎤' },
+      kirtasiye: { pos: new THREE.Vector3(89.0, 0, -21.8), yaw: -Math.PI / 2, label: 'Aktaş Kırtasiye (Abla Fatma)' },
+      market: { pos: new THREE.Vector3(87.2, 0, 5.2), yaw: -Math.PI / 2, label: 'Kardeş Payı Market & Çiçek Reyonu' },
       'shops-parking': { pos: new THREE.Vector3(73, 0, -4), yaw: -Math.PI / 2, label: 'Dükkanlar / Otopark' },
       komagene: { pos: this.atakentSpots.commercial.komagene.entrance.clone(), yaw: -Math.PI / 2, label: 'Komagene Çiğ Köfte' },
       ataturk: { pos: new THREE.Vector3(-22.2, 0, -6.2), yaw: 0, label: 'Atatürk Köşesi' },
@@ -1006,14 +1201,45 @@ export class Game {
     }
   }
 
+  private applyLoadedSave(snap: PlayerSaveData): void {
+    this.highScore = Math.max(this.highScore, snap.quests.highScore, snap.quests.score);
+    this.heat.detentions = snap.quests.detentions;
+    this.missions.restoreFromSave(snap.quests);
+    this.schoolSpots.setMemorialFlowers(snap.quests.memorialFlowersPlaced);
+    this.bagModal?.refreshIfOpen();
+  }
+
   private persistProgress(): void {
     this.highScore = Math.max(this.highScore, this.missions.score);
-    progressService.save({
-      completedMissions: this.missions.completedMissions,
-      highScore: this.highScore,
-      detentions: this.heat.detentions,
-      updatedAt: new Date().toISOString(),
+    this.save.update((draft) => {
+      this.missions.exportToSave(draft.quests);
+      draft.quests.highScore = Math.max(draft.quests.highScore, this.highScore);
+      draft.quests.detentions = this.heat.detentions;
     });
+  }
+
+  private syncEffectivePlayerSpeed(): void {
+    const boost = this.itemSpeedBoostTimer > 0 ? 1.24 : 1;
+    this.player.speedMultiplier = this.speedMultiplier * boost;
+  }
+
+  private isNearMemorial(p: THREE.Vector3): boolean {
+    return (
+      Math.abs(p.y) < 1.8 &&
+      Math.hypot(p.x - this.schoolSpots.serapMemorial.x, p.z - this.schoolSpots.serapMemorial.z) <= 4.6
+    );
+  }
+
+  private placeFlowerOnMemorial(): boolean {
+    let nextFlowers = 1;
+    this.save.update((draft) => {
+      draft.quests.memorialFlowersPlaced = Math.min(24, (draft.quests.memorialFlowersPlaced || 0) + 1);
+      draft.quests.memorialVisited = true;
+      nextFlowers = draft.quests.memorialFlowersPlaced;
+    });
+    this.schoolSpots.setMemorialFlowers(nextFlowers);
+    this.missions.notifyMemorialInteracted();
+    return true;
   }
 
   private step(dt: number): void {
@@ -1032,6 +1258,9 @@ export class Game {
       if (this.input.wasPressed('KeyM') && !ctrlHeld) {
         this.fullMap.setOpen(!this.fullMap.open);
       }
+      if ((this.input.wasPressed('KeyB') || this.input.wasPressed('KeyI')) && !this.bagModal.open) {
+        this.bagModal.setOpen(true);
+      }
       if ((this.input.wasPressed('Enter') || this.input.wasPressed('KeyT')) && !this.chatUI.open) {
         this.chatUI.setOpen(true);
       }
@@ -1043,6 +1272,18 @@ export class Game {
           '',
           'gold',
           1.4,
+        );
+      }
+      if ((this.input.wasPressed('KeyG') || this.input.wasPressed('KeyX')) && this.player.vehicle?.kind === 'car') {
+        this.player.vehicle.driftMode = !this.player.vehicle.driftMode;
+        this.audio.interact();
+        this.hud.showToast(
+          this.player.vehicle.driftMode ? '🔥 Drift Modu AÇIK!' : 'Drift Modu KAPALI',
+          this.player.vehicle.driftMode
+            ? 'Gaza basıp dönerek yanla, kontrayla topla! (El freni: Space)'
+            : 'Normal tutuş moduna dönüldü.',
+          this.player.vehicle.driftMode ? 'gold' : 'green',
+          2.4,
         );
       }
       if (this.input.wasPressed('KeyK')) {
@@ -1060,7 +1301,7 @@ export class Game {
       if (this.input.wasPressed('KeyR')) {
         if (this.missions.isCompletedAll && Math.hypot(this.player.pos.x - this.schoolSpots.footballCenter.x, this.player.pos.z - this.schoolSpots.footballCenter.z) > 25) {
           this.missions.restartCampaign();
-          this.hud.showToast('Görevler Yeniden Başladı', 'Sabah Yoklaması: 6-G (1/13)', 'gold');
+          this.hud.showToast('Görevler Yeniden Başladı', "Güvenlik Eylül'e Selam Ver (1/16)", 'gold');
         } else {
           this.football.reset();
           this.audio.interact();
@@ -1125,111 +1366,167 @@ export class Game {
           }
         }
 
-        // Mission / shop / Zümra & Nisa / 6-G classmates / Active Teacher / Indoor Kantin interaction
+        // Mission / shop / Memorial / Eylül / Zümra & Nisa / 6-G classmates / Faculty / Indoor Kantin interaction
         if (this.input.wasPressed('KeyE')) {
-          const prevMission = this.missions.missionIndex;
+          const prevMissionId = this.missions.getActiveMissionId();
           const prevStep = this.missions.step;
-          const handled = this.missions.tryInteract(this.player.pos, !!this.player.vehicle);
-          if (handled) {
-            this.audio.interact();
-            // Trigger natural companion 3D speech bubbles & inventory state alongside mission step!
-            this.classroom6G.tryInteract(this.player.pos, !!this.player.vehicle);
-            this.marketDuo.tryInteract(this.player.pos, !!this.player.vehicle);
-            if (prevMission === 3) {
-              this.player.stamina = CONFIG.player.staminaMax;
-              this.kantinMenu.setOpen(true);
-            } else if (prevMission === 6) {
-              this.shops.stationeryOwned.add(this.atakentSpots.commercial.stationery[0].id);
-            } else if (prevMission === 7 && prevStep === 1 && this.shops.noodleState === 'none') {
-              this.shops.noodleState = 'raw';
-              this.shops.boilProgress = 0;
-            } else if (prevMission === 7 && prevStep === 2) {
-              if (this.shops.noodleState === 'none') this.shops.noodleState = 'raw';
-              this.shops.tryInteract(this.player.pos, !!this.player.vehicle);
+          if (!this.player.vehicle && this.isNearMemorial(this.player.pos) && this.inventory.getCount('cicek') > 0) {
+            const res = this.inventory.useItem('cicek');
+            this.bagModal.refreshIfOpen();
+            if (res.ok) {
+              this.hud.showToast('💐 Serap Güner Anıtı', res.message, 'gold', 3.8);
             }
-          } else if (!this.shops.tryInteract(this.player.pos, !!this.player.vehicle)) {
-            if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
-              this.audio.interact();
-              this.hud.showToast('🛗 Asansör Kapalı', 'Asansör şimdilik kullanılamıyor.', 'red', 2.8);
-            } else if (
-              !this.player.vehicle &&
-              Math.hypot(
-                this.player.pos.x - this.schoolSpots.chessTable.x,
-                this.player.pos.z - this.schoolSpots.chessTable.z,
-              ) <= 2.6
-            ) {
-              this.audio.interact();
-              this.chessModal.setOpen(true);
-            } else if (
-              !this.player.vehicle &&
-              Math.hypot(
-                this.player.pos.x - this.schoolSpots.desk6G.x,
-                this.player.pos.z - this.schoolSpots.desk6G.z,
-              ) <= 1.85 &&
-              Math.abs(this.player.pos.y - this.schoolSpots.desk6G.y) < 1.2
-            ) {
-              this.audio.interact();
-              if (this.player.sitting) {
-                this.player.standUp();
-                this.hud.showToast('Sıradan Kalktın', '', 'gold', 1.6);
-              } else {
-                this.player.sitAt(this.schoolSpots.desk6G, 0);
-                this.hud.showToast(
-                  `${this.multiplayer.getPlayerName()} • 6-G`,
-                  'Kendi sırana oturdun! Kalkmak için [E] veya WASD.',
-                  'green',
-                  2.8,
-                );
-              }
+          } else {
+            const picked = this.worldPickups.tryPickup(this.player.pos, !!this.player.vehicle);
+            if (picked) {
+              this.inventory.addItem(picked.itemId, 1);
+              this.bagModal.refreshIfOpen();
+              this.audio.pickup();
+              this.hud.showToast(`🎒 Yerden Alındı: ${picked.label}`, 'Eşya kalıcı olarak çantana eklendi! ([B] / [I])', 'green', 3.0);
             } else {
-              const nearestChat = this.findNearestChatTarget(this.player.pos, 3.6);
-              if (!this.player.vehicle && nearestChat) {
-                this.audio.interact();
-                this.npcChatModal.openFor(nearestChat);
-              } else {
-                const ballAction = this.football.tryInteract(
-                  this.player.pos,
-                  this.player.yaw,
-                  this.player.pitch,
-                  this.player.sprinting,
-                  !!this.player.vehicle,
+            const handled = this.missions.tryInteract(this.player.pos, !!this.player.vehicle);
+            if (handled) {
+              this.audio.interact();
+              // Trigger natural companion 3D speech bubbles & inventory state alongside mission step!
+              this.classroom6G.tryInteract(this.player.pos, !!this.player.vehicle);
+              this.marketDuo.tryInteract(this.player.pos, !!this.player.vehicle);
+              if (prevMissionId === 'eylul') {
+                this.hud.showToast(
+                  '🛡️ Güvenlik Eylül',
+                  '"Günaydın! Hasan Şükran Saruhan Ortaokulu’na hoş geldin, iyi dersler!"',
+                  'green',
+                  4.0,
                 );
-                if (ballAction === 'kick') {
-                  this.audio.ballKick(this.player.sprinting ? 1.25 : 0.95);
-                } else if (ballAction === 'reset') {
-                  this.audio.interact();
-                  this.hud.showToast('⚽ Futbol Topu', 'Top santraya çağrıldı!', 'green', 2.2);
+              } else if (prevMissionId === 'memorial') {
+                this.hud.showToast(
+                  '🕊️ Serap Güner Anıtı',
+                  "Serap Güner'in anısına... Saygı ve rahmetle.",
+                  'gold',
+                  4.0,
+                );
+              } else if (prevMissionId === 'kantin') {
+                this.player.stamina = CONFIG.player.staminaMax;
+                this.kantinMenu.setOpen(true);
+              } else if (prevMissionId === 'kirtasiye') {
+                this.shops.ownStationery(this.atakentSpots.commercial.stationery[0].id);
+              } else if (prevMissionId === 'noodle' && prevStep === 1 && this.shops.noodleState === 'none') {
+                this.shops.noodleState = 'raw';
+                this.shops.boilProgress = 0;
+              } else if (prevMissionId === 'noodle' && prevStep === 2) {
+                if (this.shops.noodleState === 'none') this.shops.noodleState = 'raw';
+                this.shops.tryInteract(this.player.pos, !!this.player.vehicle);
+              }
+            } else if (!this.shops.tryInteract(this.player.pos, !!this.player.vehicle)) {
+              if (!this.player.vehicle && this.isNearMemorial(this.player.pos)) {
+                this.audio.interact();
+                this.missions.notifyMemorialInteracted();
+                this.hud.showToast(
+                  '🕊️ Serap Güner Anıtı',
+                  "Serap Güner'in anısına... Saygı ve rahmetle. (Kardeş Payı Market’ten 💐 çiçek alıp bırakabilirsin)",
+                  'gold',
+                  4.2,
+                );
+              } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
+                this.audio.interact();
+                this.hud.showToast('🛗 Asansör Kapalı', 'Asansör şimdilik kullanılamıyor.', 'red', 2.8);
+              } else if (
+                !this.player.vehicle &&
+                Math.hypot(
+                  this.player.pos.x - this.schoolSpots.chessTable.x,
+                  this.player.pos.z - this.schoolSpots.chessTable.z,
+                ) <= 2.6
+              ) {
+                this.audio.interact();
+                this.chessModal.setOpen(true);
+              } else if (
+                !this.player.vehicle &&
+                Math.hypot(
+                  this.player.pos.x - this.schoolSpots.desk6G.x,
+                  this.player.pos.z - this.schoolSpots.desk6G.z,
+                ) <= 1.85 &&
+                Math.abs(this.player.pos.y - this.schoolSpots.desk6G.y) < 1.2
+              ) {
+                this.audio.interact();
+                if (this.player.sitting) {
+                  this.player.standUp();
+                  this.hud.showToast('Sıradan Kalktın', '', 'gold', 1.6);
                 } else {
-                  const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
-                  if (petCat) {
-                    this.audio.meow();
-                    this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
+                  this.player.sitAt(this.schoolSpots.desk6G, 0);
+                  this.hud.showToast(
+                    `${this.multiplayer.getPlayerName()} • 6-G`,
+                    'Kendi sırana oturdun! Kalkmak için [E] veya WASD.',
+                    'green',
+                    2.8,
+                  );
+                }
+              } else {
+                const nearestChat = this.findNearestChatTarget(this.player.pos, 3.6);
+                if (!this.player.vehicle && nearestChat) {
+                  this.audio.interact();
+                  if (nearestChat.profile.id === 'eylul') {
+                    this.missions.notifyEylulGreeted();
+                  }
+                  this.npcChatModal.openFor(nearestChat);
+                } else {
+                  const ballAction = this.football.tryInteract(
+                    this.player.pos,
+                    this.player.yaw,
+                    this.player.pitch,
+                    this.player.sprinting,
+                    !!this.player.vehicle,
+                  );
+                  if (ballAction === 'kick') {
+                    this.audio.ballKick(this.player.sprinting ? 1.25 : 0.95);
+                  } else if (ballAction === 'reset') {
+                    this.audio.interact();
+                    this.hud.showToast('⚽ Futbol Topu', 'Top santraya çağrıldı!', 'green', 2.2);
                   } else {
-                    const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
-                    if (emergReply) {
-                      this.audio.interact();
-                      this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
+                    const petCat = this.streetCats.tryPet(this.player.pos, !!this.player.vehicle);
+                    if (petCat) {
+                      this.audio.meow();
+                      this.hud.showToast(`🐱 ${petCat.name}`, '"Mırrrr... Miyav!" (Kedi çok sevindi!)', 'green', 2.8);
                     } else {
-                      const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
-                      if (lockedV && !this.player.vehicle) {
+                      const emergReply = this.emergency.tryInteract(this.player.pos, !!this.player.vehicle, this.weather.kind);
+                      if (emergReply) {
                         this.audio.interact();
-                        this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                        this.hud.showToast(emergReply.speaker, `"${emergReply.line}"`, 'green', 4.6);
+                      } else {
+                        const lockedV = this.emergency.getOfficialVehicleNear(this.player.pos);
+                        if (lockedV && !this.player.vehicle) {
+                          this.audio.interact();
+                          this.hud.showToast(`🔒 ${lockedV.name}`, lockedV.reason, 'red', 3.2);
+                        }
                       }
                     }
                   }
                 }
               }
             }
+            }
           }
         }
         if (this.input.wasPressed('KeyQ')) {
-          this.shops.consumeHotNoodle();
+          if (this.shops.noodleState === 'hot') {
+            this.shops.consumeHotNoodle();
+          } else if (this.inventory.getCount('market_noodle') > 0) {
+            const res = this.inventory.useItem('market_noodle');
+            this.bagModal.refreshIfOpen();
+            if (res.ok) this.hud.showToast('🍜 Sıcak Noodle', res.message, 'green', 2.8);
+          }
+        }
+
+        // Tick temporary item speed boost
+        if (this.itemSpeedBoostTimer > 0) {
+          this.itemSpeedBoostTimer = Math.max(0, this.itemSpeedBoostTimer - dt);
+          if (this.itemSpeedBoostTimer <= 0) {
+            this.syncEffectivePlayerSpeed();
+          }
         }
 
         // Update vehicles + full vehicle-to-vehicle & traffic collision physics
         for (const v of this.vehicles) {
           const dist = Math.hypot(v.pos.x - this.player.pos.x, v.pos.z - this.player.pos.z);
-          v.root.visible = v.occupied || dist < 175;
+          v.root.visible = v.occupied || dist < 25;
           v.update(dt, v.occupied ? this.input : null, this.world.collision, v.occupied ? this.speedMultiplier : 1);
         }
         const driven = this.player.vehicle;
@@ -1336,6 +1633,8 @@ export class Game {
         const syncedPrincipal = this.worldState.getSyncedPrincipal();
         for (let aIdx = 0; aIdx < this.authorities.length; aIdx++) {
           const npc = this.authorities[aIdx];
+          const aDist = Math.hypot(npc.pos.x - this.player.pos.x, npc.pos.z - this.player.pos.z);
+          npc.model.root.visible = aDist < 25;
           if (aIdx === 0 && syncedPrincipal) {
             // Non-host clients smoothly follow the host's Principal pose so everyone sees the same Principal!
             npc.pos.x += (syncedPrincipal.x - npc.pos.x) * Math.min(1, dt * 8);
@@ -1391,15 +1690,34 @@ export class Game {
           this.triggerDetention(caughtBy);
         }
 
-        // Friendly NPCs (distance-culled for FPS), Market Duo, Shops (kettle pour loop) & Missions
+        // Friendly NPCs (strict 25-unit distance culling for mobile FPS)
         for (const f of this.friendlies) {
           const d = Math.hypot(f.pos.x - this.player.pos.x, f.pos.z - this.player.pos.z);
-          f.model.root.visible = d < 140;
-          if (d < 90) f.update(dt, this.player.pos);
+          f.model.root.visible = d < 25;
+          if (d < 25) f.update(dt, this.player.pos);
         }
         this.marketDuo.update(dt, this.player.pos);
+        const concertActive = sharedClock.manifestPhase !== 'idle';
+        const stepIndoors =
+          !!zone &&
+          ['corridor', '6g', '8n', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
+            zone.id,
+          );
+        this.classroom6G.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null);
+        this.classroom6G.setEnesEventTarget(
+          !concertActive && sharedClock.enesEventActive ? new THREE.Vector3(-9.5, 0, 4.5) : null,
+        );
         this.classroom6G.update(dt, this.player.pos);
         this.classroom8N.update(dt, this.player.pos);
+        this.schoolFaculty.update(dt, this.player.pos);
+        this.manifestGroup.update(
+          dt,
+          this.player.pos,
+          sharedClock.manifestPhase,
+          sharedClock.manifestElapsedSec,
+          stepIndoors,
+        );
+        this.worldPickups.update(dt, this.elapsed, this.player.pos);
         this.campusBots.update(dt, this.player.pos, sharedClock.eveningBusActive, sharedClock.enesEventActive);
         this.football.update(
           dt,
@@ -1432,6 +1750,7 @@ export class Game {
             }
           }
           this.campusBots.separatePlayerFromBots(this.player.pos);
+          this.schoolFaculty.separatePlayer(this.player.pos);
           this.streetLife.separatePlayerFromPedestrians(this.player.pos);
         }
 
@@ -1474,8 +1793,14 @@ export class Game {
             }
           }
         }
-        this.emergency.update(dt, this.player.pos, () => this.audio.policeSiren());
-        this.missions.update(this.elapsed, this.player.pos);
+        const emergRes = this.emergency.update(dt, this.player.pos, this.heat.stars, () => this.audio.policeSiren());
+        if (emergRes.busted) {
+          this.triggerPoliceArrest();
+        } else if (emergRes.escaped) {
+          this.heat.clear();
+          this.hud.showToast('😎 Gözden Kayboldun!', 'Polis takibinden kurtuldun — durum tekrar SAKİN.', 'green', 3.4);
+        }
+        this.missions.update(this.elapsed, this.player.pos, dt);
         if (this.shops.update(dt, this.elapsed)) {
           this.audio.boilBubble();
         }
@@ -1520,6 +1845,16 @@ export class Game {
       this.player.vehicle || nearV || nearTraffic
         ? null
         : this.emergency.getOfficialVehicleNear(this.player.pos);
+    const nearMemorial = !this.player.vehicle && this.isNearMemorial(this.player.pos);
+    const memorialFlowerPrompt =
+      nearMemorial && this.inventory.getCount('cicek') > 0
+        ? '💐 Serap Güner Anıtı’na Çiçek Bırak'
+        : null;
+    const memorialVisitPrompt =
+      nearMemorial && !memorialFlowerPrompt
+        ? '🕊️ Serap Güner Anıtı’nı saygıyla an'
+        : null;
+    const pickupPrompt = this.worldPickups.getPrompt(this.player.pos, !!this.player.vehicle);
     const missionPrompt = this.missions.getInteractionPrompt(this.player.pos);
     const shopPrompt = missionPrompt ? null : this.shops.getPrompt(this.player.pos, !!this.player.vehicle);
     const ownSeatPrompt =
@@ -1547,8 +1882,11 @@ export class Game {
     const emergPrompt = this.emergency.getPrompt(this.player.pos, !!this.player.vehicle);
     const shopState = this.shops.hudState();
     const interactPrompt =
+      memorialFlowerPrompt ??
+      pickupPrompt ??
       missionPrompt ??
       shopPrompt ??
+      memorialVisitPrompt ??
       elevatorPrompt ??
       chessPrompt ??
       ownSeatPrompt ??
@@ -1556,20 +1894,17 @@ export class Game {
       ballPrompt ??
       catPrompt ??
       emergPrompt;
-    const consumePrompt = shopState.noodleState === 'hot' ? 'Sıcak Noodle İç (+Enerji)' : null;
+    const consumePrompt =
+      shopState.noodleState === 'hot' || this.inventory.getCount('market_noodle') > 0
+        ? 'Sıcak Noodle İç (+Enerji)'
+        : null;
     this.touchControls.update({
       active:
         this.input.locked &&
-        !this.modMenu.open &&
-        !this.chessModal.open &&
-        !this.kantinMenu.open &&
-        !this.komageneMenu.open &&
-        !this.pideMenu.open &&
-        !this.elevatorModal.open &&
-        !this.npcChatModal.open &&
-        !this.fullMap.open &&
-        !this.chatUI.open,
+        !this.isAnyModalOpen(),
       inVehicle: !!this.player.vehicle,
+      isCar: this.player.vehicle?.kind === 'car',
+      driftMode: !!this.player.vehicle?.driftMode,
       hasInteract: !!interactPrompt,
       hasVehicle: !!nearV || !!nearTraffic,
       hasConsume: !!consumePrompt,
@@ -1577,13 +1912,16 @@ export class Game {
       sprinting: this.player.sprinting,
     });
     const missionHud = this.missions.hudState();
+    const remotePlayers = this.multiplayer.getRemotePlayers();
     this.fullMap.render({
       playerPos: this.player.pos,
       playerYaw: this.player.yaw,
       vehicles: this.vehicles,
+      remotePlayers,
       missionTarget: missionHud.targetPos,
       missionColor: missionHud.targetColor,
     });
+    const hudClock = this.worldState.getClock();
     this.hud.update(dt, {
       playerPos: this.player.pos,
       playerYaw: this.player.yaw,
@@ -1599,6 +1937,12 @@ export class Game {
       weather: this.weather.snapshot(),
       interactPrompt,
       consumePrompt,
+      bagCount: this.inventory.getTotalCount(),
+      speedBoostLeft: this.itemSpeedBoostTimer,
+      memorialTributeVisible: nearMemorial,
+      manifestPhase: hudClock.manifestPhase,
+      manifestCountdownSec: hudClock.manifestCountdownSec,
+      manifestIndoors: indoors,
       vehiclePrompt: this.player.vehicle
         ? `${this.player.vehicle.name} aracından in`
         : nearV
@@ -1610,6 +1954,7 @@ export class Game {
               : null,
       npcs: this.authorities,
       vehicles: this.vehicles,
+      remotePlayers,
       time: this.elapsed,
     });
 
@@ -1693,9 +2038,12 @@ export class Game {
     const c6g = this.classroom6G.getNearestChatNpc(playerPos, bestDist);
     if (c6g) consider(c6g.dist, c6g.id, c6g.name, c6g.color, c6g.getPos);
 
-    // 5. 8/N Students (26 students)
+    // 5. 8/N Students (26 students) & Distributed 78 Campus Faculty Teachers
     const c8n = this.classroom8N.getNearestChatNpc(playerPos, bestDist);
     if (c8n) consider(c8n.dist, c8n.id, c8n.name, c8n.color, c8n.getPos);
+
+    const fac = this.schoolFaculty.getNearestChatNpc(playerPos, bestDist);
+    if (fac) consider(fac.dist, fac.id, fac.name, fac.color, fac.getPos);
 
     // 6. Kardeş Payı Market Duo (Zümra & Nisa)
     const dMarket = Math.hypot(playerPos.x - this.marketDuo.center.x, playerPos.z - this.marketDuo.center.z);
@@ -1712,6 +2060,10 @@ export class Game {
     const emerg = this.emergency.getNearestChatNpc(playerPos, bestDist);
     if (emerg) consider(emerg.dist, emerg.id, emerg.name, emerg.color, emerg.getPos);
 
+    // 9. Manifest Music Group (Mina, Esin, Lidya, Hilal, Sueda, Zeynep)
+    const man = this.manifestGroup.getNearestChatNpc(playerPos, bestDist);
+    if (man) consider(man.dist, man.id, man.name, man.color, man.getPos);
+
     return best;
   }
 
@@ -1722,6 +2074,8 @@ export class Game {
       this.kantinMenu.open ||
       this.komageneMenu.open ||
       this.pideMenu.open ||
+      this.marketMenu.open ||
+      this.bagModal.open ||
       this.elevatorModal.open ||
       this.npcChatModal.open ||
       this.fullMap.open ||
@@ -1747,6 +2101,7 @@ export class Game {
 
   dispose(): void {
     cancelAnimationFrame(this.rafId);
+    this.save.flushCloud();
     this.worldState.dispose();
     this.multiplayer.dispose();
     this.modMenu.dispose();

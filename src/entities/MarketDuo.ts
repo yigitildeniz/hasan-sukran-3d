@@ -16,20 +16,20 @@ export interface MarketDuoCallbacks {
 
 const DIALOGUES: DialoguePair[] = [
   {
-    zumra: 'Bir kase daha mı alsam? Bu daha 4. noodle’ım!',
-    nisa: 'Zümra yeter! Enes Batur yeni video atmış mıdır acaba...',
+    zumra: 'Yeni sarı squishy butter yaptım, o kadar yumuşak ki sıkmalara doyamıyorum! 🧈',
+    nisa: 'Zümra elindeki squishy butter çok tatlı! Enes Batur yeni video atmış mıdır acaba...',
   },
   {
-    zumra: 'Çatalım hiç durmuyor, sıcak noodle çok iyi gidiyor!',
+    zumra: 'Kardeş Payı’nın önünde squishy butter koleksiyonumu dizdim, sen de dene!',
     nisa: 'Enes Batur bu tişörtümü görse kesin çok beğenirdi!',
   },
   {
-    zumra: 'Konuşma noodle soğuyor, 5. kaseye geçiyorum!',
+    zumra: 'Tereyağı gibi yumuşacık squishy butter stresi anında alıyor, bayılıyorum! ✨',
     nisa: 'Az önceki fotoğrafı hâlâ inanamadan izliyorum!',
   },
   {
-    zumra: 'Kardeş Payı Market’in bütün noodle stoğu benim!',
-    nisa: 'Enes Batur’a abone oldun mu? Ben tüm videolarını izledim!',
+    zumra: 'Sarı squishy butter tarifimi istersen teneffüste 6-G’de anlatırım!',
+    nisa: 'Enes Batur okula gelince hemen yanına koşuyorum, kaçırmam!',
   },
 ];
 
@@ -179,13 +179,14 @@ export class MarketDuo {
 
     this.animTime += dt;
 
-    // 1) Zümra's non-stop delta-based noodle-eating loop
-    this.zumraEatPhase += dt * 3.3;
+    // 1) Zümra's gentle Squishy Butter play animation (no noodle eating!)
+    this.zumraEatPhase += dt * 2.6;
     const cycle = (Math.sin(this.zumraEatPhase) + 1) * 0.5;
-    this.zumraRightArm.rotation.x = 0.55 + cycle * 0.85;
-    this.zumraRightArm.rotation.z = -0.18 - cycle * 0.2;
-    this.zumraHead.rotation.x = 0.14 - cycle * 0.12 + Math.sin(this.zumraEatPhase * 3) * 0.035;
-    this.zumraNoodleStrand.scale.y = 0.55 + cycle * 0.85;
+    this.zumraRightArm.rotation.x = 0.72 + cycle * 0.14;
+    this.zumraRightArm.rotation.z = -0.18 - cycle * 0.08;
+    this.zumraHead.rotation.x = 0.06 + Math.sin(this.zumraEatPhase * 0.8) * 0.04;
+    // Soft butter squishy bounce!
+    this.zumraNoodleStrand.scale.set(1 + cycle * 0.16, 1 - cycle * 0.18, 1 + cycle * 0.12);
 
     // 2) Trigger one-time Enes Batur cameo when player first approaches Nisa
     if (this.enesPhase === 'idle' && dist <= 5.6) {
@@ -235,7 +236,7 @@ export class MarketDuo {
         this.enesTimer = 0;
         this.nisaThoughtSprite.visible = false;
         this.setBubbleText(this.nisaBubble, 'Nisa', 'Aha inanamıyorum!! ENES BATUR!!', '#e11d48');
-        this.setBubbleText(this.zumraBubble, 'Zümra', 'Nisa dur noodle’ım dökülecek!!', '#ff8f5c');
+        this.setBubbleText(this.zumraBubble, 'Zümra', 'Nisa dur elimdeki squishy butter düşecek!! 🧈', '#ff8f5c');
         this.setBubbleText(this.enesBubble, 'Enes Batur', 'Selam! Gelin bir fotoğraf çekinelim 😄', '#38bdf8');
         this.nisaBubble.visible = true;
         this.zumraBubble.visible = true;
@@ -397,48 +398,36 @@ export class MarketDuo {
     chest.position.y = 0.34;
     torso.add(chest);
 
-    // Left arm holding the hot noodle cup
+    // Left arm cradling a cute yellow Squishy Butter prop (no noodle cup!)
     const leftArm = new THREE.Group();
     leftArm.position.set(-0.21, 0.52, 0);
-    leftArm.rotation.set(0.95, 0.18, 0.2);
+    leftArm.rotation.set(0.85, 0.16, 0.18);
     const lSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.44, 4, 8), topMat);
     lSleeve.position.y = -0.24;
     const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), skin);
     lHand.position.y = -0.48;
-    const cup = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.105, 0.075, 0.18, 10),
-      new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.4 }),
+    const butterPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.03, 0.14),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35 }),
     );
-    cup.position.set(0.04, -0.52, -0.04);
-    cup.rotation.x = -0.95;
-    const noodleTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10),
-      new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.7 }),
-    );
-    noodleTop.position.set(0.04, -0.44, -0.1);
-    noodleTop.rotation.x = -0.95;
-    leftArm.add(lSleeve, lHand, cup, noodleTop);
+    butterPlate.position.set(0.05, -0.5, -0.05);
+    butterPlate.rotation.x = -0.85;
+    leftArm.add(lSleeve, lHand, butterPlate);
     torso.add(leftArm);
 
-    // Right arm holding fork + curly yellow noodle strand (animated in update())
+    // Right arm gently squishing the yellow Squishy Butter cube!
     const rightArm = new THREE.Group();
     rightArm.position.set(0.21, 0.52, 0);
     const rSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.44, 4, 8), topMat);
     rSleeve.position.y = -0.24;
     const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), skin);
     rHand.position.y = -0.48;
-    const fork = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.01, 0.01, 0.24, 6),
-      new THREE.MeshStandardMaterial({ color: '#d8dee4', metalness: 0.8, roughness: 0.25 }),
-    );
-    fork.position.set(-0.04, -0.54, -0.08);
-    fork.rotation.x = Math.PI / 2;
     const strand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.014, 0.16, 6),
-      new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.6 }),
+      new THREE.BoxGeometry(0.13, 0.085, 0.095),
+      new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.42 }),
     );
-    strand.position.set(-0.04, -0.59, -0.17);
-    rightArm.add(rSleeve, rHand, fork, strand);
+    strand.position.set(-0.08, -0.5, -0.08);
+    rightArm.add(rSleeve, rHand, strand);
     torso.add(rightArm);
 
     // Head: slim face, vivid green eyes, cute freckles, long light-blonde hair
@@ -487,7 +476,7 @@ export class MarketDuo {
     head.add(hairTop, hairBack, lockL, lockR);
 
     const tag = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: nameTagTexture('Zümra', 'Sürekli Noodle Yiyor 🍜', '#ff8f5c'), transparent: true, depthTest: false }),
+      new THREE.SpriteMaterial({ map: nameTagTexture('Zümra', 'Squishy Butter Sever 🧈', '#ff8f5c'), transparent: true, depthTest: false }),
     );
     tag.scale.set(1.55, 0.38, 1);
     tag.position.set(0, 1.54, 0);

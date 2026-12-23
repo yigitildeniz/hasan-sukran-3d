@@ -8,6 +8,9 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export interface SchoolSpots {
   gate: THREE.Vector3;
+  eylulSpot: THREE.Vector3;
+  serapMemorial: THREE.Vector3;
+  setMemorialFlowers: (count: number) => void;
   entrance: THREE.Vector3;
   lobby: THREE.Vector3;
   desk6G: THREE.Vector3;
@@ -99,8 +102,10 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     { collide: false },
     worldUVBox(W, GF_TOP - 3.0, 3.0, 1.8, 1.8),
   );
-  // East end of Wing A opens directly into the indoor Kantin (z: -20.85..-17.0 is a clean framed archway!)
-  wall(A.x1 - W, A.x1, A.z0 + W, -20.85, -1);
+  // East end of Wing A opens directly into:
+  // - Öğretmenler Odası extension (z: -29.7..-21.15, seamlessly merged into x: 8..34!)
+  // - Indoor Kantin archway (z: -20.85..-17.0)
+  wall(A.x1 - W, A.x1, -21.15, -20.85, -1);
   wall(A.x1 - W, A.x1, -17.0, A.z1 - W, -1);
   boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, FLOOR, 2.94, -20.94, -20.84, M.wood, { collide: false });
   boxMM(ctx, A.x1 - W - 0.04, A.x1 + W + 0.04, FLOOR, 2.94, -17.02, -16.92, M.wood, { collide: false });
@@ -169,13 +174,18 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   };
   for (let x = -36; x < 19; x += 6) panel(x, -18.6);
   for (const r of rooms) for (const dz of [-27.5, -24]) { panel(r.x0 + 4, dz); panel(r.x0 + 8, dz); }
+  for (const lx of [23, 27, 31]) for (const lz of [-27.5, -24]) panel(lx, lz);
   const corridorLight = new THREE.PointLight(0xfff4e0, 14, 34, 1.4);
   corridorLight.position.set(-10, 3.6, -18.6);
   const classLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
   classLight.position.set(2, 3.6, -25.5);
   const class8NLight = new THREE.PointLight(0xfff4e0, 10, 16, 1.4);
   class8NLight.position.set(-34, 3.6, -25.5);
-  ctx.root.add(corridorLight, classLight, class8NLight);
+  const trLightA = new THREE.PointLight(0xfff4e0, 12, 22, 1.4);
+  trLightA.position.set(15, 3.6, -25.5);
+  const trLightB = new THREE.PointLight(0xfff4e0, 12, 22, 1.4);
+  trLightB.position.set(27, 3.6, -25.5);
+  ctx.root.add(corridorLight, classLight, class8NLight, trLightA, trLightB);
 
   // lockers + notice board along the corridor
   for (let x = -38; x < -15; x += 1.0) {
@@ -197,6 +207,70 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   );
   board.position.set(15.2, 2.38, CZ + 0.19);
   ctx.root.add(board);
+
+  // Corridor architectural polish: dark baseboards (süpürgelik), school bulletin boards, wall clocks,
+  // fire extinguishers & trash bins — built with shared geometries/materials for rock-solid mobile FPS!
+  {
+    const baseMat = M.metalDark;
+    // Slim dark baseboards along corridor north & south walls
+    boxMM(ctx, A.x0 + W, doorA.x0, FLOOR, FLOOR + 0.12, A.z1 - W - 0.03, A.z1 - W + 0.01, baseMat, { collide: false, cast: false });
+    boxMM(ctx, doorA.x1, A.x1 - W, FLOOR, FLOOR + 0.12, A.z1 - W - 0.03, A.z1 - W + 0.01, baseMat, { collide: false, cast: false });
+    boxMM(ctx, A.x0 + W, A.x1 - W, FLOOR, FLOOR + 0.12, CZ + 0.15, CZ + 0.185, baseMat, { collide: false, cast: false });
+
+    // Shared geometries for corridor wall clocks, fire extinguishers & trash bins
+    const clkGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.05, 16);
+    const clkMat = new THREE.MeshStandardMaterial({
+      map: signTexture(['10:15'], { w: 200, h: 200, bg: '#f8f5ef', fg: '#1e2430', border: '#2f3b4c' }),
+    });
+    for (const cx of [-21.8, 1.8]) {
+      const clk = new THREE.Mesh(clkGeo, clkMat);
+      clk.rotation.x = Math.PI / 2;
+      clk.position.set(cx, 3.05, CZ + 0.19);
+      ctx.root.add(clk);
+    }
+
+    // Secondary school bulletin board (west corridor)
+    boxMM(ctx, -23.72, -20.28, 1.65, 3.0, CZ + 0.15, CZ + 0.18, M.wood, { collide: false, cast: false });
+    const infoBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.25, 1.22),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(
+          ['ATAKENT • OKUL PANOSU', 'Kitap Okuma Haftası', 'Satranç & Akıl Oyunları Kulübü'],
+          { w: 720, h: 280, bg: '#f1e9d8', fg: '#1f2d45', border: '#5c4028' },
+        ),
+        roughness: 0.8,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    infoBoard.position.set(-22.0, 2.32, CZ + 0.19);
+    ctx.root.add(infoBoard);
+
+    // 3 Fire Extinguishers (shared cylinder + nozzle geometry)
+    const extBodyGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.56, 10);
+    const extTopGeo = new THREE.CylinderGeometry(0.035, 0.055, 0.12, 8);
+    const extBodyMat = M.red;
+    for (const ex of [-27.8, 7.6, 19.35]) {
+      const body = new THREE.Mesh(extBodyGeo, extBodyMat);
+      body.position.set(ex, FLOOR + 0.28, A.z1 - W - 0.18);
+      const top = new THREE.Mesh(extTopGeo, M.metalDark);
+      top.position.set(ex, FLOOR + 0.62, A.z1 - W - 0.18);
+      ctx.root.add(body, top);
+    }
+
+    // 3 Corridor Trash Bins (shared geometry)
+    const binGeo = new THREE.CylinderGeometry(0.18, 0.15, 0.52, 10);
+    const rimGeo = new THREE.TorusGeometry(0.18, 0.025, 6, 14);
+    for (const bx of [-15.2, -3.4, 17.9]) {
+      const bin = new THREE.Mesh(binGeo, M.metal);
+      bin.position.set(bx, FLOOR + 0.26, A.z1 - W - 0.28);
+      const rim = new THREE.Mesh(rimGeo, M.metalDark);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(bx, FLOOR + 0.52, A.z1 - W - 0.28);
+      ctx.root.add(bin, rim);
+    }
+  }
 
   // Mirror in the corridor (you can see your streetwear outfit here)
   const mirror = new Reflector(new THREE.PlaneGeometry(2.6, 1.9), {
@@ -296,36 +370,442 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   portrait8N.position.set(n8.x0 + 6, 3.4, A.z0 + W + 0.02);
   ctx.root.add(portrait8N);
   boxMM(ctx, n8.x0 + 9.2, n8.x0 + 11.0, FLOOR, FLOOR + 0.78, -29.0, -28.3, M.wood);
-  // principal office furniture
-  const po = rooms[2];
-  boxMM(ctx, po.x0 + 4, po.x0 + 8, FLOOR, FLOOR + 0.8, -27.6, -26.6, M.wood);
-  boxMM(ctx, po.x0 + 1, po.x0 + 4, FLOOR, FLOOR + 0.8, -23.4, -22.4, M.chairBlue);
-  const pp = portrait.clone();
-  pp.position.set(po.x0 + 6, 2.6, A.z0 + W + 0.02);
-  ctx.root.add(pp);
-  // teachers' room conference table, 11 chairs, tea samovar & warm cabinet
-  const tr = rooms[4];
-  boxMM(ctx, tr.x0 + 2, tr.x0 + 10, FLOOR, FLOOR + 0.78, -26.5, -24.5, M.woodLight);
-  // Samovar & tea cups on teachers' table
-  const samovar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.44, 12), M.metal);
-  samovar.position.set(tr.x0 + 6, FLOOR + 1.0, -25.5);
-  ctx.root.add(samovar);
-  // 11 lounge chairs matching TEACHER_LOUNGE_SEATS in Classroom6G.ts
-  const trSeatGeo = new THREE.BoxGeometry(0.46, 0.05, 0.44);
-  for (const cx of [10.8, 12.4, 14.0, 15.6, 17.2]) {
-    for (const cz of [-27.2, -23.8]) {
-      const ch = new THREE.Mesh(trSeatGeo, M.chairBlue);
-      ch.position.set(cx, FLOOR + 0.44, cz);
-      ctx.root.add(ch);
-    }
-  }
-  const eastChair = new THREE.Mesh(trSeatGeo, M.chairBlue);
-  eastChair.position.set(18.6, FLOOR + 0.44, -25.5);
-  ctx.root.add(eastChair);
+  // ---------------------------------------------------------------- Modern Makam Odası — Müdür Odası (rooms[2]: x -16..-4, z -30..-21)
+  {
+    const po = rooms[2];
+    const pCx = (po.x0 + po.x1) / 2; // -10.0
+    const pMinX = po.x0 + 0.16; // -15.84
+    const pMaxX = po.x1 - 0.16; // -4.16
+    const pMinZ = A.z0 + W + 0.01; // -29.69
+    const pMaxZ = CZ - 0.16; // -21.16
 
-  // ---------------------------------------------------------------- Akıl Oyunları Sınıfı (rooms[1]: x -28..-16)
+    // Shared materials (FPS-friendly, zero redundant texture/shader clones)
+    const walnutTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#4a2e1b';
+      g.fillRect(0, 0, 256, 256);
+      const planks = 8;
+      const ph = 256 / planks;
+      for (let i = 0; i < planks; i++) {
+        const shade = (i % 3) * 8 - 8;
+        g.fillStyle = `rgb(${78 + shade}, ${49 + Math.round(shade * 0.6)}, ${30 + Math.round(shade * 0.4)})`;
+        g.fillRect(0, i * ph + 1, 256, ph - 2);
+        g.fillStyle = 'rgba(28,16,8,0.45)';
+        g.fillRect(0, i * ph, 256, 1.5);
+        // Subtle staggered vertical board joints
+        const jx = ((i * 83) % 220) + 18;
+        g.fillRect(jx, i * ph, 1.5, ph);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(5, 4);
+      return t;
+    })();
+    const poParquet = new THREE.MeshStandardMaterial({ map: walnutTex, roughness: 0.42, metalness: 0.04 });
+    const poWalnut = new THREE.MeshStandardMaterial({ color: '#4c301d', roughness: 0.48, metalness: 0.06 });
+    const poWalnutDark = new THREE.MeshStandardMaterial({ color: '#2e1d12', roughness: 0.44, metalness: 0.08 });
+    const poCharcoal = new THREE.MeshStandardMaterial({ color: '#1f2329', roughness: 0.55, metalness: 0.2 });
+    const poLeather = new THREE.MeshStandardMaterial({ color: '#1b1817', roughness: 0.36, metalness: 0.08 });
+    const poBrass = new THREE.MeshStandardMaterial({ color: '#d4af37', roughness: 0.28, metalness: 0.78 });
+    const poCream = new THREE.MeshStandardMaterial({ color: '#f3eee4', roughness: 0.85 });
+    const poLampGlow = new THREE.MeshStandardMaterial({ color: '#fff6dc', emissive: '#ffdf9e', emissiveIntensity: 1.55, roughness: 0.3 });
+    const poLeafMat = new THREE.MeshStandardMaterial({ color: '#2d6a3e', roughness: 0.72 });
+    const poPotMat = new THREE.MeshStandardMaterial({ color: '#2b2d30', roughness: 0.6 });
+
+    // 1) Dark Walnut Parquet Floor (polygonOffset cleanly above corridor tile)
+    const parquetFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(pMaxX - pMinX, pMaxZ - pMinZ),
+      new THREE.MeshStandardMaterial({
+        map: walnutTex,
+        roughness: 0.42,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    parquetFloor.rotation.x = -Math.PI / 2;
+    parquetFloor.position.set(pCx, FLOOR + 0.014, (pMinZ + pMaxZ) / 2);
+    parquetFloor.receiveShadow = true;
+    ctx.root.add(parquetFloor);
+    void poParquet;
+
+    // Elegant Makam Rug under desk & guest seating area
+    const rugTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 384;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#4e1d23';
+      g.fillRect(0, 0, 512, 384);
+      g.strokeStyle = '#c8a34d';
+      g.lineWidth = 14;
+      g.strokeRect(20, 20, 472, 344);
+      g.strokeStyle = '#1e2c45';
+      g.lineWidth = 10;
+      g.strokeRect(42, 42, 428, 300);
+      g.strokeStyle = 'rgba(200,163,77,0.45)';
+      g.lineWidth = 3;
+      g.strokeRect(58, 58, 396, 268);
+      // Subtle central medallion
+      g.fillStyle = '#1e2c45';
+      g.beginPath();
+      g.ellipse(256, 192, 74, 48, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#c8a34d';
+      g.lineWidth = 4;
+      g.stroke();
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const rugMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, 5.4),
+      new THREE.MeshStandardMaterial({
+        map: rugTex,
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      }),
+    );
+    rugMesh.rotation.x = -Math.PI / 2;
+    rugMesh.position.set(-9.4, FLOOR + 0.022, -25.1);
+    rugMesh.receiveShadow = true;
+    ctx.root.add(rugMesh);
+
+    // 2) Cream interior wall linings + slatted dark wood accent wall behind desk
+    const wallLineGeo = new THREE.BoxGeometry(0.03, GF_TOP - FLOOR, pMaxZ - pMinZ);
+    const westCream = new THREE.Mesh(wallLineGeo, poCream);
+    westCream.position.set(pMinX + 0.015, (FLOOR + GF_TOP) / 2, (pMinZ + pMaxZ) / 2);
+    const eastCream = new THREE.Mesh(wallLineGeo, poCream);
+    eastCream.position.set(pMaxX - 0.015, (FLOOR + GF_TOP) / 2, (pMinZ + pMaxZ) / 2);
+    ctx.root.add(westCream, eastCream);
+
+    // Back wall (z = -29.69): full cream base + central slatted wood lambri backdrop
+    boxMM(ctx, pMinX, pMaxX, FLOOR, GF_TOP, pMinZ, pMinZ + 0.03, poCream, { collide: false, cast: false });
+    boxMM(ctx, -13.2, -6.4, FLOOR, GF_TOP - 0.06, pMinZ + 0.03, pMinZ + 0.08, poWalnutDark, { collide: false, cast: false });
+    // Vertical wood slats (InstancedMesh: 1 draw call for all 30 slats!)
+    const slatGeo = new THREE.BoxGeometry(0.09, GF_TOP - FLOOR - 0.14, 0.045);
+    const slatPts: THREE.Vector3[] = [];
+    for (let sx = -13.02; sx <= -6.58; sx += 0.22) {
+      slatPts.push(V(sx, (FLOOR + GF_TOP - 0.06) / 2, pMinZ + 0.1));
+    }
+    buildInst(slatGeo, poWalnut, slatPts, (p, out) => out.copy(p));
+    // Subtle top & bottom brass trim strips framing the wood accent panel
+    boxMM(ctx, -13.2, -6.4, FLOOR + 0.02, FLOOR + 0.06, pMinZ + 0.08, pMinZ + 0.11, poBrass, { collide: false, cast: false });
+    boxMM(ctx, -13.2, -6.4, GF_TOP - 0.1, GF_TOP - 0.06, pMinZ + 0.08, pMinZ + 0.11, poBrass, { collide: false, cast: false });
+
+    // 3) Ceiling Recessed Spotlights, Linear Strips & Modern Brass Ring Chandelier
+    const spotGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12);
+    for (const sx of [-13.6, -10.8, -8.2, -5.8]) {
+      for (const sz of [-28.2, -23.0]) {
+        const sp = new THREE.Mesh(spotGeo, poLampGlow);
+        sp.position.set(sx, GF_TOP - 0.03, sz);
+        ctx.root.add(sp);
+      }
+    }
+    // Linear warm LED wash above slatted back wall
+    boxMM(ctx, -12.8, -6.8, GF_TOP - 0.06, GF_TOP - 0.02, pMinZ + 0.28, pMinZ + 0.36, poLampGlow, { collide: false, cast: false });
+    // Modern minimalist chandelier (rod + brass ring + 4 glowing frosted globes)
+    const chX = -9.6, chZ = -25.1;
+    const chRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.56, 8), poBrass);
+    chRod.position.set(chX, GF_TOP - 0.28, chZ);
+    const chRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.03, 8, 28), poBrass);
+    chRing.rotation.x = Math.PI / 2;
+    chRing.position.set(chX, GF_TOP - 0.56, chZ);
+    ctx.root.add(chRod, chRing);
+    const bulbGeo = new THREE.SphereGeometry(0.085, 10, 8);
+    for (let i = 0; i < 4; i++) {
+      const ba = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const b = new THREE.Mesh(bulbGeo, poLampGlow);
+      b.position.set(chX + Math.cos(ba) * 0.68, GF_TOP - 0.56, chZ + Math.sin(ba) * 0.68);
+      ctx.root.add(b);
+    }
+    const officeWarmLight = new THREE.PointLight(0xffe9c2, 18, 20, 1.3);
+    officeWarmLight.position.set(chX, 3.25, chZ);
+    const deskWarmLight = new THREE.PointLight(0xffdfb0, 7, 9, 1.5);
+    deskWarmLight.position.set(-10.8, 1.7, -27.0);
+    ctx.root.add(officeWarmLight, deskWarmLight);
+
+    // 4) Back Wall: Gold-framed Atatürk Portrait, Turkish Flag & School/MEB Banner
+    const pp = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.18, 1.46),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['ATATÜRK', '1881 – 1938'], { w: 320, h: 400, bg: '#2f271e', fg: '#f4e6c1', border: '#d4af37' }),
+        roughness: 0.45,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    pp.position.set(-9.8, 2.58, pMinZ + 0.145);
+    ctx.root.add(pp);
+    // Crisp dark wood outer frame around portrait
+    boxMM(ctx, -10.45, -9.15, 1.79, 3.37, pMinZ + 0.11, pMinZ + 0.138, poBrass, { collide: false, cast: false });
+
+    const buildStandingFlag = (fx: number, tex: THREE.Texture) => {
+      const fz = pMinZ + 0.62;
+      const baseD = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.08, 14), poBrass);
+      baseD.position.set(fx, FLOOR + 0.04, fz);
+      const poleD = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 2.45, 10), poBrass);
+      poleD.position.set(fx, FLOOR + 1.26, fz);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), poBrass);
+      finial.position.set(fx, FLOOR + 2.52, fz);
+      const cloth = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.86, 1.28),
+        new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.72 }),
+      );
+      cloth.position.set(fx + 0.05, FLOOR + 1.78, fz + 0.22);
+      cloth.rotation.y = Math.PI / 2 - 0.18;
+      cloth.rotation.z = -0.14;
+      ctx.root.add(baseD, poleD, finial, cloth);
+    };
+    buildStandingFlag(-12.2, flagTexture());
+    buildStandingFlag(
+      -7.4,
+      signTexture(['T.C. MEB', 'HASAN ŞÜKRAN', 'SARUHAN O.O.'], {
+        w: 360, h: 540, bg: '#162d59', fg: '#ffd166', border: '#d4af37',
+      }),
+    );
+
+    // 5) L-Shaped Modern Executive Desk & High-Back Leather Chair
+    // Main desk body (facing south toward visitors)
+    boxMM(ctx, -11.35, -8.25, FLOOR, FLOOR + 0.74, -27.45, -26.62, poCharcoal);
+    boxMM(ctx, -11.42, -8.18, FLOOR + 0.74, FLOOR + 0.79, -27.52, -26.55, poWalnut, { collide: false });
+    // Brass accent line along front modesty panel
+    boxMM(ctx, -11.2, -8.4, FLOOR + 0.56, FLOOR + 0.6, -26.615, -26.595, poBrass, { collide: false, cast: false });
+    // L-wing side return (east side of desk)
+    boxMM(ctx, -8.92, -8.2, FLOOR, FLOOR + 0.72, -28.65, -27.45, poCharcoal);
+    boxMM(ctx, -8.98, -8.14, FLOOR + 0.72, FLOOR + 0.77, -28.7, -27.45, poWalnut, { collide: false });
+
+    // Desk accessories: leather blotter (sümen), monitor, keyboard, brass desk lamp, pen holder, stacked files & nameplate!
+    const deskY = FLOOR + 0.79;
+    // Sümen takımı (leather desk pad)
+    boxMM(ctx, -10.35, -9.25, deskY, deskY + 0.015, -27.25, -26.78, poLeather, { collide: false, cast: false });
+    // Computer monitor + stand on L-corner
+    boxMM(ctx, -9.05, -8.65, deskY, deskY + 0.03, -27.38, -27.18, poCharcoal, { collide: false, cast: false });
+    boxMM(ctx, -8.88, -8.82, deskY + 0.03, deskY + 0.22, -27.3, -27.24, poCharcoal, { collide: false, cast: false });
+    const poScreen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.36, 0.03),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#1d4ed8', emissiveIntensity: 0.45, roughness: 0.22 }),
+    );
+    poScreen.position.set(-8.85, deskY + 0.36, -27.26);
+    poScreen.rotation.y = -0.35;
+    ctx.root.add(poScreen);
+    // Brass executive desk lamp (west side)
+    const dlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.03, 12), poBrass);
+    dlBase.position.set(-11.0, deskY + 0.015, -27.15);
+    const dlStem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.36, 8), poBrass);
+    dlStem.position.set(-11.0, deskY + 0.2, -27.15);
+    const dlShade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.14, 12), poLampGlow);
+    dlShade.position.set(-10.96, deskY + 0.38, -27.12);
+    ctx.root.add(dlBase, dlStem, dlShade);
+    // Pen holder (kalemlik) & stacked document folders
+    const penCup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.11, 10), poBrass);
+    penCup.position.set(-10.62, deskY + 0.055, -27.18);
+    ctx.root.add(penCup);
+    boxMM(ctx, -11.2, -10.75, deskY, deskY + 0.04, -26.95, -26.68, new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.6 }), { collide: false, cast: false });
+    boxMM(ctx, -11.18, -10.77, deskY + 0.04, deskY + 0.08, -26.93, -26.7, new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.6 }), { collide: false, cast: false });
+    // Engraved Principal Nameplate (MÜDÜR - Mehmet Sait Bildirici) facing visitors
+    boxMM(ctx, -10.22, -9.38, deskY, deskY + 0.13, -26.68, -26.61, poBrass, { collide: false, cast: false });
+    const plateMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 0.11),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['MÜDÜR - Mehmet Sait Bildirici'], { w: 640, h: 96, bg: '#1a1510', fg: '#ffd166', border: '#d4af37' }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    plateMesh.position.set(-9.8, deskY + 0.068, -26.605);
+    ctx.root.add(plateMesh);
+
+    // High-back black/dark leather executive chair behind desk
+    const chx = -9.8, chz = -28.08;
+    boxMM(ctx, chx - 0.32, chx + 0.32, FLOOR + 0.44, FLOOR + 0.54, chz - 0.28, chz + 0.28, poLeather);
+    boxMM(ctx, chx - 0.3, chx + 0.3, FLOOR + 0.54, FLOOR + 1.28, chz - 0.32, chz - 0.2, poLeather, { collide: false });
+    boxMM(ctx, chx - 0.36, chx - 0.28, FLOOR + 0.54, FLOOR + 0.72, chz - 0.22, chz + 0.22, poLeather, { collide: false });
+    boxMM(ctx, chx + 0.28, chx + 0.36, FLOOR + 0.54, FLOOR + 0.72, chz - 0.22, chz + 0.22, poLeather, { collide: false });
+    const chBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.44, 8), poBrass);
+    chBase.position.set(chx, FLOOR + 0.22, chz);
+    const chLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.05, 10), poCharcoal);
+    chLegs.position.set(chx, FLOOR + 0.05, chz);
+    ctx.root.add(chBase, chLegs);
+
+    // 6) Glass/Wood Bookcase along East Wall (with binders, books & gold trophies!)
+    boxMM(ctx, -4.86, -4.2, FLOOR, FLOOR + 2.35, -28.9, -24.5, poWalnutDark);
+    const bookGeo = new THREE.BoxGeometry(0.18, 0.28, 0.075);
+    const bookMats = ['#1d4ed8', '#991b1b', '#14532d', '#b45309', '#374151', '#4c1d95'].map(
+      (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 }),
+    );
+    for (let sRow = 0; sRow < 4; sRow++) {
+      const sy = FLOOR + 0.46 + sRow * 0.48;
+      boxMM(ctx, -4.82, -4.22, sy - 0.03, sy, -28.85, -24.55, poWalnut, { collide: false, cast: false });
+      for (let bi = 0; bi < 10; bi++) {
+        const bm = new THREE.Mesh(bookGeo, bookMats[(bi + sRow * 2) % bookMats.length]);
+        bm.position.set(-4.62, sy + 0.14, -28.6 + bi * 0.24 + (sRow % 2) * 0.05);
+        ctx.root.add(bm);
+      }
+      // Gold trophy cups on middle/upper shelves
+      if (sRow >= 1) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.04, 0.22, 10), poBrass);
+        cup.position.set(-4.6, sy + 0.14, -25.1 - sRow * 0.32);
+        const cupBase = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), poCharcoal);
+        cupBase.position.set(-4.6, sy + 0.03, -25.1 - sRow * 0.32);
+        ctx.root.add(cup, cupBase);
+      }
+    }
+    // Glass sliding doors on lower half of bookcase
+    boxMM(ctx, -4.88, -4.86, FLOOR + 0.1, FLOOR + 1.42, -28.8, -24.6, M.glass, { collide: false, cast: false });
+
+    // 7) Dark Leather Guest Seating Group (2-seater sofa + 2 armchairs + glass/wood coffee table)
+    const addArmchair = (ax: number, az: number, rotY: number) => {
+      const g = new THREE.Group();
+      g.position.set(ax, FLOOR, az);
+      g.rotation.y = rotY;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.7), poLeather);
+      seat.position.y = 0.24;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.16), poLeather);
+      back.position.set(0, 0.58, -0.28);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.7), poLeather);
+      armL.position.set(-0.36, 0.42, 0);
+      const armR = armL.clone();
+      armR.position.x = 0.36;
+      g.add(seat, back, armL, armR);
+      ctx.root.add(g);
+      ctx.collision.addBox(ax - 0.42, ax + 0.42, FLOOR, FLOOR + 0.78, az - 0.42, az + 0.42);
+    };
+    // 2-seater sofa along east-south side facing west
+    boxMM(ctx, -6.55, -5.85, FLOOR + 0.08, FLOOR + 0.44, -24.55, -22.75, poLeather);
+    boxMM(ctx, -6.01, -5.85, FLOOR + 0.44, FLOOR + 0.92, -24.55, -22.75, poLeather, { collide: false });
+    boxMM(ctx, -6.55, -5.85, FLOOR + 0.44, FLOOR + 0.64, -24.55, -24.41, poLeather, { collide: false });
+    boxMM(ctx, -6.55, -5.85, FLOOR + 0.44, FLOOR + 0.64, -22.89, -22.75, poLeather, { collide: false });
+    // Two matching armchairs facing the coffee table
+    addArmchair(-9.25, -23.65, Math.PI / 2);
+    addArmchair(-7.9, -22.25, Math.PI);
+    // Sleek wood & glass coffee table centered in seating group
+    boxMM(ctx, -8.35, -7.25, FLOOR, FLOOR + 0.42, -24.15, -23.15, poWalnutDark);
+    boxMM(ctx, -8.3, -7.3, FLOOR + 0.42, FLOOR + 0.45, -24.1, -23.2, M.glass, { collide: false, cast: false });
+
+    // 8) Two Large Potted Plants + Wall Clock & School Plaque
+    const addCornerPlant = (px: number, pz: number) => {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.52, 12), poPotMat);
+      pot.position.set(px, FLOOR + 0.26, pz);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.65, 8), poWalnut);
+      stem.position.set(px, FLOOR + 0.78, pz);
+      ctx.root.add(pot, stem);
+      const leafGeo = new THREE.SphereGeometry(0.32, 9, 7);
+      for (let li = 0; li < 4; li++) {
+        const la = (li / 4) * Math.PI * 2;
+        const lf = new THREE.Mesh(leafGeo, poLeafMat);
+        lf.scale.set(0.85, 1.15, 0.85);
+        lf.position.set(px + Math.cos(la) * 0.16, FLOOR + 1.18 + (li % 2) * 0.22, pz + Math.sin(la) * 0.16);
+        ctx.root.add(lf);
+      }
+      ctx.collision.addBox(px - 0.3, px + 0.3, FLOOR, FLOOR + 1.2, pz - 0.3, pz + 0.3);
+    };
+    addCornerPlant(-15.05, -28.85);
+    addCornerPlant(-4.95, -22.05);
+
+    // Wall clock & framed school plaque on west wall (clear of doorway)
+    const clockFace = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.28, 0.05, 20),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['10:15'], { w: 256, h: 256, bg: '#f8f5ef', fg: '#1e2430', border: '#c9a24a' }),
+      }),
+    );
+    clockFace.rotation.z = -Math.PI / 2;
+    clockFace.position.set(pMinX + 0.05, 2.75, -26.2);
+    ctx.root.add(clockFace);
+
+    const schoolPlaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.45, 0.78),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['HASAN ŞÜKRAN SARUHAN', 'ORTAOKULU', 'Etimesgut / Ankara'], {
+          w: 580, h: 312, bg: '#1b263b', fg: '#ffd166', border: '#d4af37',
+        }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    schoolPlaque.rotation.y = Math.PI / 2;
+    schoolPlaque.position.set(pMinX + 0.055, 2.35, -24.2);
+    ctx.root.add(schoolPlaque);
+  }
+  // Enlarged Öğretmenler Odası (x: 8..34, z: -30..-21) — spacious hall for all teachers with 2 long conference banks!
+  // Table A (North): z -28.35..-27.55, seats at z = -28.80 (facing +Z) & z = -27.10 (facing -Z)
+  // Table B (South): z -24.35..-23.55, seats at z = -24.80 (facing +Z) & z = -23.10 (facing -Z, doorway x=9.5..11.3 open!)
+  boxMM(ctx, 9.2, 32.9, FLOOR, FLOOR + 0.78, -28.35, -27.55, M.woodLight);
+  boxMM(ctx, 9.2, 32.9, FLOOR, FLOOR + 0.78, -24.35, -23.55, M.woodLight);
+  // Two tea samovars along the conference tables
+  const samovarGeo = new THREE.CylinderGeometry(0.16, 0.19, 0.44, 12);
+  const samovarA = new THREE.Mesh(samovarGeo, M.metal);
+  samovarA.position.set(16.0, FLOOR + 1.0, -27.95);
+  const samovarB = new THREE.Mesh(samovarGeo, M.metal);
+  samovarB.position.set(26.5, FLOOR + 1.0, -23.95);
+  ctx.root.add(samovarA, samovarB);
+  // 86 instanced chairs matching exact teacher seat coordinates (Classroom6G + SchoolFaculty)
+  const trChairPts: THREE.Vector3[] = [];
+  for (let i = 0; i < 22; i++) {
+    const cx = 9.75 + i * 1.08;
+    trChairPts.push(V(cx, 0, -28.8), V(cx, 0, -27.1), V(cx, 0, -24.8));
+    if (i >= 2) trChairPts.push(V(cx, 0, -23.1)); // keep doorway lane clear at x=9.5..11.3
+  }
+  const trBackPtsNorth: THREE.Vector3[] = [];
+  const trBackPtsSouth: THREE.Vector3[] = [];
+  for (let i = 0; i < 22; i++) {
+    const cx = 9.75 + i * 1.08;
+    trBackPtsNorth.push(V(cx, 0, -28.98), V(cx, 0, -24.98));
+    trBackPtsSouth.push(V(cx, 0, -26.92));
+    if (i >= 2) trBackPtsSouth.push(V(cx, 0, -22.92));
+  }
+  buildInst(seatGeo, M.chairBlue, trChairPts, (p, out) => out.set(p.x, FLOOR + 0.44, p.z));
+  buildInst(backGeo, M.chairBlue, [...trBackPtsNorth, ...trBackPtsSouth], (p, out) => out.set(p.x, FLOOR + 0.66, p.z));
+  buildInst(legGeo, M.metalDark, trChairPts, (p, out) => out.set(p.x, FLOOR + 0.21, p.z));
+  // Subtle sign inside east wing of Öğretmenler Odası
+  const trWallSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.0, 0.52),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['ÖĞRETMENLER ODASI'], { w: 640, h: 112, bg: '#1d3a6b', fg: '#ffd166', border: '#c9a24a' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  trWallSign.position.set(21.0, 2.8, A.z0 + W + 0.04);
+  ctx.root.add(trWallSign);
+
+  // ---------------------------------------------------------------- Akıl Oyunları & Bilişim Teknolojileri Lab (rooms[1]: x -28..-16)
   const mg = rooms[1];
   const chessCenter = V(mg.x0 + 6, FLOOR, -25.4); // (-22, 0.6, -25.4)
+  // Bilişim Teknolojileri Lab Computer Bench along west wall (x: -27.4..-26.4, z: -28.6..-23.2)
+  boxMM(ctx, -27.55, -26.55, FLOOR, FLOOR + 0.76, -28.6, -23.2, M.deskTop);
+  const monScreenMat = new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#0284c7', emissiveIntensity: 0.75, roughness: 0.25 });
+  const monGeo = new THREE.BoxGeometry(0.08, 0.36, 0.56);
+  for (let mIdx = 0; mIdx < 4; mIdx++) {
+    const mz = -27.9 + mIdx * 1.3;
+    const mon = new THREE.Mesh(monGeo, monScreenMat);
+    mon.position.set(-27.2, FLOOR + 0.98, mz);
+    ctx.root.add(mon);
+    boxMM(ctx, -27.26, -27.14, FLOOR + 0.76, FLOOR + 0.82, mz - 0.1, mz + 0.1, M.metalDark, { collide: false, cast: false });
+  }
+  const labBanner = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 0.52),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['BİLİŞİM TEKNOLOJİLERİ LAB'], { w: 640, h: 110, bg: '#0f172a', fg: '#38bdf8', border: '#38bdf8' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  labBanner.position.set(-27.66, 2.55, -25.9);
+  labBanner.rotation.y = Math.PI / 2;
+  ctx.root.add(labBanner);
   // Wall banner
   const mgBanner = new THREE.Mesh(
     new THREE.PlaneGeometry(3.8, 1.1),
@@ -394,8 +874,12 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   };
   // Exterior shell for upper floors (collide: false so Kat 2 & Kat 3 interiors are fully walkable!)
   shell(A.x0, A.x1, A.z0, A.z1, GF_TOP, ROOF, M.terracotta, M.ceiling);
-  // Wing B: clean solid brick blocks north & south of the walkable indoor Kantin (z: -21..-10)
-  boxMM(ctx, B.x0, B.x1, 0, GF_TOP, B.z0, -21, ext, {}, worldUVBox(B.x1 - B.x0, GF_TOP, -21 - B.z0, BAY, GF_TOP));
+  // Wing B: north section (z: -30..-21) is now the enlarged Öğretmenler Odası extension!
+  boxMM(ctx, B.x0, B.x1, 0, FLOOR, B.z0, -21, M.stone);
+  groundPlane(ctx, B.x0 - 0.02, B.x1 - W, B.z0 + W, -21, FLOOR + 0.008, M.floorTile, 1.2);
+  wall(B.x0, B.x1, B.z0, B.z0 + W, 5); // north exterior wall
+  wall(B.x1 - W, B.x1, B.z0 + W, -21, 0); // east exterior wall
+  // South section of Wing B stays solid brick
   boxMM(ctx, B.x0, B.x1, 0, GF_TOP, -10, B.z1, ext, {}, worldUVBox(B.x1 - B.x0, GF_TOP, B.z1 - (-10), BAY, GF_TOP));
   shell(B.x0, B.x1, B.z0, B.z1, GF_TOP, ROOF, M.terracotta, M.ceiling);
 
@@ -800,7 +1284,140 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     ctx.root.add(gs);
   }
 
-  // ---------------------------------------------------------------- yard furniture
+  // ---------------------------------------------------------------- Okul Güvenlik Kulübesi (Güvenlik Eylül — Ana Giriş Kapısı Yanı)
+  const eylulSpot = V(-1.6, 0, 23.6);
+  {
+    const gx0 = -0.7, gx1 = 2.1, gz0 = 22.7, gz1 = 25.1;
+    const boothWall = new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 0.65 });
+    const boothTrim = new THREE.MeshStandardMaterial({ color: '#16326b', roughness: 0.45 });
+    boxMM(ctx, gx0, gx1, 0, 0.15, gz0, gz1, M.concrete);
+    boxMM(ctx, gx0 + 0.08, gx1 - 0.08, 0.15, 1.05, gz0 + 0.08, gz1 - 0.08, boothWall);
+    boxMM(ctx, gx0 + 0.12, gx1 - 0.12, 1.05, 2.35, gz0 + 0.12, gz1 - 0.12, M.glass, { cast: false, seeThrough: true });
+    boxMM(ctx, gx0 - 0.12, gx1 + 0.12, 2.35, 2.56, gz0 - 0.12, gz1 + 0.12, boothTrim, { collide: false });
+    const secSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 0.36),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['OKUL GÜVENLİK • EYLÜL'], { w: 520, h: 86, bg: '#16326b', fg: '#ffffff', border: '#38bdf8' }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    secSign.position.set(gx0 - 0.13, 2.16, (gz0 + gz1) / 2);
+    secSign.rotation.y = -Math.PI / 2;
+    ctx.root.add(secSign);
+  }
+
+  // ---------------------------------------------------------------- Arka Bahçe "Serap Güner" Anıtı (Saygı ve Rahmetle)
+  const serapMemorial = V(-6.0, 0, -35.6);
+  const placedBouquets: THREE.Group[] = [];
+  {
+    const mx = -6.0;
+    const mz = -37.1;
+    const creamStone = new THREE.MeshStandardMaterial({ color: '#ebe5d8', roughness: 0.42, metalness: 0.04 });
+    const darkMarble = new THREE.MeshStandardMaterial({ color: '#262b34', roughness: 0.28, metalness: 0.12 });
+    const goldTrim = new THREE.MeshStandardMaterial({ color: '#c9a24a', roughness: 0.32, metalness: 0.72 });
+    const soilMat = new THREE.MeshStandardMaterial({ color: '#5b432c', roughness: 0.95 });
+
+    // Peaceful stone garden path & low stepped marble platform (collide: false on low 0.1m steps so walking up is effortless)
+    groundPlane(ctx, mx - 3.6, mx + 3.6, mz - 1.2, mz + 3.3, 0.018, M.sidewalk, 1.4);
+    boxMM(ctx, mx - 2.3, mx + 2.3, 0, 0.12, mz - 0.95, mz + 1.15, creamStone, { collide: false });
+    boxMM(ctx, mx - 1.65, mx + 1.65, 0.12, 0.26, mz - 0.72, mz + 0.85, creamStone, { collide: false });
+
+    // Offering flower ledge in front of stele + dignified upright marble memorial stele
+    boxMM(ctx, mx - 1.25, mx + 1.25, 0.26, 0.44, mz - 0.45, mz + 0.56, creamStone);
+    boxMM(ctx, mx - 0.98, mx + 0.98, 0.44, 2.32, mz - 0.36, mz + 0.08, darkMarble, { tag: 'serap-memorial' });
+    boxMM(ctx, mx - 1.06, mx + 1.06, 2.32, 2.44, mz - 0.42, mz + 0.14, creamStone, { collide: false });
+    boxMM(ctx, mx - 0.92, mx + 0.92, 0.86, 2.02, mz + 0.08, mz + 0.11, goldTrim, { collide: false });
+
+    // Commemorative engraved plaque facing south (+Z)
+    const serapPlaque = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.72, 1.06),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(
+          ['SERAP GÜNER', 'Hatıra Köşesi', 'Saygı ve Rahmetle...'],
+          { w: 768, h: 472, bg: '#181c24', fg: '#f6ebd2', border: '#d4af37' },
+        ),
+        roughness: 0.36,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    serapPlaque.position.set(mx, 1.44, mz + 0.125);
+    ctx.root.add(serapPlaque);
+
+    // Symmetrical flower beds & two young green saplings (fidan) flanking the memorial
+    const saplingTrunkMat = new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.9 });
+    const saplingLeafMat = new THREE.MeshStandardMaterial({ color: '#2f7d44', roughness: 0.78 });
+    const blossomColors = ['#f43f5e', '#fde047', '#f472b6', '#ffffff', '#c084fc'];
+    const blossomMats = blossomColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+    const blossomGeo = new THREE.SphereGeometry(0.065, 7, 5);
+    const stemGeo = new THREE.CylinderGeometry(0.014, 0.016, 0.18, 5);
+
+    for (const side of [-1, 1] as const) {
+      const fx = mx + side * 1.85;
+      boxMM(ctx, fx - 0.52, fx + 0.52, 0, 0.24, mz - 0.52, mz + 0.52, creamStone);
+      boxMM(ctx, fx - 0.44, fx + 0.44, 0.24, 0.28, mz - 0.44, mz + 0.44, soilMat, { collide: false });
+      // Young sapling (fidan)
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.05, 7), saplingTrunkMat);
+      trunk.position.set(fx, 0.78, mz);
+      trunk.castShadow = true;
+      const crown1 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.15, 9), saplingLeafMat);
+      crown1.position.set(fx, 1.55, mz);
+      crown1.castShadow = true;
+      const crown2 = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.88, 9), saplingLeafMat);
+      crown2.position.set(fx, 2.08, mz);
+      crown2.castShadow = true;
+      ctx.root.add(trunk, crown1, crown2);
+
+      // Planted flowers around sapling base
+      for (let b = 0; b < 6; b++) {
+        const ang = (b / 6) * Math.PI * 2;
+        const bx = fx + Math.cos(ang) * 0.28;
+        const bz = mz + Math.sin(ang) * 0.28;
+        const st = new THREE.Mesh(stemGeo, saplingLeafMat);
+        st.position.set(bx, 0.34, bz);
+        const bl = new THREE.Mesh(blossomGeo, blossomMats[(b + (side > 0 ? 2 : 0)) % blossomMats.length]);
+        bl.position.set(bx, 0.44, bz);
+        ctx.root.add(st, bl);
+      }
+    }
+
+    // Quiet wooden bench beside the memorial garden + warm respectful accent light
+    ctx.props.addBench(mx - 3.3, mz + 1.5, Math.PI / 3);
+    const memorialLight = new THREE.PointLight(0xfff1d6, 9, 14, 1.4);
+    memorialLight.position.set(mx, 2.85, mz + 1.35);
+    ctx.root.add(memorialLight);
+
+    // Pre-allocated visual flower bouquets that appear on the front marble ledge when player leaves flowers!
+    const wrapMat = new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.65 });
+    for (let i = 0; i < 10; i++) {
+      const bq = new THREE.Group();
+      const row = Math.floor(i / 5);
+      const col = i % 5;
+      bq.position.set(mx - 0.84 + col * 0.42, 0.45, mz + 0.24 + row * 0.16);
+      bq.rotation.x = -0.35;
+      bq.rotation.y = (col - 2) * 0.15;
+      const wrap = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 7), wrapMat);
+      wrap.rotation.x = Math.PI;
+      wrap.position.y = 0.06;
+      bq.add(wrap);
+      for (let p = 0; p < 4; p++) {
+        const pa = (p / 4) * Math.PI * 2;
+        const bloom = new THREE.Mesh(blossomGeo, blossomMats[(i + p) % blossomMats.length]);
+        bloom.position.set(Math.cos(pa) * 0.055, 0.19, Math.sin(pa) * 0.055);
+        bq.add(bloom);
+      }
+      bq.visible = false;
+      ctx.root.add(bq);
+      placedBouquets.push(bq);
+    }
+
+    ctx.map.push({ x0: mx - 2.6, z0: mz - 1.1, x1: mx + 2.6, z1: mz + 2.2, color: '#e2d9c8', layer: 4, label: 'ANIT' });
+  }
+
+  // yard furniture
   // concrete football pitch (x: 0..16, z: -4..16 — clear of buildings, walkways, benches & patrols)
   {
     const FP = { x0: 0, x1: 16, z0: -4, z1: 16 };
@@ -1266,15 +1883,23 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     { id: '8n', label: '8/N Sınıfı', minX: -40, maxX: -28, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'office', label: 'Müdür Odası', minX: -16, maxX: -4, minZ: A.z0, maxZ: CZ, restricted: true, school: true },
     { id: 'mind_games', label: 'Akıl Oyunları Sınıfı', minX: -28, maxX: -16, minZ: A.z0, maxZ: CZ, school: true },
-    { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 20, minZ: A.z0, maxZ: CZ, school: true },
+    { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 34, minZ: A.z0, maxZ: CZ, school: true },
     { id: '6g', label: '6-G Sınıfı', minX: -4, maxX: 8, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'kantin', label: 'Okul Kantini', minX: 20, maxX: 34, minZ: -21, maxZ: -10, school: true },
+    { id: 'memorial', label: 'Serap Güner Anıtı • Arka Bahçe', minX: -10.2, maxX: -1.8, minZ: -39.2, maxZ: -33.2, school: true },
     { id: 'corridor', label: 'Koridor', minX: A.x0, maxX: A.x1, minZ: A.z0, maxZ: A.z1, school: true },
     { id: 'school', label: 'Okul Bahçesi', minX: LOT.x0, maxX: LOT.x1, minZ: LOT.z0, maxZ: LOT.z1, school: true },
   );
 
   return {
     gate: V(-8, 0, LOT.z1),
+    eylulSpot,
+    serapMemorial,
+    setMemorialFlowers: (count: number) => {
+      for (let i = 0; i < placedBouquets.length; i++) {
+        placedBouquets[i].visible = i < count;
+      }
+    },
     entrance: V(-10, FLOOR, -15),
     lobby: V(-10, FLOOR, -18.6),
     desk6G: V(-2.4 - 0.28, FLOOR, -23.75 + 0.52), // Yiğit's seat (Cam Kenarı 4. sıra)
@@ -1292,6 +1917,6 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     pages: [V(-22, 0, -35.5), V(39.5, 0, -18), V(-40.5, 0, 21.5)],
     patrolPrincipal: [V(-10, 0, -8.2), V(-26, 0, -7.0), V(-22, 0, 12), V(-8, 0, 21), V(10, 0, 19), V(14, 0, -6)],
     patrolBulent: [V(-36, FLOOR, -18.6), V(-10, FLOOR, -18.6), V(16, FLOOR, -18.6), V(5.6, FLOOR, -18.6), V(5.6, FLOOR, -21.8), V(5.6, FLOOR, -18.6)],
-    patrolRagip: [V(-8, 0, 21), V(38, 0, 21), V(39, 0, 16), V(39, 0, -35), V(-44, 0, -35), V(-44, 0, -9), V(-30, 0, 21)],
+    patrolRagip: [V(-8, 0, 21), V(38, 0, 21), V(39, 0, 16), V(39, 0, -32.5), V(-44, 0, -32.5), V(-44, 0, -9), V(-30, 0, 21)],
   };
 }

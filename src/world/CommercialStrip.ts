@@ -20,7 +20,9 @@ export interface KettleVisuals {
 
 export interface CommercialSpots {
   stationery: StationerySpot[];
+  ablaFatmaSpot: THREE.Vector3;
   manavKasap: THREE.Vector3;
+  marketCounter: THREE.Vector3;
   noodleShelf: THREE.Vector3;
   kettleStation: THREE.Vector3;
   kettleVisuals: KettleVisuals;
@@ -163,22 +165,54 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   };
 
   // =================================================================
-  // SHOP 1 (LEFT, z: -30..-14): AKTAŞ KIRTASİYE — Walkable + Buyable
+  // SHOP 1 (LEFT, z: -30..-14): AKTAŞ KIRTASİYE — Cozy Neighborhood Stationery + Abla Fatma & Cats!
   // =================================================================
   const kDoorZ0 = -23.8;
   const kDoorZ1 = -20.2; // 3.6 m wide clear open entrance!
-  groundPlane(ctx, BX0 + W, BX1 - W, BZ0 + W, -14 - 0.15, 0.03, M.floorTile, 1.2);
+  // Warm light oak / laminate parquet floor texture
+  const oakFloorTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#c89e6c';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 8; i++) {
+      const sh = (i % 3) * 9 - 9;
+      g.fillStyle = `rgb(${202 + sh},${160 + Math.round(sh * 0.7)},${110 + Math.round(sh * 0.5)})`;
+      g.fillRect(0, i * 32 + 1, 256, 30);
+      g.fillStyle = 'rgba(110,72,38,0.32)';
+      g.fillRect(0, i * 32, 256, 1.5);
+      g.fillRect(((i * 79) % 210) + 20, i * 32, 1.5, 32);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(5, 5);
+    return t;
+  })();
+  const kirtasiyeFloorMat = new THREE.MeshStandardMaterial({
+    map: oakFloorTex,
+    roughness: 0.45,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  groundPlane(ctx, BX0 + W, BX1 - W, BZ0 + W, -14 - 0.15, 0.032, kirtasiyeFloorMat, 0);
+  // Warm cream wall baseboards (süpürgelik)
+  boxMM(ctx, BX0 + W, BX1 - W, 0.03, 0.14, BZ0 + W, BZ0 + W + 0.04, M.wood, { collide: false, cast: false });
+  boxMM(ctx, BX0 + W, BX1 - W, 0.03, 0.14, -14.19, -14.15, M.wood, { collide: false, cast: false });
+  boxMM(ctx, BX1 - W - 0.04, BX1 - W, 0.03, 0.14, BZ0 + W, -14.15, M.wood, { collide: false, cast: false });
+
   // Front wall with large display glass windows flanking the open doorway
   buildShopFrontSegment(ctx, BX0, BZ0 + W, kDoorZ0, GF_H, '#1d4d8f');
   buildShopFrontSegment(ctx, BX0, kDoorZ1, -14 - 0.15, GF_H, '#1d4d8f');
-  // Door header above open entrance (collide: false)
   boxMM(ctx, BX0, BX0 + W, 3.1, GF_H, kDoorZ0, kDoorZ1, M.metalDark, { collide: false });
 
   // Aktaş Kırtasiye signboard facing west (-X)
   const kirtasiyeSign = new THREE.Mesh(
     new THREE.PlaneGeometry(15.2, 0.92),
     new THREE.MeshStandardMaterial({
-      map: signTexture(['AKTAŞ KIRTASİYE', 'Defter • Kalem • Fotokopi • Okul Malzemeleri'], {
+      map: signTexture(['AKTAŞ KIRTASİYE', 'Defter • Kalem • Fotokopi • Abla Fatma 🐾'], {
         w: 1200, h: 150, bg: '#153b7a', fg: '#ffffff', border: '#f5c542',
       }),
       emissive: '#0a1c3d',
@@ -189,44 +223,130 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   kirtasiyeSign.rotation.y = -Math.PI / 2;
   ctx.root.add(kirtasiyeSign);
 
-  // Lighting inside Aktaş Kırtasiye
-  const kirtasiyeLight = new THREE.PointLight(0xfff5e4, 15, 22, 1.3);
+  // Warm cozy lighting inside Aktaş Kırtasiye
+  const kirtasiyeLight = new THREE.PointLight(0xffeed4, 15, 22, 1.3);
   kirtasiyeLight.position.set(93.5, 3.6, -22);
   ctx.root.add(kirtasiyeLight);
   for (const lx of [90, 96]) for (const lz of [-26.5, -22, -17.5]) addLightPanel(lx, lz);
 
-  // Interior walls & decorative shelves along back wall
-  boxMM(ctx, 99.8, 101.4, 0, 2.2, -29.2, -14.8, M.woodLight);
-  // Colorful book/notebook spines on back shelf
-  const spineColors = ['#e04f4f', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4'];
-  for (let i = 0; i < 16; i++) {
-    const sm = new THREE.MeshStandardMaterial({ color: spineColors[i % spineColors.length], roughness: 0.55 });
-    boxMM(ctx, 99.65, 99.82, 0.95 + (i % 2) * 0.58, 1.38 + (i % 2) * 0.58, -28.6 + i * 0.85, -28.0 + i * 0.85, sm, { collide: false });
+  // Packed back wall & north wall wooden bookshelves + InstancedMesh books, folders, paint sets & backpacks!
+  boxMM(ctx, 100.1, 101.4, 0, 2.35, -29.2, -17.8, M.woodLight);
+  boxMM(ctx, 88.0, 99.8, 0, 2.2, -29.6, -28.6, M.woodLight);
+  {
+    const bookGeo = new THREE.BoxGeometry(0.24, 0.3, 0.12);
+    const bookColors = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899'];
+    const mats = bookColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+    const buckets: THREE.Vector3[][] = bookColors.map(() => []);
+    // Back wall 4 tiers of packed notebooks & binders
+    for (let row = 0; row < 4; row++) {
+      const y = 0.48 + row * 0.48;
+      for (let i = 0; i < 24; i++) {
+        buckets[(i + row * 2) % bookColors.length].push(V(100.05, y, -28.8 + i * 0.44));
+      }
+    }
+    // North wall 3 tiers of colorful binders & paint boxes
+    for (let row = 0; row < 3; row++) {
+      const y = 0.55 + row * 0.52;
+      for (let i = 0; i < 18; i++) {
+        buckets[(i + row) % bookColors.length].push(V(88.6 + i * 0.54, y, -28.55));
+      }
+    }
+    const mtx = new THREE.Matrix4();
+    buckets.forEach((pts, idx) => {
+      if (!pts.length) return;
+      const im = new THREE.InstancedMesh(bookGeo, mats[idx], pts.length);
+      pts.forEach((p, k) => im.setMatrixAt(k, mtx.makeTranslation(p.x, p.y, p.z)));
+      ctx.root.add(im);
+    });
+    // School backpacks (çantalar) displayed on top shelf
+    const bagGeo = new THREE.BoxGeometry(0.32, 0.42, 0.22);
+    for (let b = 0; b < 5; b++) {
+      const bag = new THREE.Mesh(bagGeo, mats[b % mats.length]);
+      bag.position.set(100.2, 2.56, -26.5 + b * 1.6);
+      ctx.root.add(bag);
+    }
   }
-  // Checkout counter near south-east corner
-  boxMM(ctx, 94.5, 98.2, 0, 0.95, -16.2, -15.0, M.wood);
+
+  // Photocopier / Printer machine (Fotokopi Makinesi) in NE corner
+  boxMM(ctx, 98.2, 99.6, 0, 1.02, -28.1, -26.7, M.white);
+  boxMM(ctx, 98.25, 99.55, 1.02, 1.12, -28.05, -26.75, M.metalDark, { collide: false, cast: false });
+  const copyLed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.05, 0.08),
+    new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#22c55e', emissiveIntensity: 1.6 }),
+  );
+  copyLed.position.set(98.24, 1.04, -27.0);
+  ctx.root.add(copyLed);
+
+  // Checkout counter near south-east corner for Abla Fatma + POS + Pen cups
+  const ablaFatmaSpot = V(97.2, 0, -14.95);
+  boxMM(ctx, 95.4, 99.0, 0, 0.96, -16.6, -15.65, M.wood);
+  boxMM(ctx, 98.0, 98.6, 0.96, 1.32, -16.25, -15.95, M.metalDark, { collide: false, cast: false });
+
+  // Cat-Lover Details: 2 adorable sleeping 3D cats, cat food/water bowls & framed cat poster!
+  {
+    const catOrange = new THREE.MeshStandardMaterial({ color: '#ea8c3c', roughness: 0.78 });
+    const catCream = new THREE.MeshStandardMaterial({ color: '#f3e3cc', roughness: 0.8 });
+    const addSleepingCat = (cx: number, cy: number, cz: number, mat: THREE.Material) => {
+      const g = new THREE.Group();
+      g.position.set(cx, cy, cz);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 9, 7), mat);
+      body.scale.set(1.25, 0.65, 0.95);
+      body.position.y = 0.1;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mat);
+      head.position.set(0.16, 0.12, 0.05);
+      const earGeo = new THREE.ConeGeometry(0.038, 0.08, 4);
+      const earL = new THREE.Mesh(earGeo, mat);
+      earL.position.set(0.18, 0.22, 0.01);
+      const earR = new THREE.Mesh(earGeo, mat);
+      earR.position.set(0.18, 0.22, 0.09);
+      g.add(body, head, earL, earR);
+      ctx.root.add(g);
+    };
+    addSleepingCat(96.0, 0.96, -16.1, catOrange); // sleeping peacefully on Abla Fatma's counter!
+    addSleepingCat(97.8, 2.22, -28.9, catCream); // napping on sunny north shelf!
+    // Cat food & water bowls beside counter
+    const bowlGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.07, 10);
+    const b1 = new THREE.Mesh(bowlGeo, new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4 }));
+    b1.position.set(94.85, 0.07, -16.1);
+    const b2 = new THREE.Mesh(bowlGeo, new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.4 }));
+    b2.position.set(94.85, 0.07, -15.72);
+    ctx.root.add(b1, b2);
+    // Framed Cat Poster on south wall behind Abla Fatma
+    const catPoster = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.75, 1.1),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['🐾 KEDİLERİ SEVİYORUZ', 'Abla Fatma’nın Kırtasiyesi', 'Minik Patilere Her Zaman Mama Var!'], {
+          w: 640, h: 400, bg: '#fff4e0', fg: '#5c3317', border: '#ea8c3c',
+        }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    catPoster.position.set(97.2, 2.35, -14.2);
+    catPoster.rotation.y = Math.PI;
+    ctx.root.add(catPoster);
+  }
 
   // 3 Buyable Stationery Product Stands inside Aktaş Kırtasiye
   const stationery: StationerySpot[] = [
-    { id: 'kalem_seti', name: 'Kalem Seti', price: 20, pos: V(91.5, 0, -27.2) },
-    { id: 'kareli_defter', name: 'Kareli Defter', price: 25, pos: V(95.8, 0, -22.0) },
-    { id: 'silgi_cetvel', name: 'Silgi & Cetvel', price: 15, pos: V(91.5, 0, -16.8) },
+    { id: 'kalem_seti', name: 'Kalem Seti', price: 20, pos: V(91.5, 0, -26.2) },
+    { id: 'kareli_defter', name: 'Kareli Defter', price: 25, pos: V(95.4, 0, -22.0) },
+    { id: 'silgi_cetvel', name: 'Silgi & Cetvel', price: 15, pos: V(91.5, 0, -17.4) },
   ];
   const standColors = ['#3b82f6', '#f59e0b', '#10b981'];
   stationery.forEach((item, idx) => {
     const p = item.pos;
-    boxMM(ctx, p.x - 0.7, p.x + 0.7, 0, 0.88, p.z - 0.5, p.z + 0.5, M.white);
-    // Product prop cluster on stand
+    boxMM(ctx, p.x - 0.72, p.x + 0.72, 0, 0.88, p.z - 0.5, p.z + 0.5, M.woodLight);
     const accentMat = new THREE.MeshStandardMaterial({ color: standColors[idx], roughness: 0.45 });
-    boxMM(ctx, p.x - 0.45, p.x + 0.45, 0.88, 1.06, p.z - 0.3, p.z + 0.3, accentMat, { collide: false });
-    // Mini price tag board
+    boxMM(ctx, p.x - 0.48, p.x + 0.48, 0.88, 1.08, p.z - 0.32, p.z + 0.32, accentMat, { collide: false });
     const tag = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.15, 0.34),
+      new THREE.PlaneGeometry(1.2, 0.36),
       new THREE.MeshStandardMaterial({
-        map: signTexture([item.name, `₺${item.price}`], { w: 320, h: 100, bg: '#153b7a', fg: '#ffd166' }),
+        map: signTexture([item.name, `₺${item.price} • Çantaya`], { w: 340, h: 100, bg: '#153b7a', fg: '#ffd166' }),
       }),
     );
-    tag.position.set(p.x, 1.38, p.z);
+    tag.position.set(p.x, 1.4, p.z);
     tag.rotation.y = -Math.PI / 2;
     ctx.root.add(tag);
   });
@@ -336,11 +456,91 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   ctx.root.add(marketLight);
   for (const lx of [90, 96]) for (const lz of [5.5, 10, 14.5]) addLightPanel(lx, lz);
 
-  // Market back beverage fridge + grocery aisles
-  boxMM(ctx, 100.0, 101.4, 0, 2.4, 3.2, 16.8, M.white);
-  boxMM(ctx, 99.9, 100.02, 0.4, 2.2, 4.0, 16.0, M.glass, { collide: false, cast: false });
-  // Checkout counter near front-north corner
-  boxMM(ctx, 88.2, 90.8, 0, 0.95, 3.2, 4.6, M.red);
+  // Market Simulator Style: Glass-Door Cold Beverage Fridge stocked with InstancedMesh bottles/cans!
+  boxMM(ctx, 100.1, 101.4, 0, 2.45, 3.0, 16.8, M.white);
+  boxMM(ctx, 100.0, 100.12, 0.35, 2.25, 3.6, 16.2, M.glass, { collide: false, cast: false });
+  {
+    const bottleGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.24, 7);
+    const drinkCols = ['#38bdf8', '#ef4444', '#f97316', '#22c55e', '#facc15'];
+    const drinkMats = drinkCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 }));
+    const mtx = new THREE.Matrix4();
+    drinkCols.forEach((_, rIdx) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < 24; i++) {
+        pts.push(V(100.28, 0.55 + rIdx * 0.38, 3.9 + i * 0.5));
+      }
+      const im = new THREE.InstancedMesh(bottleGeo, drinkMats[rIdx], pts.length);
+      pts.forEach((p, k) => im.setMatrixAt(k, mtx.makeTranslation(p.x, p.y, p.z)));
+      ctx.root.add(im);
+    });
+
+    // Two Double-Sided Supermarket Gondola Aisles (z = 8.4 & z = 12.0) packed with 140+ instanced products!
+    const aisleZs = [8.5, 12.1];
+    for (const az of aisleZs) {
+      boxMM(ctx, 93.4, 98.4, 0, 1.88, az - 0.45, az + 0.45, M.white);
+      boxMM(ctx, 93.36, 98.44, 0, 0.16, az - 0.48, az + 0.48, M.red, { collide: false, cast: false });
+    }
+    const prodGeo = new THREE.BoxGeometry(0.24, 0.26, 0.18);
+    const prodCols = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899'];
+    const prodMats = prodCols.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.48 }));
+    const prodBuckets: THREE.Vector3[][] = prodCols.map(() => []);
+    for (const az of aisleZs) {
+      for (const side of [-0.42, 0.42]) {
+        for (let row = 0; row < 3; row++) {
+          const py = 0.52 + row * 0.48;
+          for (let c = 0; c < 11; c++) {
+            prodBuckets[(c + row * 2 + (side > 0 ? 1 : 0)) % prodCols.length].push(V(93.75 + c * 0.43, py, az + side));
+          }
+        }
+      }
+    }
+    prodBuckets.forEach((pts, idx) => {
+      if (!pts.length) return;
+      const im = new THREE.InstancedMesh(prodGeo, prodMats[idx], pts.length);
+      pts.forEach((p, k) => im.setMatrixAt(k, mtx.makeTranslation(p.x, p.y, p.z)));
+      ctx.root.add(im);
+    });
+  }
+
+  // Supermarket Checkout Counter with Dark Conveyor Belt, Red Barcode Scanner & POS Terminal!
+  const marketCounterPos = V(89.5, 0, 4.4);
+  boxMM(ctx, 88.2, 91.2, 0, 0.94, 3.1, 4.6, M.red);
+  // Dark rubber conveyor belt on checkout top
+  boxMM(ctx, 88.45, 90.2, 0.94, 0.99, 3.45, 4.25, M.metalDark, { collide: false, cast: false });
+  // Red laser barcode scanner window + POS register screen
+  boxMM(ctx, 90.3, 90.65, 0.94, 1.0, 3.65, 4.05, new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 1.4 }), { collide: false, cast: false });
+  boxMM(ctx, 90.65, 91.05, 0.94, 1.38, 3.3, 3.7, M.metalDark, { collide: false, cast: false });
+  const marketCounterSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 0.5),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['KARDEŞ PAYI • KASA & ÇİÇEK', 'Su • Çiçek • Cips • Çikolata • İçecek [E]'], {
+        w: 620, h: 120, bg: '#15803d', fg: '#ffffff', border: '#fde047',
+      }),
+    }),
+  );
+  marketCounterSign.position.set(89.6, 2.2, 3.22);
+  ctx.root.add(marketCounterSign);
+
+  // Decorative 3D flower bucket stand right beside the Kardeş Payı Market checkout counter
+  const bucketMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.4, metalness: 0.6 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.7 });
+  const petalColors = ['#f43f5e', '#facc15', '#ec4899', '#a855f7', '#fb923c'];
+  for (let b = 0; b < 3; b++) {
+    const bx = 87.35;
+    const bz = 3.8 + b * 0.75;
+    const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.46, 10), bucketMat);
+    bucket.position.set(bx, 0.23, bz);
+    ctx.root.add(bucket);
+    const petalMat = new THREE.MeshStandardMaterial({ color: petalColors[b % petalColors.length], roughness: 0.5 });
+    for (let f = 0; f < 5; f++) {
+      const a = (f / 5) * Math.PI * 2;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 5), stemMat);
+      stem.position.set(bx + Math.cos(a) * 0.08, 0.52, bz + Math.sin(a) * 0.08);
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), petalMat);
+      bloom.position.set(bx + Math.cos(a) * 0.09, 0.7, bz + Math.sin(a) * 0.09);
+      ctx.root.add(stem, bloom);
+    }
+  }
 
   // ---- NOODLE RAFI (Buyable Noodle shelf)
   const noodleShelfPos = V(94.6, 0, 5.8);
@@ -480,7 +680,9 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
 
   return {
     stationery,
+    ablaFatmaSpot,
     manavKasap: V(83.8, 0, -6.0),
+    marketCounter: marketCounterPos,
     noodleShelf: noodleShelfPos,
     kettleStation: kettlePos,
     kettleVisuals,

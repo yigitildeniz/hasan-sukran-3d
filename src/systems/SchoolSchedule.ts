@@ -53,9 +53,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
   // ---- Kadın Öğretmenler
   mihrican: {
     id: 'mihrican',
-    name: 'Mihrican',
+    name: 'Mehrican Kırçiçek Karlıdağ',
     gender: 'female',
-    subjectLabel: 'Matematik • Rehberlik',
+    subjectLabel: 'Matematik',
     accent: '#38bdf8',
     look: {
       skin: '#e7bc9e', hair: '#3d261a', hairStyle: 'long', top: '#1d4f6b', topStyle: 'jacket',
@@ -99,7 +99,7 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     id: 'yesim',
     name: 'Yeşim Atasoy Ervan',
     gender: 'female',
-    subjectLabel: 'Görgü Kuralları ve Nezaket',
+    subjectLabel: 'Görsel / Geleneksel Sanatlar',
     accent: '#ec4899',
     look: {
       skin: '#edc8ac', hair: '#6b4423', hairStyle: 'long', top: '#7c4d8b', topStyle: 'jacket',

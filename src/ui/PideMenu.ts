@@ -83,6 +83,7 @@ export class PideMenuModal {
         <div class="kantin-list"></div>
         <div class="kantin-feedback"></div>
         <div class="kantin-footer">
+          <span>Satın alınan ürünler 🎒 Çantana eklenir</span>
           <button type="button" class="kantin-close-btn">Kapat [ESC]</button>
         </div>
       </div>

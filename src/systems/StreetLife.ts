@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterLook } from '../entities/Character';
+import { createRealisticCar, createRealisticMoto } from '../entities/VehicleModels';
+import { CONFIG } from '../game/config';
 import { nameTagTexture } from '../world/textures';
 import type { CollisionWorld } from './Collision';
 
@@ -21,6 +23,7 @@ interface TrafficAgent {
   speed: number;
   root: THREE.Group;
   wheels: THREE.Object3D[];
+  brakeLights: THREE.MeshStandardMaterial[];
 }
 
 interface StreetPedestrian {
@@ -193,74 +196,6 @@ export class StreetLifeSystem {
     addPole(-63.2, 41.0, 0, 'ns', false);
   }
 
-  private createCarMesh(color: string): { group: THREE.Group; wheels: THREE.Object3D[] } {
-    const group = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.45 });
-    const glass = new THREE.MeshStandardMaterial({ color: '#2b3e50', roughness: 0.15, metalness: 0.35 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.8 });
-    const headMat = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#ffe9a3', emissiveIntensity: 0.9 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: '#d91c2a', emissive: '#c8102e', emissiveIntensity: 0.8 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.58, 4.15), paint);
-    body.position.y = 0.56;
-    body.castShadow = true;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.52, 2.05), paint);
-    cabin.position.set(0, 1.08, 0.1);
-    const wind = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.42, 1.78), glass);
-    wind.position.set(0, 1.07, 0.1);
-
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 0.06), headMat);
-    hl.position.set(0, 0.58, -2.08);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 0.06), tailMat);
-    tl.position.set(0, 0.6, 2.08);
-
-    const wheels: THREE.Object3D[] = [];
-    const wGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10);
-    wGeo.rotateZ(Math.PI / 2);
-    for (const [wx, wz] of [[-0.86, -1.28], [0.86, -1.28], [-0.86, 1.28], [0.86, 1.28]]) {
-      const w = new THREE.Mesh(wGeo, dark);
-      w.position.set(wx, 0.32, wz);
-      wheels.push(w);
-      group.add(w);
-    }
-
-    group.add(body, cabin, wind, hl, tl);
-    return { group, wheels };
-  }
-
-  private createMotoMesh(color: string): { group: THREE.Group; wheels: THREE.Object3D[] } {
-    const group = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.5 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#1b1d21', roughness: 0.8 });
-    const jacket = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.7 });
-    const helmet = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.25, metalness: 0.2 });
-
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 1.55), paint);
-    frame.position.set(0, 0.54, 0);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.07, 0.08), dark);
-    bar.position.set(0, 0.94, -0.52);
-
-    // Seated rider silhouette + helmet
-    const riderTorso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.58, 0.28), jacket);
-    riderTorso.position.set(0, 1.08, 0.12);
-    riderTorso.rotation.x = -0.22;
-    const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), helmet);
-    riderHead.position.set(0, 1.5, 0.04);
-
-    const wheels: THREE.Object3D[] = [];
-    const wGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.14, 10);
-    wGeo.rotateZ(Math.PI / 2);
-    for (const wz of [-0.62, 0.62]) {
-      const w = new THREE.Mesh(wGeo, dark);
-      w.position.set(0, 0.28, wz);
-      wheels.push(w);
-      group.add(w);
-    }
-
-    group.add(frame, bar, riderTorso, riderHead);
-    return { group, wheels };
-  }
-
   private buildFlowingTraffic(): void {
     const specs: {
       kind: TrafficKind;
@@ -298,7 +233,7 @@ export class StreetLifeSystem {
     ];
 
     for (const s of specs) {
-      const built = s.kind === 'car' ? this.createCarMesh(s.color) : this.createMotoMesh(s.color);
+      const built = s.kind === 'car' ? createRealisticCar(s.color) : createRealisticMoto(s.color, true);
       const yaw =
         s.axis === 'x'
           ? s.dir === 1
@@ -307,13 +242,13 @@ export class StreetLifeSystem {
           : s.dir === 1
             ? Math.PI
             : 0;
-      built.group.rotation.y = yaw;
+      built.root.rotation.y = yaw;
       if (s.axis === 'x') {
-        built.group.position.set(s.start, 0, s.lane);
+        built.root.position.set(s.start, 0, s.lane);
       } else {
-        built.group.position.set(s.lane, 0, s.start);
+        built.root.position.set(s.lane, 0, s.start);
       }
-      this.root.add(built.group);
+      this.root.add(built.root);
       this.traffic.push({
         kind: s.kind,
         label: s.name,
@@ -326,8 +261,9 @@ export class StreetLifeSystem {
         maxAlong: s.max,
         baseSpeed: s.speed,
         speed: s.speed,
-        root: built.group,
+        root: built.root,
         wheels: built.wheels,
+        brakeLights: built.brakeLights,
       });
     }
   }
@@ -706,7 +642,7 @@ export class StreetLifeSystem {
       const ax = a.axis === 'x' ? a.posAlong : a.laneCoord;
       const az = a.axis === 'x' ? a.laneCoord : a.posAlong;
       const distPlayer = Math.hypot(ax - playerPos.x, az - playerPos.z);
-      a.root.visible = distPlayer < 168;
+      a.root.visible = distPlayer < (CONFIG.graphics.isMobile ? 48 : 168);
 
       let targetSpeed = a.baseSpeed;
 
@@ -750,7 +686,8 @@ export class StreetLifeSystem {
         }
       }
 
-      const accelRate = targetSpeed < a.speed ? 7.5 : 3.8;
+      const accelRate = targetSpeed < a.speed ? 6.5 : 3.4;
+      const isBraking = targetSpeed < a.speed - 0.45 || a.speed < 0.35;
       a.speed += (targetSpeed - a.speed) * Math.min(1, dt * accelRate);
       a.posAlong += a.dir * a.speed * dt;
       if (a.dir === 1 && a.posAlong > a.maxAlong) a.posAlong = a.minAlong;
@@ -761,9 +698,14 @@ export class StreetLifeSystem {
       } else {
         a.root.position.set(a.laneCoord, 0, a.posAlong);
       }
-      if (a.root.visible && a.speed > 0.1) {
-        const spin = a.speed * dt * 2.8;
-        for (const w of a.wheels) w.rotation.x -= spin;
+      if (a.root.visible) {
+        if (a.speed > 0.08) {
+          const wheelR = a.kind === 'car' ? 0.33 : 0.28;
+          const spin = (a.speed * dt) / wheelR;
+          for (const w of a.wheels) w.rotation.x -= spin;
+        }
+        const targetGlow = isBraking ? 3.0 : 0.65;
+        for (const bl of a.brakeLights) bl.emissiveIntensity = targetGlow;
       }
     }
 

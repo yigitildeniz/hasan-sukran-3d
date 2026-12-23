@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { CommercialSpots } from '../world/CommercialStrip';
+import type { SaveManager } from './SaveManager';
 
 export type NoodleState = 'none' | 'raw' | 'boiling' | 'hot';
 
@@ -19,6 +20,8 @@ export interface ShopCallbacks {
   onNoodleReady?: () => void;
   onAddScore: (pts: number) => void;
   onRestoreStamina: () => void;
+  onOpenMarketMenu?: () => void;
+  onAddInventoryItem?: (itemId: string, count?: number) => void;
 }
 
 const BOIL_DURATION = 3.5;
@@ -31,25 +34,55 @@ const NOODLE_PRICE = 30;
  * - Kardeş Payı Market: buy noodle -> boil/pour hot water at kettle -> consume hot noodle
  */
 export class ShopSystem {
-  money = 150;
-  readonly stationeryOwned = new Set<string>();
   noodleState: NoodleState = 'none';
   boilProgress = 0;
 
   private boilTimer = 0;
   private bubbleTick = 0;
 
-  constructor(private spots: CommercialSpots, private cb: ShopCallbacks) {}
+  constructor(
+    private spots: CommercialSpots,
+    private save: SaveManager,
+    private cb: ShopCallbacks,
+  ) {}
+
+  get money(): number {
+    return this.save.snapshot.money;
+  }
+
+  set money(val: number) {
+    const clean = Math.max(0, Math.floor(val));
+    this.save.update((d) => {
+      d.money = clean;
+    });
+  }
+
+  get stationeryOwned(): Set<string> {
+    return new Set(this.save.snapshot.stationeryOwned);
+  }
+
+  ownStationery(id: string): void {
+    this.save.update((d) => {
+      if (!d.stationeryOwned.includes(id)) {
+        d.stationeryOwned.push(id);
+      }
+    });
+  }
 
   addMoney(amount: number): void {
-    this.money += amount;
+    const next = Math.max(0, Math.floor(this.money + amount));
+    this.save.update((d) => {
+      d.money = next;
+    });
   }
 
   /** Dev/Mod Menu helper: grants all Aktaş Kırtasiye stationery items. */
   grantAllStationery(): void {
-    for (const item of this.spots.stationery) {
-      this.stationeryOwned.add(item.id);
-    }
+    this.save.update((d) => {
+      for (const item of this.spots.stationery) {
+        if (!d.stationeryOwned.includes(item.id)) d.stationeryOwned.push(item.id);
+      }
+    });
     this.cb.onPickup();
     this.cb.onToast('Mod Menü', 'Tüm Aktaş Kırtasiye ürünleri çantana eklendi!', 'green');
   }
@@ -80,6 +113,11 @@ export class ShopSystem {
     // 2) Manav & Kasap (view-only, purchasing disabled)
     if (Math.hypot(playerPos.x - this.spots.manavKasap.x, playerPos.z - this.spots.manavKasap.z) <= 3.2) {
       return 'Manav & Kasap — Şu an satış yok';
+    }
+
+    // 2.5) Kardeş Payı Market — Main Checkout & Flower/Water Shelf
+    if (Math.hypot(playerPos.x - this.spots.marketCounter.x, playerPos.z - this.spots.marketCounter.z) <= 2.9) {
+      return 'Kardeş Payı Market — Su, Çiçek & Atıştırmalık Al';
     }
 
     // 3) Kardeş Payı Market — Noodle shelf
@@ -128,13 +166,14 @@ export class ShopSystem {
           this.cb.onToast('Yetersiz Harçlık', `${item.name} için ₺${item.price} gerekiyor.`, 'red');
           return true;
         }
-        this.money -= item.price;
-        this.stationeryOwned.add(item.id);
+        this.addMoney(-item.price);
+        this.ownStationery(item.id);
+        this.cb.onAddInventoryItem?.(item.id, 1);
         this.cb.onPickup();
         this.cb.onAddScore(40);
         this.cb.onToast(
           `Aktaş Kırtasiye: ${item.name} Alındı`,
-          `Kalan harçlık: ₺${this.money} • (${this.stationeryOwned.size}/${this.spots.stationery.length} ürün)`,
+          `🎒 Çantana eklendi! Kalan harçlık: ₺${this.money} • (${this.stationeryOwned.size}/${this.spots.stationery.length})`,
           'green',
         );
         return true;
@@ -148,6 +187,13 @@ export class ShopSystem {
       return true;
     }
 
+    // 2.5) Kardeş Payı Market — Main Checkout & Flower/Water Shelf
+    if (Math.hypot(playerPos.x - this.spots.marketCounter.x, playerPos.z - this.spots.marketCounter.z) <= 2.9) {
+      this.cb.onInteract?.();
+      this.cb.onOpenMarketMenu?.();
+      return true;
+    }
+
     // 3) Kardeş Payı Market — Noodle shelf
     if (Math.hypot(playerPos.x - this.spots.noodleShelf.x, playerPos.z - this.spots.noodleShelf.z) <= 2.5) {
       if (this.noodleState === 'none') {
@@ -155,7 +201,7 @@ export class ShopSystem {
           this.cb.onToast('Yetersiz Harçlık', `Noodle almak için ₺${NOODLE_PRICE} gerekiyor.`, 'red');
           return true;
         }
-        this.money -= NOODLE_PRICE;
+        this.addMoney(-NOODLE_PRICE);
         this.noodleState = 'raw';
         this.boilProgress = 0;
         this.cb.onPickup();
@@ -227,8 +273,9 @@ export class ShopSystem {
       if (this.boilTimer >= BOIL_DURATION) {
         this.noodleState = 'hot';
         this.boilProgress = 1;
+        this.cb.onAddInventoryItem?.('market_noodle', 1);
         this.cb.onNoodleReady?.();
-        this.cb.onToast('Sıcak Noodle Hazır!', 'İçmek için tezgâhta [E] veya her yerden [Q] tuşuna bas!', 'green');
+        this.cb.onToast('Sıcak Noodle Hazır & Çantana Eklendi!', '🎒 Çantadan [B / I] veya [Q] tuşuyla içebilirsin!', 'green');
       }
     }
 

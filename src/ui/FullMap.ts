@@ -1,17 +1,21 @@
 import type * as THREE from 'three';
 import type { MapFeature } from '../world/types';
 import type { Vehicle } from '../entities/Vehicle';
+import type { MinimapPlayerDot } from './Minimap';
 
 export interface FullMapState {
   playerPos: THREE.Vector3;
   playerYaw: number;
   vehicles: Vehicle[];
+  remotePlayers?: MinimapPlayerDot[];
   missionTarget: THREE.Vector3 | null;
   missionColor: string;
 }
 
 const LANDMARKS: { x: number; z: number; label: string; color: string }[] = [
   { x: -10, z: -22, label: '🏫 Hasan Şükran Saruhan O.O.', color: '#f5c542' },
+  { x: -6, z: -37, label: '🕊️ Serap Güner Anıtı', color: '#e2e8f0' },
+  { x: -2, z: 24, label: '🛡️ Güvenlik Eylül', color: '#38bdf8' },
   { x: 94, z: -22, label: '✏️ Aktaş Kırtasiye', color: '#60a5fa' },
   { x: 94, z: 10, label: '🍜 Kardeş Payı Market', color: '#ff6b54' },
   { x: 91, z: 22, label: '🌯 Komagene Çiğ Köfte', color: '#dc1e25' },
@@ -54,8 +58,9 @@ export class FullMapModal {
           <canvas width="720" height="540"></canvas>
         </div>
         <div class="fullmap-legend">
-          <span><i style="background:#57d38c"></i> Sen (Anlık Konum)</span>
-          <span><i style="background:#38bdf8"></i> Araçlar</span>
+          <span><i style="background:#fb923c"></i> Sen (Anlık Konum)</span>
+          <span><i style="background:#38bdf8"></i> Diğer Oyuncular</span>
+          <span><i style="background:#57d38c"></i> Araçlar</span>
           <span><i style="background:#f5c542"></i> Aktif Görev</span>
           <button type="button" class="mod-resume fullmap-exit-btn">Kapat [M]</button>
         </div>
@@ -123,12 +128,12 @@ export class FullMapModal {
     ctx.fillText('ATAKENT CADDESİ', toX(10), toY(35.5) + 4);
 
     // Drivable vehicles
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#57d38c';
     for (const v of state.vehicles) {
       const vx = toX(v.pos.x);
       const vy = toY(v.pos.z);
       ctx.beginPath();
-      ctx.arc(vx, vy, 3.6, 0, Math.PI * 2);
+      ctx.arc(vx, vy, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -163,17 +168,50 @@ export class FullMapModal {
       ctx.fillText(lm.label, lx, ly + 3);
     }
 
-    // Live player arrow
+    // Live Multiplayer Players (distinct colored dot + crisp username pill!)
+    if (state.remotePlayers && state.remotePlayers.length > 0) {
+      ctx.font = 'bold 11px Segoe UI, Arial';
+      ctx.textAlign = 'center';
+      for (const rp of state.remotePlayers) {
+        const rx = toX(rp.pos.x);
+        const ry = toY(rp.pos.z);
+        const col = rp.color || '#38bdf8';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.beginPath();
+        ctx.arc(rx, ry, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Username label right above the player's dot
+        const label = rp.name.slice(0, 18);
+        const tw = ctx.measureText(label).width + 10;
+        ctx.fillStyle = 'rgba(11, 14, 22, 0.88)';
+        ctx.fillRect(rx - tw / 2, ry - 24, tw, 15);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(rx - tw / 2, ry - 24, tw, 15);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(label, rx, ry - 13);
+      }
+    }
+
+    // Live player arrow (bright orange/gold arrow)
     const px = toX(state.playerPos.x);
     const py = toY(state.playerPos.z);
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(-state.playerYaw);
-    ctx.fillStyle = 'rgba(87, 211, 140, 0.28)';
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.3)';
     ctx.beginPath();
     ctx.arc(0, 0, 14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#57d38c';
+    ctx.fillStyle = '#fb923c';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.beginPath();

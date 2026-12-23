@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { COLORS } from '../game/config';
 import {
-  asphaltTexture, dirtTexture, facadeTextures, grassTexture, plainAsphaltTexture, sidewalkTexture,
+  asphaltTexture, dirtTexture, facadeTextures, grassTexture, plainAsphaltTexture,
+  plasterGrainTexture, schoolTileTexture, sidewalkTexture, woodGrainTexture,
 } from './textures';
 
 /** Shared material library (created once, reused everywhere to keep draw state small). */
@@ -11,14 +12,20 @@ function std(p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMateria
 
 function interiorTexture(): THREE.Texture {
   const c = document.createElement('canvas');
-  c.width = 32; c.height = 256;
+  c.width = 64; c.height = 256;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#eee8da';
-  ctx.fillRect(0, 0, 32, 256);
-  ctx.fillStyle = '#86aaa2'; // classic Turkish school two-tone oil paint
-  ctx.fillRect(0, 256 * 0.62, 32, 256 * 0.38);
-  ctx.fillStyle = '#5e7f78';
-  ctx.fillRect(0, 256 * 0.62, 32, 5);
+  ctx.fillRect(0, 0, 64, 256);
+  // Subtle plaster grain for upper cream paint
+  for (let i = 0; i < 420; i++) {
+    const v = 220 + (i % 25);
+    ctx.fillStyle = `rgba(${v},${v - 4},${v - 12},0.16)`;
+    ctx.fillRect((i * 19) % 64, (i * 37) % 158, 2, 2);
+  }
+  ctx.fillStyle = '#7ea39b'; // refined Turkish school two-tone oil paint
+  ctx.fillRect(0, 256 * 0.62, 64, 256 * 0.38);
+  ctx.fillStyle = '#53726b';
+  ctx.fillRect(0, 256 * 0.62, 64, 5);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -51,17 +58,17 @@ function create() {
     brickWindows: std({ map: brickMap, roughnessMap: brickRough, roughness: 1, metalness: 0.03 }),
     brick: std({ map: brickPlainMap, roughness: 0.9 }),
     interior: std({ map: interiorTexture(), roughness: 0.85 }),
-    interiorUpper: std({ color: '#eee8da', roughness: 0.85 }),
+    interiorUpper: std({ map: plasterGrainTexture('#eee8da'), roughness: 0.86 }),
     ceiling: std({ color: '#f3f1ea', roughness: 0.95 }),
     roof: std({ color: '#8d8a85', roughness: 0.95 }),
     parapet: std({ color: '#d9cbb5', roughness: 0.8 }),
     stone: std({ color: '#7a6f66', roughness: 0.9 }),
     concrete: std({ color: '#c9c3b8', roughness: 0.9 }),
     floorTile: std({
-      map: walk,
-      color: '#e3ddd0',
-      roughness: 0.35,
-      metalness: 0.0,
+      map: schoolTileTexture(),
+      color: '#f2ece0',
+      roughness: 0.28,
+      metalness: 0.05,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
@@ -72,8 +79,8 @@ function create() {
     grass: std({ map: grassTexture(), roughness: 1 }),
     dirt: std({ map: dirtTexture(), roughness: 1 }),
     lotConcrete: std({ map: walk, color: '#bdb6aa', roughness: 0.9 }),
-    wood: std({ color: '#8a5a35', roughness: 0.7 }),
-    woodLight: std({ color: '#c59a6a', roughness: 0.6 }),
+    wood: std({ map: woodGrainTexture('#825432', '#52321b'), roughness: 0.62 }),
+    woodLight: std({ map: woodGrainTexture('#c49866', '#9a7144'), roughness: 0.56 }),
     metal: std({ color: '#5d646b', roughness: 0.4, metalness: 0.8 }),
     metalDark: std({ color: '#2b2f33', roughness: 0.5, metalness: 0.7 }),
     locker: std({ color: '#5f7d93', roughness: 0.45, metalness: 0.5 }),

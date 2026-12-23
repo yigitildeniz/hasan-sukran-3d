@@ -182,13 +182,13 @@ export class SoundEngine {
       gain = ratio < 0.02 && thr === 0 ? 0.004 : 0.022 + thr * 0.018;
       subMix = 0.05;
     } else if (state.kind === 'scooter') {
-      // CVT moped: continuous rpm rise
+      // Sporty street motorcycle: agile revving tone
       this.engOsc.type = 'sawtooth';
-      const rpm = 0.28 + ratio * 0.72 + thr * 0.12;
-      freq = 36 + rpm * 92;
-      cutoff = 280 + rpm * 900 + thr * 450;
-      gain = 0.034 + thr * 0.026;
-      subMix = 0.45;
+      const rpm = 0.3 + ratio * 0.85 + thr * 0.16;
+      freq = 52 + rpm * 124;
+      cutoff = 360 + rpm * 1050 + thr * 520;
+      gain = 0.036 + thr * 0.028;
+      subMix = 0.38;
     } else {
       // 4-speed car: rpm saw-tooths through gears
       this.engOsc.type = 'sawtooth';

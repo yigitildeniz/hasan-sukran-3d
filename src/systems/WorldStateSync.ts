@@ -20,6 +20,11 @@ export const GAME_MIN_PER_REAL_SEC = 1440 / (20 * 60); // 1.2
 const ENES_CYCLE_MS = 6 * 60 * 1000;
 const ENES_DURATION_MS = 45 * 1000;
 
+// Manifest Concert Event defaults (30s countdown + 150s live show, also scheduled every 14 real min)
+const MANIFEST_COUNTDOWN_MS = 30 * 1000;
+const MANIFEST_DEFAULT_DURATION_MS = 150 * 1000;
+const MANIFEST_CYCLE_MS = 14 * 60 * 1000;
+
 export interface SyncedAuthorityPose {
   x: number;
   y: number;
@@ -37,6 +42,10 @@ export interface WorldStateData {
   weather: WeatherKind;
   /** Manual/host-triggered Enes Batur event end timestamp (server ms). */
   enesManualEndMs: number;
+  /** Manual/host-triggered Manifest Concert countdown start timestamp (server ms). */
+  manifestStartMs?: number;
+  /** Manual/host-triggered Manifest Concert live end timestamp (server ms). */
+  manifestEndMs?: number;
   /** Active host client ID (publishes principal & world events). */
   hostId: string;
   hostLastSeenMs: number;
@@ -52,6 +61,10 @@ export interface SharedClockSnapshot {
   eveningBusActive: boolean; // 16:00..20:00
   enesEventActive: boolean;
   enesSecondsLeft: number;
+  manifestPhase: 'idle' | 'countdown' | 'live';
+  manifestCountdownSec: number;
+  manifestElapsedSec: number;
+  manifestRemainingSec: number;
 }
 
 const WORLD_STATE_PATH = 'rooms/main/worldState';
@@ -128,6 +141,8 @@ export class WorldStateSync {
           timeOffsetMin: typeof val.timeOffsetMin === 'number' ? val.timeOffsetMin : 0,
           weather: val.weather === 'cloudy' || val.weather === 'rainy' ? val.weather : 'sunny',
           enesManualEndMs: typeof val.enesManualEndMs === 'number' ? val.enesManualEndMs : 0,
+          manifestStartMs: typeof val.manifestStartMs === 'number' ? val.manifestStartMs : 0,
+          manifestEndMs: typeof val.manifestEndMs === 'number' ? val.manifestEndMs : 0,
           hostId: typeof val.hostId === 'string' ? val.hostId : '',
           hostLastSeenMs: typeof val.hostLastSeenMs === 'number' ? val.hostLastSeenMs : 0,
           principal: val.principal,
@@ -181,6 +196,37 @@ export class WorldStateSync {
     const periodicLeft = periodicActive ? Math.ceil((ENES_DURATION_MS - cyclePos) / 1000) : 0;
     const manualLeft = manualActive ? Math.ceil((this.state.enesManualEndMs - now) / 1000) : 0;
 
+    // Manifest Concert Event (manual global trigger OR periodic every 14 real min after first 4 min)
+    let manifestPhase: 'idle' | 'countdown' | 'live' = 'idle';
+    let manifestCountdownSec = 0;
+    let manifestElapsedSec = 0;
+    let manifestRemainingSec = 0;
+
+    const mStart = this.state.manifestStartMs ?? 0;
+    const mEnd = this.state.manifestEndMs ?? 0;
+    if (mStart > 0 && mEnd > now && now >= mStart) {
+      const liveStart = Math.min(mEnd, mStart + MANIFEST_COUNTDOWN_MS);
+      if (now < liveStart) {
+        manifestPhase = 'countdown';
+        manifestCountdownSec = Math.max(1, Math.ceil((liveStart - now) / 1000));
+      } else {
+        manifestPhase = 'live';
+        manifestElapsedSec = Math.max(0, (now - liveStart) / 1000);
+        manifestRemainingSec = Math.max(0, Math.ceil((mEnd - now) / 1000));
+      }
+    } else if (elapsedMs > 4 * 60 * 1000) {
+      const mCycle = elapsedMs % MANIFEST_CYCLE_MS;
+      const totalEventMs = MANIFEST_COUNTDOWN_MS + MANIFEST_DEFAULT_DURATION_MS;
+      if (mCycle < MANIFEST_COUNTDOWN_MS) {
+        manifestPhase = 'countdown';
+        manifestCountdownSec = Math.max(1, Math.ceil((MANIFEST_COUNTDOWN_MS - mCycle) / 1000));
+      } else if (mCycle < totalEventMs) {
+        manifestPhase = 'live';
+        manifestElapsedSec = (mCycle - MANIFEST_COUNTDOWN_MS) / 1000;
+        manifestRemainingSec = Math.max(0, Math.ceil((totalEventMs - mCycle) / 1000));
+      }
+    }
+
     return {
       serverNowMs: now,
       dayIndex,
@@ -189,6 +235,10 @@ export class WorldStateSync {
       eveningBusActive,
       enesEventActive,
       enesSecondsLeft: Math.max(periodicLeft, manualLeft),
+      manifestPhase,
+      manifestCountdownSec,
+      manifestElapsedSec,
+      manifestRemainingSec,
     };
   }
 
@@ -223,6 +273,28 @@ export class WorldStateSync {
     this.state.enesManualEndMs = endMs;
     if (this.stateRef) {
       update(this.stateRef, { enesManualEndMs: endMs }).catch(() => {});
+    }
+  }
+
+  /** Trigger the global Manifest Concert (30s countdown + live concert) for ALL players via Firebase! */
+  triggerManifestConcert(countdownSec = 30, durationSec = 150): void {
+    const now = this.serverNow();
+    // Adjust startMs so (startMs + 30s) equals (now + countdownSec)
+    const startMs = now - (30 - countdownSec) * 1000;
+    const endMs = now + (countdownSec + durationSec) * 1000;
+    this.state.manifestStartMs = startMs;
+    this.state.manifestEndMs = endMs;
+    if (this.stateRef) {
+      update(this.stateRef, { manifestStartMs: startMs, manifestEndMs: endMs }).catch(() => {});
+    }
+  }
+
+  /** Ends an active manual Manifest Concert cleanly across all clients. */
+  stopManifestConcert(): void {
+    this.state.manifestStartMs = 0;
+    this.state.manifestEndMs = 0;
+    if (this.stateRef) {
+      update(this.stateRef, { manifestStartMs: 0, manifestEndMs: 0 }).catch(() => {});
     }
   }
 

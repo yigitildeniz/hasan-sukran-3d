@@ -60,6 +60,8 @@ interface TeacherEntry {
   heading: number;
   loungeSeat: THREE.Vector3;
   loungeHeading: number;
+  loungeSit: boolean;
+  outdoorHome: boolean;
   path: THREE.Vector3[];
   pathIdx: number;
   mode: 'lounge' | 'to_class' | 'in_class' | 'to_lounge';
@@ -79,20 +81,16 @@ const TEACHER_IDS: TeacherId[] = [
   'muharrem',
 ];
 
-// 11 neat seats around the Öğretmenler Odası conference table (x: 10..18, z: -26.5..-24.5)
-const TEACHER_LOUNGE_SEATS: { pos: THREE.Vector3; heading: number }[] = [
-  { pos: new THREE.Vector3(10.8, FLOOR_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(12.4, FLOOR_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(14.0, FLOOR_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(15.6, FLOOR_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(17.2, FLOOR_Y, -27.2), heading: Math.PI },
-  { pos: new THREE.Vector3(10.8, FLOOR_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(12.4, FLOOR_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(14.0, FLOOR_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(15.6, FLOOR_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(17.2, FLOOR_Y, -23.8), heading: 0 },
-  { pos: new THREE.Vector3(18.6, FLOOR_Y, -25.5), heading: Math.PI / 2 },
-];
+// ALL 11 timetable teachers sit neatly inside the enlarged Öğretmenler Odası (west end of Table A, z = -28.80)!
+// When their period starts, the active teacher walks cleanly from Öğretmenler Odası to 6-G classroom.
+const TEACHER_LOUNGE_SEATS: { pos: THREE.Vector3; heading: number; sit: boolean; outdoor?: boolean }[] = Array.from(
+  { length: 11 },
+  (_, i) => ({
+    pos: new THREE.Vector3(9.75 + i * 1.08, FLOOR_Y, -28.8),
+    heading: Math.PI,
+    sit: true,
+  }),
+);
 
 function boy(top: string, hair: string, bottom = '#2b3445', accent?: string): CharacterLook {
   return {
@@ -197,6 +195,9 @@ export class Classroom6G {
   private playerDeskTag: THREE.Mesh;
   private bubbleTimer = 0;
   private isRecess = false;
+  private enesYardTarget: THREE.Vector3 | null = null;
+  private nisaEnesBubbleShown = false;
+  private concertStageTarget: THREE.Vector3 | null = null;
 
   constructor(scene: THREE.Scene, teacherSpot: THREE.Vector3) {
     this.teacherSpot = teacherSpot.clone();
@@ -282,7 +283,7 @@ export class Classroom6G {
       const model = new CharacterModel(def.look);
       model.root.position.copy(seat.pos);
       model.root.rotation.y = seat.heading;
-      model.update(0.016, 0, { sit: true });
+      model.update(0.016, 0, { sit: seat.sit });
       model.root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
@@ -312,6 +313,8 @@ export class Classroom6G {
         heading: seat.heading,
         loungeSeat: seat.pos.clone(),
         loungeHeading: seat.heading,
+        loungeSit: seat.sit,
+        outdoorHome: !!seat.outdoor,
         path: [],
         pathIdx: 0,
         mode: 'lounge',
@@ -379,23 +382,32 @@ export class Classroom6G {
         const shouldTeach = !snap.isRecess && t.id === nextTeacherId;
         if (!shouldTeach && (t.mode === 'in_class' || t.mode === 'to_class')) {
           t.mode = 'to_lounge';
-          t.path =
-            t.pos.z < -20.5 && t.pos.x < 8
-              ? [DOOR_IN, CORRIDOR_G6, TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat]
-              : [TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat];
+          if (t.outdoorHome) {
+            t.path = [DOOR_IN, CORRIDOR_G6, CORRIDOR_MAIN, ENTRANCE_OUT, t.loungeSeat];
+          } else if (t.loungeSit) {
+            t.path =
+              t.pos.z < -20.5 && t.pos.x < 8
+                ? [DOOR_IN, CORRIDOR_G6, TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat]
+                : [TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat];
+          } else {
+            t.path = [DOOR_IN, CORRIDOR_G6, t.loungeSeat];
+          }
           t.pathIdx = 0;
           this.updateTeacherTag(t, TEACHERS[t.id].subjectLabel);
         }
       }
-      // Dispatch active period's teacher from Öğretmenler Odası to 6-G!
+      // Dispatch active period's teacher from Öğretmenler Odası / branch post to 6-G!
       if (nextTeacher && !snap.isRecess) {
         this.updateTeacherTag(nextTeacher, snap.course.name);
         if (nextTeacher.mode !== 'in_class' && nextTeacher.mode !== 'to_class') {
           nextTeacher.mode = 'to_class';
-          nextTeacher.path =
-            nextTeacher.pos.x > 8 && nextTeacher.pos.z < -20.5
-              ? [TR_DOOR_IN, TR_CORRIDOR, CORRIDOR_G6, DOOR_IN, this.teacherSpot]
-              : [CORRIDOR_G6, DOOR_IN, this.teacherSpot];
+          if (nextTeacher.outdoorHome && nextTeacher.pos.z > -15) {
+            nextTeacher.path = [ENTRANCE_OUT, CORRIDOR_MAIN, CORRIDOR_G6, DOOR_IN, this.teacherSpot];
+          } else if (nextTeacher.pos.x > 8 && nextTeacher.pos.z < -20.5) {
+            nextTeacher.path = [TR_DOOR_IN, TR_CORRIDOR, CORRIDOR_G6, DOOR_IN, this.teacherSpot];
+          } else {
+            nextTeacher.path = [CORRIDOR_G6, DOOR_IN, this.teacherSpot];
+          }
           nextTeacher.pathIdx = 0;
         }
       }
@@ -488,6 +500,72 @@ export class Classroom6G {
       seatPos: matched.seatPos.clone(),
       colLabel,
     };
+  }
+
+  /** When Enes Batur visits the school yard, Nisa automatically walks right beside him! */
+  setEnesEventTarget(pos: THREE.Vector3 | null): void {
+    const wasActive = !!this.enesYardTarget;
+    this.enesYardTarget = pos ? pos.clone() : null;
+    if (!pos) {
+      this.nisaEnesBubbleShown = false;
+      if (wasActive) {
+        const nisa = this.students.find((s) => s.name === 'Nisa');
+        if (nisa && !nisa.claimedByPlayer) {
+          nisa.path = this.isRecess ? [nisa.recessHome] : [ENTRANCE_OUT, CORRIDOR_MAIN, CORRIDOR_G6, DOOR_IN, nisa.seatPos];
+          nisa.pathIdx = 0;
+        }
+      }
+      return;
+    }
+    if (!wasActive) {
+      const nisa = this.students.find((s) => s.name === 'Nisa');
+      if (nisa && !nisa.claimedByPlayer) {
+        nisa.seated = false;
+        const standSpot = new THREE.Vector3(pos.x + 1.35, 0, pos.z + 0.55);
+        nisa.path =
+          nisa.pos.z < -20.5
+            ? [DOOR_IN, CORRIDOR_G6, CORRIDOR_MAIN, ENTRANCE_OUT, standSpot]
+            : nisa.pos.z < -15.5
+              ? [CORRIDOR_MAIN, ENTRANCE_OUT, standSpot]
+              : [standSpot];
+        nisa.pathIdx = 0;
+      }
+    }
+  }
+
+  /** During the 30s Manifest Concert countdown & live show, 6-G students gather in front of the yard stage! */
+  setConcertGatherTarget(stagePos: THREE.Vector3 | null): void {
+    const wasActive = !!this.concertStageTarget;
+    this.concertStageTarget = stagePos ? stagePos.clone() : null;
+    if (stagePos && !wasActive) {
+      this.students.forEach((s, idx) => {
+        if (s.claimedByPlayer) return;
+        s.seated = false;
+        const row = Math.floor(idx / 9);
+        const col = idx % 9;
+        const crowdSpot = new THREE.Vector3(
+          stagePos.x - 3.6 + col * 0.9 + (row % 2) * 0.35,
+          0,
+          stagePos.z + 3.0 + row * 1.15,
+        );
+        s.exitDelay = (idx % 6) * 0.2;
+        s.path =
+          s.pos.z < -20.5
+            ? [DOOR_IN, CORRIDOR_G6, CORRIDOR_MAIN, ENTRANCE_OUT, crowdSpot]
+            : s.pos.z < -15.5
+              ? [CORRIDOR_MAIN, ENTRANCE_OUT, crowdSpot]
+              : [crowdSpot];
+        s.pathIdx = 0;
+      });
+    } else if (!stagePos && wasActive) {
+      this.students.forEach((s) => {
+        if (s.claimedByPlayer) return;
+        s.path = this.isRecess
+          ? [s.recessHome]
+          : [ENTRANCE_OUT, CORRIDOR_MAIN, CORRIDOR_G6, DOOR_IN, s.seatPos];
+        s.pathIdx = 0;
+      });
+    }
   }
 
   /** Live world position of a named 6-G student (tracks both desk & recess positions). */
@@ -626,7 +704,8 @@ export class Classroom6G {
     // Update all 11 teachers (walking between Öğretmenler Odası and 6-G, sitting in lounge, teaching in 6-G)
     for (const t of this.teachers.values()) {
       const td = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
-      t.tag.visible = td < 4.5 && !(this.speechBubble.visible && td < 2.2);
+      t.model.root.visible = td < 25 || t.mode === 'to_class' || t.mode === 'to_lounge';
+      t.tag.visible = td < 3.6 && Math.abs(playerPos.y - t.pos.y) < 1.8 && !(this.speechBubble.visible && td < 2.2);
 
       if (t.pathIdx < t.path.length) {
         const target = t.path[t.pathIdx];
@@ -660,7 +739,7 @@ export class Classroom6G {
       } else if (t.mode === 'lounge') {
         t.model.root.position.copy(t.loungeSeat);
         t.model.root.rotation.y = t.loungeHeading;
-        if (td < 32) t.model.update(dt, 0, { sit: true });
+        if (td < 28) t.model.update(dt, 0, { sit: t.loungeSit, wave: !t.loungeSit && td < 5.0 && td > 1.8 });
       } else {
         t.model.root.position.copy(t.pos);
         if (td < 32) t.model.update(dt, 0, { wave: td < 5.5 && td > 1.8 });
@@ -676,15 +755,30 @@ export class Classroom6G {
         continue;
       }
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
+      s.model.root.visible = sd < 25;
       const nearNoticeBoard = s.pos.x > 12.5 && s.pos.x < 17.8 && s.pos.z < -19.2 && s.pos.z > -21.2;
-      s.tag.visible = sd < 2.9 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);
+      s.tag.visible = sd < 2.6 && Math.abs(playerPos.y - s.pos.y) < 1.8 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);
 
       if (s.exitDelay > 0) {
         s.exitDelay -= dt;
         continue;
       }
 
-      if (s.pathIdx < s.path.length) {
+      if (this.concertStageTarget && s.pathIdx >= s.path.length) {
+        s.model.root.position.copy(s.pos);
+        const faceYaw = Math.atan2(-(this.concertStageTarget.x - s.pos.x), -(this.concertStageTarget.z - s.pos.z));
+        s.model.root.rotation.y = faceYaw;
+        if (sd < 25) s.model.update(dt, 0.5, { wave: true });
+      } else if (s.name === 'Nisa' && this.enesYardTarget && s.pathIdx >= s.path.length) {
+        s.model.root.position.copy(s.pos);
+        const faceYaw = Math.atan2(-(this.enesYardTarget.x - s.pos.x), -(this.enesYardTarget.z - s.pos.z));
+        s.model.root.rotation.y = faceYaw;
+        if (sd < 30) s.model.update(dt, 0, { wave: true });
+        if (!this.nisaEnesBubbleShown && sd < 22) {
+          this.nisaEnesBubbleShown = true;
+          this.showBubble('Nisa', 'İnanamıyorum Enes Batur okulumuzda! Hemen yanındayım!! ✨', '#e11d48', new THREE.Vector3(s.pos.x, s.pos.y + 2.0, s.pos.z));
+        }
+      } else if (s.pathIdx < s.path.length) {
         const target = s.path[s.pathIdx];
         const dx = target.x - s.pos.x;
         const dz = target.z - s.pos.z;

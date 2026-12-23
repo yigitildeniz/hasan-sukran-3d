@@ -1,3 +1,9 @@
+const IS_MOBILE =
+  typeof window !== 'undefined' &&
+  (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    window.innerWidth <= 900);
+
 /** Global tunables. Coordinates: +X = east, -Z = north, +Y = up. 1 unit = 1 metre. */
 export const CONFIG = {
   world: {
@@ -35,10 +41,11 @@ export const CONFIG = {
     decayInterval: 4.5,
   },
   graphics: {
-    shadowMapSize: 2048,
+    isMobile: IS_MOBILE,
+    shadowMapSize: IS_MOBILE ? 512 : 2048,
     shadowExtent: 70,
-    maxPixelRatio: 1.5,
-    bloom: true,
+    maxPixelRatio: 1.0,
+    bloom: !IS_MOBILE,
   },
 } as const;
 

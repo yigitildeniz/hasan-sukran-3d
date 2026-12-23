@@ -141,7 +141,7 @@ export class KantinMenuModal {
         <div class="kantin-list"></div>
 
         <div class="kantin-footer">
-          <span>Satın alınan ürünler enerjini doldurur ve puan kazandırır</span>
+          <span>Satın alınan ürünler 🎒 Çantana eklenir ve otomatik kaydedilir</span>
           <button type="button" class="mod-resume kantin-exit-btn">Kapat</button>
         </div>
       </div>

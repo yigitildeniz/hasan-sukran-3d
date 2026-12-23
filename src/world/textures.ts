@@ -509,6 +509,61 @@ export function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, 
   ctx.closePath();
 }
 
+/** Lightweight 128x128 terrazzo/striped Turkish school corridor tile texture. */
+export function schoolTileTexture(): THREE.Texture {
+  return cached('school-tile', () => {
+    const [c, ctx] = canvas(128, 128);
+    ctx.fillStyle = '#e8e2d5';
+    ctx.fillRect(0, 0, 128, 128);
+    // Subtle checkerboard gloss variation
+    ctx.fillStyle = '#dfd8c8';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(64, 64, 64, 64);
+    // Light diagonal terrazzo veining & speckles
+    noise(ctx, 128, 128, 0.055, 650);
+    ctx.strokeStyle = 'rgba(130, 120, 102, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 62, 62);
+    ctx.strokeRect(65, 1, 62, 62);
+    ctx.strokeRect(1, 65, 62, 62);
+    ctx.strokeRect(65, 65, 62, 62);
+    // Faint sheen stripe
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(0, 0, 128, 4);
+    ctx.fillRect(0, 64, 128, 3);
+    return toTexture(c, true, true);
+  });
+}
+
+/** Lightweight 128x128 fine plaster/paint grain texture for school walls. */
+export function plasterGrainTexture(baseHex = '#eee8da'): THREE.Texture {
+  return cached(`plaster-${baseHex}`, () => {
+    const [c, ctx] = canvas(128, 128);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 128, 128);
+    noise(ctx, 128, 128, 0.045, 900);
+    return toTexture(c, true, true);
+  });
+}
+
+/** Lightweight 128x128 wood/walnut grain texture for doors, frames, and desks. */
+export function woodGrainTexture(baseHex = '#8a5a35', grainHex = '#5f3b20'): THREE.Texture {
+  return cached(`wood-${baseHex}-${grainHex}`, () => {
+    const [c, ctx] = canvas(128, 128);
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = grainHex;
+    for (let y = 0; y < 128; y += 5) {
+      const a = 0.08 + rand() * 0.14;
+      ctx.globalAlpha = a;
+      ctx.fillRect(0, y, 128, 1 + Math.floor(rand() * 2));
+    }
+    ctx.globalAlpha = 1;
+    noise(ctx, 128, 128, 0.035, 350);
+    return toTexture(c, true, true);
+  });
+}
+
 /** Scale a BoxGeometry's per-face UVs so textures tile in world units (tileU x tileV metres). */
 export function worldUVBox(w: number, h: number, d: number, tileU: number, tileV: number): THREE.BoxGeometry {
   const g = new THREE.BoxGeometry(w, h, d);

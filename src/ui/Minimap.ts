@@ -3,10 +3,17 @@ import type { MapFeature } from '../world/types';
 import type { AuthorityNPC } from '../entities/AuthorityNPC';
 import type { Vehicle } from '../entities/Vehicle';
 
+export interface MinimapPlayerDot {
+  id: string;
+  name: string;
+  color: string;
+  pos: THREE.Vector3;
+}
+
 /**
  * GTA 6-style rotating top-left radar minimap rendered on an HTML5 Canvas.
  * Draws buildings, roads, school yard, park, authority NPCs (with vision cones),
- * drivable vehicles and the active objective marker (clamped to edge when far).
+ * drivable vehicles, live multiplayer players, and the active objective marker.
  */
 export class Minimap {
   readonly canvas: HTMLCanvasElement;
@@ -32,6 +39,7 @@ export class Minimap {
     target: THREE.Vector3 | null,
     targetColor: string,
     time: number,
+    remotePlayers: MinimapPlayerDot[] = [],
   ): void {
     const ctx = this.ctx;
     const size = this.canvas.width / Math.min(window.devicePixelRatio || 1, 2);
@@ -102,6 +110,20 @@ export class Minimap {
       ctx.stroke();
     }
 
+    // Live Multiplayer Players (distinct colored dots with crisp white border)
+    for (const rp of remotePlayers) {
+      const rx = (rp.pos.x - playerPos.x) * scale;
+      const rz = (rp.pos.z - playerPos.z) * scale;
+      if (Math.hypot(rx, rz) > size * 1.08) continue;
+      ctx.beginPath();
+      ctx.arc(rx, rz, 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = rp.color || '#38bdf8';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+
     // Objective target (clamped to radar perimeter if off-screen)
     if (target) {
       let tx = (target.x - playerPos.x) * scale;
@@ -127,7 +149,7 @@ export class Minimap {
 
     ctx.restore();
 
-    // Player arrow in center
+    // Player arrow in center (distinct bright orange/gold arrow)
     ctx.save();
     ctx.translate(half, half);
     ctx.beginPath();
@@ -136,7 +158,7 @@ export class Minimap {
     ctx.lineTo(0, 3);
     ctx.lineTo(-5.5, 6);
     ctx.closePath();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#fb923c';
     ctx.fill();
     ctx.strokeStyle = '#0e131b';
     ctx.lineWidth = 1.5;

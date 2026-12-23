@@ -3,6 +3,8 @@ import type { Input } from '../game/Input';
 export interface TouchHUDState {
   active: boolean;
   inVehicle: boolean;
+  isCar?: boolean;
+  driftMode?: boolean;
   hasInteract: boolean;
   hasVehicle: boolean;
   hasConsume: boolean;
@@ -25,6 +27,7 @@ export class TouchControls {
   private btnJump: HTMLButtonElement;
   private btnCam: HTMLButtonElement;
   private btnHorn: HTMLButtonElement;
+  private btnDrift: HTMLButtonElement;
   private btnNoodle: HTMLButtonElement;
   private btnSprint: HTMLButtonElement;
   private btnCrouch: HTMLButtonElement;
@@ -61,6 +64,7 @@ export class TouchControls {
 
       <div class="touch-right">
         <button type="button" class="touch-btn secondary hidden" data-act="noodle" title="Noodle" aria-label="Noodle">🍜</button>
+        <button type="button" class="touch-btn drift hidden" data-act="drift" title="Drift Modu" aria-label="Drift Modu">DRIFT</button>
         <button type="button" class="touch-btn secondary hidden" data-act="horn" title="Korna" aria-label="Korna">📯</button>
         <button type="button" class="touch-btn secondary hidden" data-act="cam" title="Kamera" aria-label="Kamera">🎥</button>
         <button type="button" class="touch-btn vehicle hidden" data-act="vehicle" title="Araç" aria-label="Araç">🚗</button>
@@ -79,6 +83,7 @@ export class TouchControls {
     this.btnJump = this.root.querySelector('[data-act="jump"]')!;
     this.btnCam = this.root.querySelector('[data-act="cam"]')!;
     this.btnHorn = this.root.querySelector('[data-act="horn"]')!;
+    this.btnDrift = this.root.querySelector('[data-act="drift"]')!;
     this.btnNoodle = this.root.querySelector('[data-act="noodle"]')!;
     this.btnSprint = this.root.querySelector('[data-act="sprint"]')!;
     this.btnCrouch = this.root.querySelector('[data-act="crouch"]')!;
@@ -229,6 +234,7 @@ export class TouchControls {
     tap(this.btnF, 'KeyF');
     tap(this.btnCam, 'KeyV');
     tap(this.btnHorn, 'KeyH');
+    tap(this.btnDrift, 'KeyG');
     tap(this.btnNoodle, 'KeyQ');
     hold(this.btnJump, 'Space');
 
@@ -271,6 +277,8 @@ export class TouchControls {
     this.btnF.classList.toggle('highlight', state.hasVehicle || state.inVehicle);
     this.btnCam.classList.toggle('hidden', !state.inVehicle);
     this.btnHorn.classList.toggle('hidden', !state.inVehicle);
+    this.btnDrift.classList.toggle('hidden', !state.inVehicle || !state.isCar);
+    this.btnDrift.classList.toggle('active', !!state.driftMode);
     this.btnNoodle.classList.toggle('hidden', !state.hasConsume);
     this.btnJump.textContent = state.inVehicle ? '■' : '↑';
   }

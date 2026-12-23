@@ -90,7 +90,7 @@ export class KomageneMenuModal {
         <div class="kantin-list"></div>
 
         <div class="kantin-footer">
-          <span>Çiğ köfte yiyerek enerjini ve canını tamamen yenileyebilirsin</span>
+          <span>Satın alınan ürünler 🎒 Çantana eklenir; istediğin an kullanabilirsin</span>
           <button type="button" class="mod-resume komagene-exit-btn">Kapat</button>
         </div>
       </div>

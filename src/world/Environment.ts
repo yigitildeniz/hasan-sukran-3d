@@ -22,7 +22,7 @@ export class Environment {
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene;
-    scene.fog = new THREE.Fog(COLORS.fog, 90, 420);
+    scene.fog = new THREE.Fog(COLORS.fog, 75, 360);
 
     this.sky = new Sky();
     this.sky.scale.setScalar(4500);
@@ -62,11 +62,11 @@ export class Environment {
     this.stars = new THREE.Points(starGeo, starMat);
     scene.add(this.stars);
 
-    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7a62, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7a62, CONFIG.graphics.isMobile ? 1.15 : 0.85);
     scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !CONFIG.graphics.isMobile;
     const s = this.sun.shadow;
     s.mapSize.set(CONFIG.graphics.shadowMapSize, CONFIG.graphics.shadowMapSize);
     const e = CONFIG.graphics.shadowExtent;
@@ -152,7 +152,9 @@ export class Environment {
     );
     this.hemi.color.copy(this.hemiSky);
     this.hemi.groundColor.copy(this.hemiGround);
-    this.hemi.intensity = THREE.MathUtils.lerp(0.42, 0.88, dayFactor);
+    this.hemi.intensity = CONFIG.graphics.isMobile
+      ? THREE.MathUtils.lerp(0.74, 1.18, dayFactor)
+      : THREE.MathUtils.lerp(0.42, 0.88, dayFactor);
 
     // Fog color
     if (this.scene.fog instanceof THREE.Fog) {
