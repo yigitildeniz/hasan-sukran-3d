@@ -823,5 +823,20 @@
     "topStyle": "jacket",
     "accessory": "book",
     "specialNote": "Hasan Şükran Saruhan Ortaokulu mezunu; Atatürk Köşesi'nin yanında okulu ziyarete gelmiş."
+  },
+  {
+    "id": "7n_tugay",
+    "fileSlug": "7N-tugay",
+    "name": "Tugay",
+    "className": "7/N",
+    "gender": "M",
+    "accent": "#06b6d4",
+    "pos": [-11.2, 0, 17.5],
+    "yaw": 3.05,
+    "hairStyle": "short",
+    "hair": "#1f1916",
+    "top": "#0891b2",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
   }
 ]

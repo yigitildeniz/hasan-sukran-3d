@@ -563,8 +563,8 @@ export class CampusBots {
     }
 
     // 3. Göktürk casual patrol (gathers at Manifest concert stage OR near Enes Batur!)
-    const cullDist = 260;
-    const animDist = 45;
+    const cullDist = 95;
+    const animDist = 32;
     const gDist = Math.hypot(playerPos.x - this.gokturkPos.x, playerPos.z - this.gokturkPos.z);
     this.gokturkModel.root.visible = gDist < cullDist;
     this.gokturkTag.visible = gDist < 6.8;

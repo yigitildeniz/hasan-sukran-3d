@@ -164,10 +164,19 @@ export class CommunityStudents {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    const cullDist = 260;
-    const animDist = 45;
+    // Balanced culling: yard students stay visible across the whole yard (70u mobile / 95u desktop),
+    // while corridor students (y >= 0.3) are hidden when the player is outside the building.
+    const playerIndoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
+    const cullDist = CONFIG.graphics.isMobile ? 68 : 95;
+    const animDist = CONFIG.graphics.isMobile ? 24 : 32;
     for (const s of this.list) {
       if (s.claimedByPlayer) {
+        s.model.root.visible = false;
+        s.tag.visible = false;
+        continue;
+      }
+      const studentIndoors = s.pos.y >= 0.3 && s.pos.z < -15.8;
+      if (studentIndoors && !playerIndoors) {
         s.model.root.visible = false;
         s.tag.visible = false;
         continue;

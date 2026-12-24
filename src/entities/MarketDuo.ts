@@ -174,8 +174,8 @@ export class MarketDuo {
 
   update(dt: number, playerPos: THREE.Vector3): void {
     const dist = Math.hypot(playerPos.x - this.center.x, playerPos.z - this.center.z);
-    this.root.visible = dist < 260;
-    if (dist > 45) return;
+    this.root.visible = dist < 95;
+    if (dist > 32) return;
 
     this.animTime += dt;
 

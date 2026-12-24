@@ -305,15 +305,17 @@ export class Classroom8N {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
+    // Indoor culling: hide 8/N room & 26 seated students while player is outside or far away
+    const indoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
     const roomDist = Math.hypot(playerPos.x - -34, playerPos.z - -25.5);
-    this.root.visible = roomDist < 240;
+    this.root.visible = indoors && roomDist < 42;
     if (!this.root.visible) return;
 
     for (const s of this.students) {
       if (s.claimedByPlayer) continue;
       const sd = Math.hypot(playerPos.x - s.seatPos.x, playerPos.z - s.seatPos.z);
       s.tag.visible = sd < 2.8 && Math.abs(playerPos.y - s.seatPos.y) < 1.8;
-      if (sd < 45) {
+      if (sd < 28) {
         s.model.update(dt, 0, { sit: true });
       }
     }

@@ -373,8 +373,9 @@ export class SchoolFaculty {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Coarse campus bounding check: keep teachers visible from across the yard/streets (250u)
-    if (playerPos.x < -240 || playerPos.x > 240 || playerPos.z < -240 || playerPos.z > 240) {
+    // Coarse campus check + indoor culling: hide ~78 teachers when far outside the school
+    const indoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
+    if (playerPos.x < -68 || playerPos.x > 68 || playerPos.z < -62 || playerPos.z > 48) {
       if (this.root.visible) this.root.visible = false;
       return;
     }
@@ -382,9 +383,10 @@ export class SchoolFaculty {
 
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[i];
-      // Strict floor culling: only render teachers on the player's active floor/elevation!
+      // Strict floor & indoor culling: hide interior teachers while player is outdoors in the yard!
       const sameFloor = Math.abs(playerPos.y - m.pos.y) < 2.25;
-      if (!sameFloor) {
+      const teacherIndoors = m.pos.y >= 0.3 && m.pos.z < -15.8;
+      if (!sameFloor || (teacherIndoors && !indoors)) {
         if (m.model.root.visible) m.model.root.visible = false;
         continue;
       }
@@ -393,8 +395,8 @@ export class SchoolFaculty {
       const dz = playerPos.z - m.pos.z;
       const d2 = dx * dx + dz * dz;
 
-      // Keep 3D bodies visible up to 250u (62500), pause animations & hide tags beyond 45u (2025)
-      if (d2 > 62500) {
+      // Balanced visibility (60u = 3600), animate only within 28u (784)
+      if (d2 > 3600) {
         if (m.model.root.visible) m.model.root.visible = false;
         continue;
       }
@@ -408,8 +410,8 @@ export class SchoolFaculty {
         m.tag.visible = false;
       }
 
-      // Animate & gently face player only when within 45u (2025) for smooth mobile FPS
-      if (d2 < 2025) {
+      // Animate & gently face player only when within 28u (784) for smooth mobile FPS
+      if (d2 < 784) {
         if (!m.sit && d2 < 36) {
           const target = Math.atan2(-dx, -dz);
           const diff = THREE.MathUtils.euclideanModulo(target - m.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
