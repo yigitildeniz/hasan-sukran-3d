@@ -716,10 +716,10 @@ export class Game {
         this.audio.elevatorDing();
         const desc =
           floor === 1
-            ? '1. Kat (Zemin / Kantin & 6. Sınıflar)'
+            ? '1. Kat (Zemin / Kantin, 6-G ve 8/N)'
             : floor === 2
-              ? '2. Kat (7. Sınıflar: 7-A..7-E)'
-              : '3. Kat (8. Sınıflar: 8-A..8-E)';
+              ? '2. Kat (7. Sınıflar · 7/F Sınıfı)'
+              : '3. Kat (8. Sınıflar · 8/A Sınıfı)';
         this.hud.showToast(`🛗 ${floor}. Kata Geldin`, desc, 'green', 2.8);
       },
       onToggleOpen: (open) => {
@@ -1586,7 +1586,7 @@ export class Game {
                 );
               } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
                 this.audio.interact();
-                this.hud.showToast('🛗 Asansör Kapalı', 'Asansör şimdilik kullanılamıyor.', 'red', 2.8);
+                this.elevatorModal.setOpen(true);
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
@@ -2034,7 +2034,7 @@ export class Game {
         : null;
     const nearestChatNpc = !this.player.vehicle ? this.findNearestChatTarget(this.player.pos, 3.6) : null;
     const elevatorPrompt = !this.player.vehicle && this.isNearElevator(this.player.pos)
-      ? '🛗 Asansör şimdilik kullanılamıyor'
+      ? '🛗 Asansör — Kat Seç (1. / 2. / 3. Kat)'
       : null;
     const chessPrompt = !this.player.vehicle &&
       Math.hypot(this.player.pos.x - this.schoolSpots.chessTable.x, this.player.pos.z - this.schoolSpots.chessTable.z) <= 2.6

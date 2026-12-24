@@ -891,19 +891,19 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   {
     const elevDoorMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.72 });
     const elevFrameMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.65 });
-    const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 1.4 });
+    const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 1.5 });
 
-    const buildElevatorFront = (fy: number, _floorNum: 1 | 2 | 3) => {
+    const buildElevatorFront = (fy: number, floorNum: 1 | 2 | 3) => {
       // Dark steel surround frame & silver double sliding doors
       boxMM(ctx, ELEV_X - 1.08, ELEV_X + 1.08, fy, fy + 2.55, ELEV_Z - 0.14, ELEV_Z + 0.04, elevFrameMat, { collide: false });
       boxMM(ctx, ELEV_X - 0.92, ELEV_X - 0.02, fy + 0.02, fy + 2.42, ELEV_Z - 0.16, ELEV_Z - 0.08, elevDoorMat, { collide: false });
       boxMM(ctx, ELEV_X + 0.02, ELEV_X + 0.92, fy + 0.02, fy + 2.42, ELEV_Z - 0.16, ELEV_Z - 0.08, elevDoorMat, { collide: false });
-      // Digital LED floor indicator above doors (temporarily closed)
+      // Digital LED floor indicator above doors (active!)
       const led = new THREE.Mesh(
         new THREE.PlaneGeometry(1.95, 0.38),
         new THREE.MeshStandardMaterial({
-          map: signTexture(['ASANSÖR • KAPALI'], { w: 480, h: 96, bg: '#1e1b24', fg: '#f87171', border: '#ef4444' }),
-          emissive: '#221015',
+          map: signTexture([`ASANSÖR • ${floorNum}. KAT`], { w: 480, h: 96, bg: '#0f172a', fg: '#38bdf8', border: '#10b981' }),
+          emissive: '#0c2330',
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,

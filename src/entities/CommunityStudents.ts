@@ -39,6 +39,10 @@ export interface CommunityStudentRuntime {
   classYaw: number;
   baseYaw: number;
   inClass: boolean;
+  waypoints: THREE.Vector3[];
+  wpIdx: number;
+  walkSpeed: number;
+  pauseTimer: number;
   look: CharacterLook;
   model: CharacterModel;
   tag: THREE.Sprite;
@@ -75,9 +79,63 @@ function makeStudentLook(def: CommunityStudentDef, idx: number): CharacterLook {
   };
 }
 
+/** Build a safe, obstacle-free natural roaming loop around each NPC's home area. */
+function makeWanderLoop(def: CommunityStudentDef, idx: number, home: THREE.Vector3): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = [home.clone()];
+  const seed = idx * 1.6180339;
+
+  // Mezun Yiğit Efe Mor stays proudly right beside Atatürk Köşesi with gentle movement
+  if (def.id === 'mezun_yigit_efe_mor') {
+    pts.push(new THREE.Vector3(-22.4, 0, -9.1), new THREE.Vector3(-20.8, 0, -9.2));
+    return pts;
+  }
+
+  // Corridor students (y ≈ 0.6) stroll gently along the hallway clear of elevator door (x = 12.6)
+  if (home.y >= 0.3 && home.y < 2.0) {
+    const minX = -36.5;
+    const maxX = home.x > 13.5 ? 18.5 : 10.6;
+    const span = 2.6 + (idx % 4) * 0.85;
+    const x1 = THREE.MathUtils.clamp(home.x - span, minX, maxX);
+    const x2 = THREE.MathUtils.clamp(home.x + span, minX, maxX);
+    const zBase = THREE.MathUtils.clamp(home.z, -19.2, -18.2);
+    pts.push(new THREE.Vector3(x1, home.y, zBase), new THREE.Vector3(x2, home.y, zBase + (idx % 2 === 0 ? 0.35 : -0.35)));
+    return pts;
+  }
+
+  // Outdoor yard students roam smoothly across open yard triangles (avoiding tree, pedestal & walls)
+  const clampYard = (x: number, z: number): THREE.Vector3 => {
+    let cx = THREE.MathUtils.clamp(x, -36.5, 18.5);
+    let cz = THREE.MathUtils.clamp(z, -10.5, 22.8);
+    // Keep clear of the Christmas tree at (-17.2, -2.2)
+    const td = Math.hypot(cx - -17.2, cz - -2.2);
+    if (td < 3.4) {
+      const ang = Math.atan2(cz - -2.2, cx - -17.2);
+      cx = -17.2 + Math.cos(ang) * 3.5;
+      cz = -2.2 + Math.sin(ang) * 3.5;
+    }
+    // Keep clear of Atatürk pedestal (-22.6, -11.2)
+    const ad = Math.hypot(cx - -22.6, cz - -11.2);
+    if (ad < 2.6) {
+      cz = -8.4;
+    }
+    return new THREE.Vector3(cx, 0, cz);
+  };
+
+  const rad = 3.2 + (idx % 5) * 0.75;
+  const a1 = seed % (Math.PI * 2);
+  const a2 = a1 + 2.1;
+  const a3 = a1 + 4.2;
+  pts.push(
+    clampYard(home.x + Math.cos(a1) * rad, home.z + Math.sin(a1) * rad),
+    clampYard(home.x + Math.cos(a2) * rad, home.z + Math.sin(a2) * rad),
+    clampYard(home.x + Math.cos(a3) * (rad * 0.75), home.z + Math.sin(a3) * (rad * 0.75)),
+  );
+  return pts;
+}
+
 /**
  * Dynamic community student NPC system loaded directly from `src/data/students.json`.
- * Preserves mobile FPS with shared CharacterModel geometry/materials and 25m distance culling.
+ * Preserves mobile FPS with shared CharacterModel geometry/materials and distance-aware animation.
  */
 export class CommunityStudents {
   readonly root = new THREE.Group();
@@ -116,6 +174,7 @@ export class CommunityStudents {
       tag.visible = false;
       model.root.add(tag);
 
+      const waypoints = makeWanderLoop(def, idx, recessPos);
       this.root.add(model.root);
       this.list.push({
         def,
@@ -126,6 +185,10 @@ export class CommunityStudents {
         classYaw: def.classYaw ?? 0,
         baseYaw: def.yaw,
         inClass: false,
+        waypoints,
+        wpIdx: idx % waypoints.length,
+        walkSpeed: 1.15 + (idx % 6) * 0.14,
+        pauseTimer: (idx % 7) * 0.45,
         look,
         model,
         tag,
@@ -206,9 +269,9 @@ export class CommunityStudents {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Keep 3D bodies visible from far away (250u) on matching elevation, pause animations & hide tags past 45u for mobile FPS
+    // Keep 3D bodies visible from far away (250u) on matching elevation; roam & animate smoothly within 60u!
     const cullDist = 250;
-    const animDist = 45;
+    const animDist = CONFIG.graphics.isMobile ? 45 : 65;
     for (const s of this.list) {
       if (s.claimedByPlayer) {
         s.model.root.visible = false;
@@ -224,21 +287,56 @@ export class CommunityStudents {
       const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
       const visible = d < cullDist;
       s.model.root.visible = visible;
-      if (!visible || d > animDist) {
+      if (!visible) {
         s.tag.visible = false;
         continue;
       }
 
-      s.tag.visible = d < 5.6 && Math.abs(playerPos.y - s.pos.y) < 1.8;
-      if (!s.inClass && d < 5.5 && Math.abs(playerPos.y - s.pos.y) < 1.8) {
+      const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
+      s.tag.visible = d < 5.6 && sameFloor;
+
+      // Classroom seated students sit naturally at their desks
+      if (s.inClass) {
+        s.model.root.position.copy(s.pos);
+        const diff = THREE.MathUtils.euclideanModulo(s.baseYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+        s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 3.5));
+        if (d < animDist) s.model.update(dt, 0, { sit: true });
+        continue;
+      }
+
+      // Autonomous natural roaming across the schoolyard & corridors!
+      const playerTalkingRange = d < 3.1 && sameFloor;
+      if (playerTalkingRange) {
+        // Politely pause & face the player when they come right up to talk!
         const targetYaw = Math.atan2(-(playerPos.x - s.pos.x), -(playerPos.z - s.pos.z));
         const diff = THREE.MathUtils.euclideanModulo(targetYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-        s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 4.5));
-      } else {
-        const diff = THREE.MathUtils.euclideanModulo(s.baseYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-        s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 2.5));
+        s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 5.0));
+        s.model.update(dt, 0, { wave: d > 1.5 });
+      } else if (s.pauseTimer > 0) {
+        s.pauseTimer -= dt;
+        if (d < animDist) {
+          s.model.update(dt, 0, { wave: d < 5.2 && d > 1.6 });
+        }
+      } else if (s.waypoints.length > 1) {
+        const target = s.waypoints[s.wpIdx];
+        const dx = target.x - s.pos.x;
+        const dz = target.z - s.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.35) {
+          s.wpIdx = (s.wpIdx + 1) % s.waypoints.length;
+          s.pauseTimer = 1.4 + ((s.wpIdx * 1.37 + Math.abs(s.recessPos.x)) % 2.4);
+          if (d < animDist) s.model.update(dt, 0, {});
+        } else {
+          const step = Math.min(dist, s.walkSpeed * dt);
+          s.pos.x += (dx / dist) * step;
+          s.pos.z += (dz / dist) * step;
+          s.model.root.position.copy(s.pos);
+          const walkYaw = Math.atan2(-dx, -dz);
+          const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+          s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 5.5));
+          if (d < animDist) s.model.update(dt, s.walkSpeed, {});
+        }
       }
-      s.model.update(dt, 0, s.inClass ? { sit: true } : { wave: d < 4.8 && d > 1.6 });
     }
   }
 }
