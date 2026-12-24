@@ -21,42 +21,66 @@ const MEMBERS: ManifestMemberSpec[] = [
     id: 'manifest_mina',
     name: 'Mina',
     accent: '#f472b6',
-    look: { skin: '#ecd0b8', hair: '#2a1812', hairStyle: 'long', top: '#db2777', topStyle: 'jacket', shirt: '#ffffff', bottom: '#1e1b2e', shoes: '#f8fafc', scale: 0.9 },
+    look: {
+      skin: '#ecd0b8', hair: '#2a1812', hairStyle: 'wavy_long', top: '#db2777', topStyle: 'jacket',
+      shirt: '#ffffff', accent: '#f472b6', bottom: '#1e1b2e', shoes: '#f8fafc', scale: 0.9,
+      build: 'slim', expression: 'excited', eyeColor: '#5c3a21', accessory: 'mic',
+    },
     offsetX: -2.25, offsetZ: -0.3,
   },
   {
     id: 'manifest_esin',
     name: 'Esin',
     accent: '#a78bfa',
-    look: { skin: '#e8c1a0', hair: '#1d1816', hairStyle: 'long', top: '#7c3aed', topStyle: 'hoodie', accent: '#f5d0fe', bottom: '#1f2937', shoes: '#ffffff', scale: 0.91 },
+    look: {
+      skin: '#e8c1a0', hair: '#1d1816', hairStyle: 'ponytail', top: '#7c3aed', topStyle: 'hoodie',
+      accent: '#f5d0fe', bottom: '#1f2937', shoes: '#ffffff', scale: 0.91,
+      build: 'athletic', expression: 'cheerful', eyeColor: '#3b281c', accessory: 'mic',
+    },
     offsetX: -1.35, offsetZ: 0.22,
   },
   {
     id: 'manifest_lidya',
     name: 'Lidya',
     accent: '#38bdf8',
-    look: { skin: '#f0d5be', hair: '#c79a52', hairStyle: 'long', top: '#0284c7', topStyle: 'jacket', shirt: '#f8fafc', bottom: '#1e293b', shoes: '#ffffff', scale: 0.89 },
+    look: {
+      skin: '#f0d5be', hair: '#c79a52', hairStyle: 'wavy_long', top: '#0284c7', topStyle: 'jacket',
+      shirt: '#f8fafc', accent: '#38bdf8', bottom: '#1e293b', shoes: '#ffffff', scale: 0.89,
+      build: 'slim', expression: 'cheerful', eyeColor: '#2563eb', accessory: 'mic',
+    },
     offsetX: -0.45, offsetZ: -0.22,
   },
   {
     id: 'manifest_hilal',
     name: 'Hilal',
     accent: '#fb923c',
-    look: { skin: '#e5ba97', hair: '#4a2c18', hairStyle: 'long', top: '#ea580c', topStyle: 'sweater', bottom: '#1f2937', shoes: '#f8fafc', scale: 0.9 },
+    look: {
+      skin: '#e5ba97', hair: '#6b2c1a', hairStyle: 'curly', top: '#ea580c', topStyle: 'sweater',
+      accent: '#fb923c', bottom: '#1f2937', shoes: '#f8fafc', scale: 0.9,
+      build: 'slim', expression: 'excited', eyeColor: '#4a3222', accessory: 'mic',
+    },
     offsetX: 0.45, offsetZ: 0.22,
   },
   {
     id: 'manifest_sueda',
     name: 'Sueda',
     accent: '#34d399',
-    look: { skin: '#ecd0b8', hair: '#231915', hairStyle: 'long', top: '#059669', topStyle: 'jacket', shirt: '#ffffff', bottom: '#1e293b', shoes: '#ffffff', scale: 0.9 },
+    look: {
+      skin: '#ecd0b8', hair: '#231915', hairStyle: 'long', top: '#059669', topStyle: 'jacket',
+      shirt: '#ffffff', accent: '#34d399', bottom: '#1e293b', shoes: '#ffffff', scale: 0.9,
+      build: 'slim', expression: 'cheerful', eyeColor: '#166534', accessory: 'mic',
+    },
     offsetX: 1.35, offsetZ: -0.22,
   },
   {
     id: 'manifest_zeynep',
     name: 'Zeynep (Manifest)',
     accent: '#facc15',
-    look: { skin: '#e8c1a0', hair: '#3b2416', hairStyle: 'long', top: '#ca8a04', topStyle: 'hoodie', accent: '#fef08a', bottom: '#18181b', shoes: '#ffffff', scale: 0.89 },
+    look: {
+      skin: '#e8c1a0', hair: '#3b2416', hairStyle: 'ponytail', top: '#ca8a04', topStyle: 'hoodie',
+      accent: '#fef08a', bottom: '#18181b', shoes: '#ffffff', scale: 0.89,
+      build: 'slim', expression: 'cool', eyeColor: '#4a3222', accessory: 'mic',
+    },
     offsetX: 2.25, offsetZ: 0.16,
   },
 ];
@@ -280,12 +304,15 @@ export class ManifestGroup {
     elapsedSec: number,
     indoors: boolean,
   ): void {
-    // Handle phase transitions
+    // Handle phase transitions:
+    // - 'countdown' (30s..1s): stage & members stay hidden while banner counts down & crowd gathers in yard!
+    // - 'live' (0s): special stage, speakers, emissive lights & all 6 Manifest members appear & song plays!
     if (nextPhase !== this.phase) {
       const prev = this.phase;
       this.phase = nextPhase;
       if (nextPhase === 'countdown') {
-        this.root.visible = true;
+        this.stopAudio();
+        this.root.visible = false;
         this.cb.onCountdownStart?.();
       } else if (nextPhase === 'live') {
         this.root.visible = true;
@@ -298,7 +325,7 @@ export class ManifestGroup {
       }
     }
 
-    if (this.phase === 'idle') {
+    if (this.phase !== 'live') {
       if (this.root.visible) this.root.visible = false;
       return;
     }
@@ -334,18 +361,20 @@ export class ManifestGroup {
       this.lightMats[i].emissiveIntensity = live ? 0.8 + Math.max(0, wave) * 2.2 : 0.7 + (wave + 1) * 0.4;
     }
 
-    // Animate Manifest members (rhythmic concert dance during live show, excited wave during countdown!)
+    // Synchronized rhythmic dance choreography across all 6 Manifest members!
+    const syncBeat = this.animTime * 6.8;
+    const stepShift = Math.sin(syncBeat * 0.5) * 0.24;
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[i];
       const d = Math.hypot(playerPos.x - m.pos.x, playerPos.z - m.pos.z);
       m.model.root.visible = d < maxDist;
-      m.tag.visible = d < 4.2 && Math.abs(playerPos.y - m.pos.y) < 1.8;
+      m.tag.visible = d < 4.5 && Math.abs(playerPos.y - m.pos.y) < 1.8;
       if (!m.model.root.visible) continue;
 
-      const beat = this.animTime * (live ? 6.4 : 2.2) + i * 0.65;
-      m.model.root.rotation.y = Math.PI + Math.sin(beat) * (live ? 0.28 : 0.12);
-      m.model.root.position.y = m.pos.y + (live ? Math.abs(Math.sin(beat)) * 0.1 : 0);
-      m.model.update(dt, live ? 2.4 : 0.35, { wave: live || d < 7.0 });
+      m.model.root.position.x = STAGE_POS.x + m.spec.offsetX + stepShift;
+      m.model.root.position.y = m.pos.y + Math.abs(Math.sin(syncBeat)) * 0.08;
+      m.model.root.rotation.y = Math.PI + Math.sin(syncBeat * 0.5) * 0.28;
+      m.model.update(dt, 0, { dance: 1.0 });
     }
   }
 
@@ -353,7 +382,7 @@ export class ManifestGroup {
     playerPos: THREE.Vector3,
     maxDist = 3.6,
   ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null {
-    if (this.phase === 'idle') return null;
+    if (this.phase !== 'live') return null;
     let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null = null;
     for (const m of this.members) {
       if (Math.abs(playerPos.y - m.pos.y) > 1.6) continue;

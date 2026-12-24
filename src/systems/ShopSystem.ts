@@ -83,8 +83,11 @@ export class ShopSystem {
         if (!d.stationeryOwned.includes(item.id)) d.stationeryOwned.push(item.id);
       }
     });
+    for (const item of this.spots.stationery) {
+      this.cb.onAddInventoryItem?.(item.id, 1);
+    }
     this.cb.onPickup();
-    this.cb.onToast('Mod Menü', 'Tüm Aktaş Kırtasiye ürünleri çantana eklendi!', 'green');
+    this.cb.onToast('Mod Menü', 'Tüm Aktaş Kırtasiye ürünleri 🎒 çantana eklendi!', 'green');
   }
 
   /** Dev/Mod Menu helper: gives a ready-to-drink hot noodle cup. */
@@ -92,21 +95,19 @@ export class ShopSystem {
     this.noodleState = 'hot';
     this.boilProgress = 1;
     this.boilTimer = BOIL_DURATION;
+    this.cb.onAddInventoryItem?.('market_noodle', 1);
     this.cb.onPickup();
-    this.cb.onToast('Mod Menü', 'Hazır Sıcak Noodle eklendi! İçmek için [Q] tuşuna bas.', 'green');
+    this.cb.onToast('Mod Menü', 'Hazır Sıcak Noodle 🎒 çantana eklendi! İçmek için [Q] veya [B].', 'green');
   }
 
   /** Returns [E] prompt text when player is near a shop counter/shelf/kettle. */
   getPrompt(playerPos: THREE.Vector3, inVehicle: boolean): string | null {
     if (inVehicle) return null;
 
-    // 1) Aktaş Kırtasiye stands
+    // 1) Aktaş Kırtasiye stands (always buyable into persistent Bag!)
     for (const item of this.spots.stationery) {
       if (Math.hypot(playerPos.x - item.pos.x, playerPos.z - item.pos.z) <= 2.3) {
-        if (this.stationeryOwned.has(item.id)) {
-          return `${item.name} (Zaten alındı)`;
-        }
-        return `${item.name} satın al (₺${item.price})`;
+        return `${item.name} satın al (₺${item.price} · 🎒 Çantaya)`;
       }
     }
 
@@ -155,13 +156,9 @@ export class ShopSystem {
   tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): boolean {
     if (inVehicle) return false;
 
-    // 1) Aktaş Kırtasiye
+    // 1) Aktaş Kırtasiye (every purchase goes permanently into the player's Bag + Firebase/localStorage!)
     for (const item of this.spots.stationery) {
       if (Math.hypot(playerPos.x - item.pos.x, playerPos.z - item.pos.z) <= 2.3) {
-        if (this.stationeryOwned.has(item.id)) {
-          this.cb.onToast('Aktaş Kırtasiye', `${item.name} zaten çantanda.`, 'gold');
-          return true;
-        }
         if (this.money < item.price) {
           this.cb.onToast('Yetersiz Harçlık', `${item.name} için ₺${item.price} gerekiyor.`, 'red');
           return true;
@@ -173,7 +170,7 @@ export class ShopSystem {
         this.cb.onAddScore(40);
         this.cb.onToast(
           `Aktaş Kırtasiye: ${item.name} Alındı`,
-          `🎒 Çantana eklendi! Kalan harçlık: ₺${this.money} • (${this.stationeryOwned.size}/${this.spots.stationery.length})`,
+          `🎒 Çantana eklendi! Kalan harçlık: ₺${this.money} • Çantayı aç: [B / I]`,
           'green',
         );
         return true;

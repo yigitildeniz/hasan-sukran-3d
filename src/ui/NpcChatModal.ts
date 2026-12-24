@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { NpcProfile } from '../data/npcProfiles.js';
+import { pickNpcGreeting, type NpcProfile, type NpcTimePhase } from '../data/npcProfiles.js';
 import {
   askGeminiAsNpc,
   getGeminiCooldownMs,
@@ -155,7 +155,7 @@ export class NpcChatModal {
     this.ttsBtn.title = this.ttsEnabled ? 'Seslendirme Açık (Kapatmak için tıkla)' : 'Seslendirme Kapalı (Açmak için tıkla)';
   }
 
-  openFor(target: ActiveNpcChatTarget): void {
+  openFor(target: ActiveNpcChatTarget, phase: NpcTimePhase = 'recess'): void {
     stopNpcSpeech();
     this.activeTarget = target;
     const { profile } = target;
@@ -171,10 +171,11 @@ export class NpcChatModal {
       this.actionBtn.hidden = true;
     }
 
-    // Load or seed local greeting (0 API calls when opening!)
+    // Rotate through fresh personality & time-of-day lines whenever opening (0 API calls on open!)
+    const freshGreeting = pickNpcGreeting(profile, phase);
     let turns = this.history.get(profile.id);
-    if (!turns) {
-      turns = [{ role: 'model', text: profile.greeting }];
+    if (!turns || turns.length <= 1) {
+      turns = [{ role: 'model', text: freshGreeting }];
       this.history.set(profile.id, turns);
     }
     this.renderMessages(turns, profile);

@@ -92,30 +92,51 @@ const TEACHER_LOUNGE_SEATS: { pos: THREE.Vector3; heading: number; sit: boolean;
   }),
 );
 
-function boy(top: string, hair: string, bottom = '#2b3445', accent?: string): CharacterLook {
+let boySeed = 0;
+function boy(top: string, hair: string, bottom = '#2b3445', accent?: string, opts: Partial<CharacterLook> = {}): CharacterLook {
+  const idx = boySeed++;
+  const hairs = ['parted', 'short', 'curly', 'parted', 'short'] as const;
+  const builds = ['regular', 'athletic', 'slim', 'regular'] as const;
+  const exprs = ['cheerful', 'cool', 'excited', 'warm'] as const;
+  const props = ['book', undefined, 'basketball', undefined] as const;
   return {
     skin: '#e4b896',
     hair,
-    hairStyle: 'short',
+    hairStyle: hairs[idx % hairs.length],
     top,
-    topStyle: accent ? 'hoodie' : 'sweater',
+    topStyle: accent ? 'hoodie' : idx % 2 === 0 ? 'sweater' : 'jacket',
+    shirt: '#f8fafc',
     accent,
     bottom,
     shoes: '#f2f2f0',
-    scale: 0.81,
+    scale: 0.79 + (idx % 4) * 0.015,
+    build: builds[idx % builds.length],
+    expression: exprs[idx % exprs.length],
+    accessory: props[idx % props.length],
+    ...opts,
   };
 }
 
+let girlSeed = 0;
 function girl(top: string, hair: string, bottom = '#2d3345', opts: Partial<CharacterLook> = {}): CharacterLook {
+  const idx = girlSeed++;
+  const hairs = ['wavy_long', 'ponytail', 'long', 'bun', 'wavy_long'] as const;
+  const builds = ['slim', 'regular', 'slim'] as const;
+  const exprs = ['cheerful', 'warm', 'excited'] as const;
+  const props = ['book', undefined, 'phone', undefined] as const;
   return {
     skin: '#ecc5a7',
     hair,
-    hairStyle: 'long',
+    hairStyle: hairs[idx % hairs.length],
     top,
-    topStyle: 'sweater',
+    topStyle: idx % 3 === 1 ? 'jacket' : 'sweater',
+    shirt: '#ffffff',
     bottom,
     shoes: '#f3f3f1',
-    scale: 0.79,
+    scale: 0.77 + (idx % 4) * 0.015,
+    build: builds[idx % builds.length],
+    expression: exprs[idx % exprs.length],
+    accessory: props[idx % props.length],
     ...opts,
   };
 }
@@ -124,8 +145,8 @@ const STUDENTS: StudentSpec[] = [
   // ---- CAM KENARI (SOL, col 0)
   { name: 'Emir', col: 0, row: 0, side: 'left', look: boy('#2b6cb0', '#241914', '#263042', '#f5c542'), tagColor: '#60a5fa', line: 'Ömer, hoca tahtaya yazdı, hemen deftere geçelim!', recessLine: 'Basketbol sahasında 3’e 3 maç yapıyoruz, gelsene!', recessGroup: 'basketball' },
   { name: 'Ömer', col: 0, row: 0, side: 'right', look: boy('#2f855a', '#1b1715'), tagColor: '#34d399', line: 'En önde oturunca dersten kaçış yok Emir!', recessLine: 'Emir pas ver! Bu turnikeyi kaçırmam!', recessGroup: 'basketball' },
-  { name: 'Zümra', col: 0, row: 1, side: 'left', look: girl('#f2846b', '#e5c678', '#3b4d70', { scale: 0.76 }), tagColor: '#ff8f5c', line: 'Teneffüs zili çalsa da kantinde veya markette bir şeyler yesem!', recessLine: 'Yağmur gel kantine bakalım, çıkınca da sıcak noodle yeriz!', recessGroup: 'kantin' },
-  { name: 'Yağmur', col: 0, row: 1, side: 'right', look: girl('#38a169', '#4a2e1e'), tagColor: '#4ade80', line: 'Zümra bütün ders yemek sayıklıyorsun, az kaldı zil çalacak!', recessLine: 'Teneffüste kantin sırası hep uzun ama tost çok güzel!', recessGroup: 'kantin' },
+  { name: 'Zümra', col: 0, row: 1, side: 'left', look: girl('#f2846b', '#e5c678', '#3b4d70', { scale: 0.76, hairStyle: 'wavy_long', build: 'slim', expression: 'cheerful', eyeColor: '#2fa35c', accessory: 'squishy_butter' }), tagColor: '#ff8f5c', line: 'Sıranın altında sarı squishy butter’ımı sıkıyorum, tereyağı gibi yumuşacık! 🧈', recessLine: 'Yağmur gel bahçede yeni sarı squishy butter koleksiyonumu göstereyim! 🧈', recessGroup: 'kantin' },
+  { name: 'Yağmur', col: 0, row: 1, side: 'right', look: girl('#38a169', '#4a2e1e'), tagColor: '#4ade80', line: 'Zümra bütün ders elindeki sarı squishy butter ile oynadın, çok tatlıymış!', recessLine: 'Teneffüste kantin sırası hep uzun ama Sadık Abi’nin tostu çok güzel!', recessGroup: 'kantin' },
   { name: 'Doğa', col: 0, row: 2, side: 'left', look: girl('#d69e2e', '#523420'), tagColor: '#fbbf24', line: 'Cam kenarından bahçe çok net görünüyor, Müdür dolaşıyor!', recessLine: 'Bahçede hava çok güzel, güneşli Etimesgut sabahı!', recessGroup: 'yard' },
   { name: 'Zeynep', col: 0, row: 2, side: 'right', look: girl('#805ad5', '#2a1b14'), tagColor: '#a78bfa', line: 'Doğa sessiz ol, hoca bizi tahtaya kaldıracak!', recessLine: 'Zil çalmadan biraz yürüyüş yapalım Doğa!', recessGroup: 'yard' },
   { name: 'Yiğit', col: 0, row: 3, side: 'left', look: LOOKS.student, tagColor: '#38bdf8', line: 'Sefa, bugünkü dersler çok hızlı geçiyor! Teneffüste bahçeye çıkalım.', recessLine: 'Bahçede yeni yılbaşı ağacını gördün mü? Çok iyi olmuş!', recessGroup: 'yard' },
@@ -146,7 +167,7 @@ const STUDENTS: StudentSpec[] = [
     look: {
       skin: '#ecd0b8',
       hair: '#3b2316',
-      hairStyle: 'long',
+      hairStyle: 'wavy_long',
       top: '#f6f6f4',
       topStyle: 'sweater',
       shirt: '#ffffff',
@@ -154,6 +175,10 @@ const STUDENTS: StudentSpec[] = [
       shoes: '#e9ecf0',
       glasses: false,
       scale: 0.8,
+      build: 'slim',
+      expression: 'warm',
+      accessory: 'book',
+      accent: '#f472b6',
     },
     tagColor: '#f472b6',
     line: 'Betül notları düzenli tutalım, sınavda hepsi lazım olacak!',
@@ -173,7 +198,7 @@ const STUDENTS: StudentSpec[] = [
   { name: 'Miray', col: 2, row: 2, side: 'right', look: girl('#0d9488', '#231814'), tagColor: '#2dd4bf', line: 'Bende yedek kalem var Aysima, alabilirsin!', recessLine: 'Teneffüs zili çalınca herkes bahçeye döküldü!', recessGroup: 'yard' },
   { name: 'İhsan', col: 2, row: 3, side: 'left', look: boy('#24587a', '#1e1b18', '#2b303a', '#f5c542'), tagColor: '#60a5fa', line: 'Çınar, arkada Nisa yine Enes Batur hayalleri kuruyor!', recessLine: 'Çınar hadi bahçede ebelemece oynayalım!', recessGroup: 'yard' },
   { name: 'Çınar', col: 2, row: 3, side: 'right', look: boy('#475569', '#2b1e16', '#1f2937', '#38bdf8'), tagColor: '#38bdf8', line: 'Bırak İhsan, Enes Batur tişörtüyle çok mutlu görünüyor!', recessLine: 'Koşma İhsan, Bülent Hoca koridorda!', recessGroup: 'yard' },
-  { name: 'Nisa', col: 2, row: 4, side: 'center', look: girl('#1b1d24', '#141418', '#272a33', { scale: 0.88 }), tagColor: '#e11d48', line: 'İhsan, Çınar beni duydunuz! Çıkışta Kardeş Payı Market önüne gidiyoruz!', recessLine: 'Kantin tarafında biraz takılalım, belki Enes Batur yine geçer!', recessGroup: 'kantin' },
+  { name: 'Nisa', col: 2, row: 4, side: 'center', look: girl('#1b1d24', '#141418', '#272a33', { scale: 0.88, hairStyle: 'long', build: 'slim', expression: 'excited', accessory: 'phone' }), tagColor: '#e11d48', line: 'İhsan, Çınar beni duydunuz! Çıkışta Kardeş Payı Market önüne gidiyoruz!', recessLine: 'Bahçeyi kontrol ediyorum, Enes Batur okula gelirse hemen yanına koşacağım!', recessGroup: 'kantin' },
 ];
 
 /**
@@ -196,8 +221,11 @@ export class Classroom6G {
   private bubbleTimer = 0;
   private isRecess = false;
   private enesYardTarget: THREE.Vector3 | null = null;
-  private nisaEnesBubbleShown = false;
+  private nisaEnesBubbleTimer = 0;
+  private nisaEnesLineIdx = 0;
   private concertStageTarget: THREE.Vector3 | null = null;
+  private concertLive = false;
+  private studentLineCursor = 0;
 
   constructor(scene: THREE.Scene, teacherSpot: THREE.Vector3) {
     this.teacherSpot = teacherSpot.clone();
@@ -507,7 +535,8 @@ export class Classroom6G {
     const wasActive = !!this.enesYardTarget;
     this.enesYardTarget = pos ? pos.clone() : null;
     if (!pos) {
-      this.nisaEnesBubbleShown = false;
+      this.nisaEnesBubbleTimer = 0;
+      this.nisaEnesLineIdx = 0;
       if (wasActive) {
         const nisa = this.students.find((s) => s.name === 'Nisa');
         if (nisa && !nisa.claimedByPlayer) {
@@ -534,8 +563,9 @@ export class Classroom6G {
   }
 
   /** During the 30s Manifest Concert countdown & live show, 6-G students gather in front of the yard stage! */
-  setConcertGatherTarget(stagePos: THREE.Vector3 | null): void {
+  setConcertGatherTarget(stagePos: THREE.Vector3 | null, isLive = false): void {
     const wasActive = !!this.concertStageTarget;
+    this.concertLive = isLive;
     this.concertStageTarget = stagePos ? stagePos.clone() : null;
     if (stagePos && !wasActive) {
       this.students.forEach((s, idx) => {
@@ -676,11 +706,30 @@ export class Classroom6G {
 
     const s = this.nearestStudent(playerPos);
     if (!s) return null;
-    const line = this.isRecess
-      ? s.recessLine
-      : Math.random() < 0.45 && this.activeSnap
-        ? this.activeSnap.course.studentReaction
-        : s.classLine;
+    this.studentLineCursor += 1;
+    let line: string;
+    if (this.concertStageTarget) {
+      const concertPool = [
+        'Manifest bahçemizde canlı konser veriyor, inanılmaz bir enerji!! 🎤✨',
+        'Şarkı çok iyi çalıyor, herkes sahne önünde toplandı!',
+        s.recessLine,
+      ];
+      line = concertPool[this.studentLineCursor % concertPool.length];
+    } else if (this.isRecess) {
+      const recessPool = [
+        s.recessLine,
+        `${s.name}: Teneffüs zili çalmadan bahçenin ve kantinin tadını çıkaralım!`,
+        `Bir sonraki ders ${this.activeSnap ? this.activeSnap.nextCourse.name : 'başlayacak'}, hazırlıklı olalım!`,
+      ];
+      line = recessPool[this.studentLineCursor % recessPool.length];
+    } else {
+      const classPool = [
+        s.classLine,
+        this.activeSnap ? this.activeSnap.course.studentReaction : s.classLine,
+        `${this.activeSnap ? this.activeSnap.teacher.name : 'Hocamız'} tahtaya önemli bir not yazdı, kaçırmayalım!`,
+      ];
+      line = classPool[this.studentLineCursor % classPool.length];
+    }
     this.showBubble(s.name, line, '#57d38c', new THREE.Vector3(s.pos.x, s.pos.y + 1.92, s.pos.z));
     return { speaker: `6-G • ${s.name}`, line, isTeacher: false };
   }
@@ -768,15 +817,23 @@ export class Classroom6G {
         s.model.root.position.copy(s.pos);
         const faceYaw = Math.atan2(-(this.concertStageTarget.x - s.pos.x), -(this.concertStageTarget.z - s.pos.z));
         s.model.root.rotation.y = faceYaw;
-        if (sd < 25) s.model.update(dt, 0.5, { wave: true });
+        if (sd < 25) s.model.update(dt, 0, this.concertLive ? { dance: 0.78 } : { wave: true });
       } else if (s.name === 'Nisa' && this.enesYardTarget && s.pathIdx >= s.path.length) {
         s.model.root.position.copy(s.pos);
         const faceYaw = Math.atan2(-(this.enesYardTarget.x - s.pos.x), -(this.enesYardTarget.z - s.pos.z));
         s.model.root.rotation.y = faceYaw;
-        if (sd < 30) s.model.update(dt, 0, { wave: true });
-        if (!this.nisaEnesBubbleShown && sd < 22) {
-          this.nisaEnesBubbleShown = true;
-          this.showBubble('Nisa', 'İnanamıyorum Enes Batur okulumuzda! Hemen yanındayım!! ✨', '#e11d48', new THREE.Vector3(s.pos.x, s.pos.y + 2.0, s.pos.z));
+        if (sd < 26) s.model.update(dt, 0, { wave: true });
+        this.nisaEnesBubbleTimer -= dt;
+        if (this.nisaEnesBubbleTimer <= 0 && sd < 22) {
+          const nisaFanLines = [
+            'İnanamıyorum Enes Batur okulumuzda! Hemen yanına geldim!! ✨',
+            'Enes Abi tişörtümü gördün mü?! Bir fotoğraf daha çekinelim mi? 📸',
+            'Arkadaşlar koşun bahçeye, Enes Batur sürpriz ziyarete geldi!! ❤️',
+          ];
+          const text = nisaFanLines[this.nisaEnesLineIdx % nisaFanLines.length];
+          this.nisaEnesLineIdx += 1;
+          this.nisaEnesBubbleTimer = 5.6;
+          this.showBubble('Nisa', text, '#e11d48', new THREE.Vector3(s.pos.x, s.pos.y + 2.0, s.pos.z));
         }
       } else if (s.pathIdx < s.path.length) {
         const target = s.path[s.pathIdx];
@@ -852,6 +909,7 @@ export class Classroom6G {
       } else if (s.seated) {
         s.model.root.position.copy(s.seatPos);
         s.model.root.rotation.y = 0;
+        if (sd < 18) s.model.update(dt, 0, { sit: true });
       }
     }
 

@@ -304,14 +304,57 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
     };
     addSleepingCat(96.0, 0.96, -16.1, catOrange); // sleeping peacefully on Abla Fatma's counter!
     addSleepingCat(97.8, 2.22, -28.9, catCream); // napping on sunny north shelf!
-    // Cat food & water bowls beside counter
+    // Cat food & water bowls beside counter + sitting 3D cat wagging its tail + pen holders!
     const bowlGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.07, 10);
     const b1 = new THREE.Mesh(bowlGeo, new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4 }));
     b1.position.set(94.85, 0.07, -16.1);
     const b2 = new THREE.Mesh(bowlGeo, new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.4 }));
     b2.position.set(94.85, 0.07, -15.72);
     ctx.root.add(b1, b2);
-    // Framed Cat Poster on south wall behind Abla Fatma
+
+    // Sitting gray tabby cat beside the food bowl with gentle tail sway
+    const catGray = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.78 });
+    const sitCat = new THREE.Group();
+    sitCat.position.set(94.38, 0.03, -15.92);
+    const scBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.16, 4, 8), catGray);
+    scBody.position.y = 0.16;
+    const scHead = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), catGray);
+    scHead.position.set(0.04, 0.33, 0);
+    const scEarGeo = new THREE.ConeGeometry(0.035, 0.075, 4);
+    const scEarL = new THREE.Mesh(scEarGeo, catGray);
+    scEarL.position.set(0.05, 0.42, -0.045);
+    const scEarR = new THREE.Mesh(scEarGeo, catGray);
+    scEarR.position.set(0.05, 0.42, 0.045);
+    const scTail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.24, 6), catGray);
+    scTail.position.set(-0.1, 0.14, 0);
+    scTail.rotation.z = 0.7;
+    sitCat.add(scBody, scHead, scEarL, scEarR, scTail);
+    ctx.root.add(sitCat);
+    ctx.updaters.push((t) => {
+      if (ctx.viewer.distanceToSquared(sitCat.position) < 625) {
+        scTail.rotation.x = Math.sin(t * 3.4) * 0.35;
+      }
+    });
+
+    // Shared-geometry colorful pen cups (kalemlikler) on counter
+    const cupGeo = new THREE.CylinderGeometry(0.055, 0.048, 0.12, 8);
+    const penGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.17, 5);
+    const cupMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.45 });
+    const penMatA = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.5 });
+    const penMatB = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.5 });
+    for (const px of [96.65, 97.35]) {
+      const cup = new THREE.Mesh(cupGeo, cupMat);
+      cup.position.set(px, 1.02, -16.12);
+      const p1 = new THREE.Mesh(penGeo, penMatA);
+      p1.position.set(px - 0.015, 1.08, -16.12);
+      p1.rotation.z = 0.15;
+      const p2 = new THREE.Mesh(penGeo, penMatB);
+      p2.position.set(px + 0.015, 1.08, -16.11);
+      p2.rotation.z = -0.15;
+      ctx.root.add(cup, p1, p2);
+    }
+
+    // Framed Cat Posters inside Abla Fatma's stationery
     const catPoster = new THREE.Mesh(
       new THREE.PlaneGeometry(1.75, 1.1),
       new THREE.MeshStandardMaterial({
@@ -325,7 +368,20 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
     );
     catPoster.position.set(97.2, 2.35, -14.2);
     catPoster.rotation.y = Math.PI;
-    ctx.root.add(catPoster);
+    const catPoster2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.45, 0.9),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['🐱 PATİ DOSTU DÜKKAN', 'Tarçın • Pamuk • Duman'], {
+          w: 520, h: 320, bg: '#fef3c7', fg: '#7c2d12', border: '#f59e0b',
+        }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    catPoster2.position.set(92.0, 2.35, -14.2);
+    catPoster2.rotation.y = Math.PI;
+    ctx.root.add(catPoster, catPoster2);
   }
 
   // 3 Buyable Stationery Product Stands inside Aktaş Kırtasiye
@@ -435,11 +491,11 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
   buildShopFrontSegment(ctx, BX0, mDoorZ1, BZ1 - W, GF_H, '#b81d2c');
   boxMM(ctx, BX0, BX0 + W, 3.1, GF_H, mDoorZ0, mDoorZ1, M.metalDark, { collide: false });
 
-  // Kardeş Payı Market signboard
+  // Kardeş Payı signboard (crisp "KARDEŞ PAYI" branding!)
   const marketSign = new THREE.Mesh(
     new THREE.PlaneGeometry(15.2, 0.92),
     new THREE.MeshStandardMaterial({
-      map: signTexture(['KARDEŞ PAYI MARKET', 'Gıda • İçecek • Sıcak Noodle Köşesi'], {
+      map: signTexture(['KARDEŞ PAYI', 'Market • Gıda • İçecek • Çiçek • Sıcak Su Köşesi'], {
         w: 1200, h: 150, bg: '#c8102e', fg: '#ffffff', border: '#ffd166',
       }),
       emissive: '#38050d',
@@ -500,6 +556,25 @@ export function buildCommercialStrip(ctx: WorldContext): CommercialSpots {
       pts.forEach((p, k) => im.setMatrixAt(k, mtx.makeTranslation(p.x, p.y, p.z)));
       ctx.root.add(im);
     });
+
+    // Hanging Market Simulator aisle category signs
+    const aisleSignGeo = new THREE.PlaneGeometry(2.2, 0.36);
+    const aisleLabels: [number, string, string][] = [
+      [8.5, 'KORİDOR 1 • CİPS & BİSKÜVİ', '#dc2626'],
+      [12.1, 'KORİDOR 2 • ÇİKOLATA & ATIŞTIRMALIK', '#2563eb'],
+    ];
+    for (const [az, txt, col] of aisleLabels) {
+      const sMesh = new THREE.Mesh(
+        aisleSignGeo,
+        new THREE.MeshStandardMaterial({
+          map: signTexture([txt], { w: 620, h: 96, bg: col, fg: '#ffffff', border: '#fde047' }),
+          side: THREE.DoubleSide,
+        }),
+      );
+      sMesh.position.set(95.9, 2.35, az);
+      sMesh.rotation.y = -Math.PI / 2;
+      ctx.root.add(sMesh);
+    }
   }
 
   // Supermarket Checkout Counter with Dark Conveyor Belt, Red Barcode Scanner & POS Terminal!

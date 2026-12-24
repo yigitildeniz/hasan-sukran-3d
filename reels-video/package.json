@@ -5,7 +5,8 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts HasanSukranReels out/reels_hasansukran.mp4 --codec=h264",
-    "render:ai": "remotion render src/index.ts AiUpdateReels out/reels_ai_sohbet_guncelleme.mp4 --codec=h264"
+    "render:ai": "remotion render src/index.ts AiUpdateReels out/reels_ai_sohbet_guncelleme.mp4 --codec=h264",
+    "render:npc": "remotion render src/index.ts NpcInviteReels out/reels_npc_ekleme.mp4 --codec=h264 --muted"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.242",

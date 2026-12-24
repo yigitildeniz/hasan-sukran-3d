@@ -614,10 +614,12 @@ export class HUD {
     // Vehicle HUD
     if (state.vehicle) {
       this.speedCardEl.classList.add('visible');
+      this.speedCardEl.classList.toggle('drift-on', !!state.vehicle.driftMode);
       this.speedNumEl.textContent = String(state.vehicle.kmh);
-      this.vehicleNameEl.textContent = `${state.vehicle.name} · ${state.thirdPerson ? '3. Şahıs' : '1. Şahıs'}`;
+      const driftTag = state.vehicle.kind === 'car' && state.vehicle.driftMode ? ' · 🔥 DRIFT' : '';
+      this.vehicleNameEl.textContent = `${state.vehicle.name} · ${state.thirdPerson ? '3. Şahıs' : '1. Şahıs'}${driftTag}`;
     } else {
-      this.speedCardEl.classList.remove('visible');
+      this.speedCardEl.classList.remove('visible', 'drift-on');
     }
 
     // Mission card

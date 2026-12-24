@@ -17,7 +17,7 @@ const LANDMARKS: { x: number; z: number; label: string; color: string }[] = [
   { x: -6, z: -37, label: '🕊️ Serap Güner Anıtı', color: '#e2e8f0' },
   { x: -2, z: 24, label: '🛡️ Güvenlik Eylül', color: '#38bdf8' },
   { x: 94, z: -22, label: '✏️ Aktaş Kırtasiye', color: '#60a5fa' },
-  { x: 94, z: 10, label: '🍜 Kardeş Payı Market', color: '#ff6b54' },
+  { x: 94, z: 10, label: '🛒 Kardeş Payı', color: '#ff6b54' },
   { x: 91, z: 22, label: '🌯 Komagene Çiğ Köfte', color: '#dc1e25' },
   { x: -104, z: 76, label: '🕌 Atakent Camii', color: '#34d399' },
   { x: 100, z: 76, label: '🌳 Atakent Parkı', color: '#4ade80' },

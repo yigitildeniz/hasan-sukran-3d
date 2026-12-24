@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterLook } from '../entities/Character';
-import { createRealisticPoliceCar } from '../entities/VehicleModels';
+import { createTurkishPoliceCruiser } from '../entities/VehicleModels';
 import { CONFIG } from '../game/config';
 import { nameTagTexture, signTexture } from '../world/textures';
 import type { CollisionWorld } from './Collision';
@@ -20,12 +20,16 @@ const POLICE_LOOK: CharacterLook = {
   hairStyle: 'cap',
   capColor: '#152a52',
   top: '#173261',
-  topStyle: 'jacket',
+  topStyle: 'vest',
   shirt: '#dbeafe',
+  accent: '#38bdf8',
   bottom: '#132038',
   shoes: '#111317',
   mustache: '#1e1b18',
   scale: 1.0,
+  build: 'athletic',
+  expression: 'serious',
+  accessory: 'radio',
 };
 
 const FIREFIGHTER_LOOK: CharacterLook = {
@@ -34,11 +38,15 @@ const FIREFIGHTER_LOOK: CharacterLook = {
   hairStyle: 'cap',
   capColor: '#d92626',
   top: '#b91c1c',
-  topStyle: 'hoodie',
+  topStyle: 'vest',
+  shirt: '#fef2f2',
   accent: '#facc15',
   bottom: '#1f2937',
   shoes: '#141414',
   scale: 1.02,
+  build: 'stocky',
+  expression: 'warm',
+  accessory: 'radio',
 };
 
 const POLICE_LINES: Record<WeatherKind, string[]> = {
@@ -80,6 +88,7 @@ export class EmergencyServices {
   private policeCarPos = new THREE.Vector3();
   private policeCarHome = new THREE.Vector3();
   private policeCarWheels: THREE.Object3D[] = [];
+  private policeFrontPivots: THREE.Object3D[] = [];
   private policeBrakeLights: THREE.MeshStandardMaterial[] = [];
   private policeRoofLight: THREE.PointLight | null = null;
   private policeGroundGlowMat: THREE.MeshBasicMaterial | null = null;
@@ -160,8 +169,9 @@ export class EmergencyServices {
     g.position.copy(p);
     g.rotation.y = -Math.PI / 2; // facing east along Atakent Caddesi
 
-    const built = createRealisticPoliceCar(this.policeBlueMat, this.policeRedMat);
+    const built = createTurkishPoliceCruiser(this.policeBlueMat, this.policeRedMat);
     this.policeCarWheels = built.wheels;
+    this.policeFrontPivots = built.frontPivots;
     this.policeBrakeLights = built.brakeLights;
     this.policeRoofLight = built.roofLight;
     this.policeGroundGlowMat = built.groundGlowMat;
@@ -404,6 +414,9 @@ export class EmergencyServices {
         const targetYaw = Math.atan2(-dx, -dz);
         const diff = THREE.MathUtils.euclideanModulo(targetYaw - this.policeCarGroup.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
         this.policeCarGroup.rotation.y += diff * Math.min(1, dt * 5.2);
+        const steerVis = THREE.MathUtils.clamp(diff * 0.65, -0.45, 0.45);
+        for (const fp of this.policeFrontPivots) fp.rotation.y = steerVis;
+        this.policeCarGroup.rotation.z = THREE.MathUtils.lerp(this.policeCarGroup.rotation.z, steerVis * 0.08, Math.min(1, dt * 8));
         this.policeCarGroup.position.copy(this.policeCarPos);
       }
 
@@ -451,6 +464,8 @@ export class EmergencyServices {
         this.policeSpeed = 0;
         braking = false;
         this.policeCarGroup.rotation.y = -Math.PI / 2;
+        this.policeCarGroup.rotation.z = 0;
+        for (const fp of this.policeFrontPivots) fp.rotation.y = 0;
       }
     }
 

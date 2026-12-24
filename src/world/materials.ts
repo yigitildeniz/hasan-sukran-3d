@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS } from '../game/config';
+import { COLORS, CONFIG } from '../game/config';
 import {
   asphaltTexture, dirtTexture, facadeTextures, grassTexture, plainAsphaltTexture,
   plasterGrainTexture, schoolTileTexture, sidewalkTexture, woodGrainTexture,
@@ -84,15 +84,17 @@ function create() {
     metal: std({ color: '#5d646b', roughness: 0.4, metalness: 0.8 }),
     metalDark: std({ color: '#2b2f33', roughness: 0.5, metalness: 0.7 }),
     locker: std({ color: '#5f7d93', roughness: 0.45, metalness: 0.5 }),
-    glass: new THREE.MeshPhysicalMaterial({
-      color: '#a9c8d8', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.35,
-      envMapIntensity: 1.5, depthWrite: false,
-    }),
+    glass: CONFIG.graphics.isMobile
+      ? std({ color: '#a9c8d8', roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.36, depthWrite: false })
+      : new THREE.MeshPhysicalMaterial({
+          color: '#a9c8d8', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.35,
+          envMapIntensity: 1.5, depthWrite: false,
+        }),
     white: std({ color: '#f2f2ee', roughness: 0.6 }),
     lightPanel: std({ color: '#ffffff', emissive: '#fff8e8', emissiveIntensity: 1.6 }),
     red: std({ color: '#c8102e', roughness: 0.5 }),
     chairBlue: std({ color: '#2f5d8a', roughness: 0.5 }),
-    deskTop: std({ color: '#d7c3a0', roughness: 0.55 }),
+    deskTop: std({ map: woodGrainTexture('#d8c4a2', '#b59c73'), roughness: 0.52 }),
   };
 }
 

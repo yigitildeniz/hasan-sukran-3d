@@ -21,8 +21,11 @@ const PICKUP_DEFS: GroundPickupDef[] = [
   { id: 'pk_butter_market', itemId: 'squishy_butter', label: 'Squishy Butter', color: '#fde047', pos: new THREE.Vector3(83.8, 0, 11.4) },
   { id: 'pk_cicek_yard', itemId: 'cicek', label: 'Taze Çiçek Demeti', color: '#f472b6', pos: new THREE.Vector3(-12.2, 0, -32.4) },
   { id: 'pk_kedi_kirtasiye', itemId: 'kedi_mamasi', label: 'Kedi Maması', color: '#fb923c', pos: new THREE.Vector3(89.4, 0, -18.8) },
-  { id: 'pk_cips_market', itemId: 'cips', label: 'Çıtır Cips', color: '#ef4444', pos: new THREE.Vector3(96.0, 0, 9.8) },
+  { id: 'pk_kalem_kirtasiye', itemId: 'kalem_seti', label: 'Kalem Seti', color: '#3b82f6', pos: new THREE.Vector3(93.8, 0, -24.2) },
+  { id: 'pk_cips_market', itemId: 'cips', label: 'Çıtır Cips', color: '#ef4444', pos: new THREE.Vector3(96.0, 0, 10.3) },
+  { id: 'pk_cikolata_market', itemId: 'cikolata', label: 'Fıstıklı Çikolata', color: '#a855f7', pos: new THREE.Vector3(95.2, 0, 6.9) },
   { id: 'pk_defter_corr', itemId: 'kareli_defter', label: 'Kareli Defter', color: '#60a5fa', pos: new THREE.Vector3(-16.5, 0.6, -18.5) },
+  { id: 'pk_silgi_corr', itemId: 'silgi_cetvel', label: 'Silgi & Cetvel', color: '#34d399', pos: new THREE.Vector3(7.4, 0.6, -18.7) },
 ];
 
 /**

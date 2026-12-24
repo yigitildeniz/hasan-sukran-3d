@@ -3201,6 +3201,11 @@ body.overlay-open .concert-banner {
   box-shadow: 0 10px 30px rgba(236, 72, 153, 0.45), 0 0 22px rgba(56, 189, 248, 0.35);
 }
 
+.speed-card.drift-on {
+  border-color: rgba(249, 115, 22, 0.85) !important;
+  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.32), 0 0 14px rgba(250, 204, 21, 0.25) !important;
+}
+
 @media (max-width: 960px), (pointer: coarse) {
   .concert-banner {
     top: calc(max(8px, env(safe-area-inset-top, 0px)) + 108px);

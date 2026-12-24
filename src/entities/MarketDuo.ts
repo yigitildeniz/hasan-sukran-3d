@@ -37,11 +37,11 @@ type EnesPhase = 'idle' | 'approach' | 'freakout' | 'photo' | 'depart' | 'done';
 
 /**
  * Two outdoor chairs in front of Kardeş Payı Market's entrance with Zümra and Nisa,
- * plus the one-time "Enes Batur walk-by + Nisa freakout + photo flash" special event:
+ * plus the one-time "Enes Batur walk-by + Nisa walks to him + photo flash" special event:
  * - Zümra: shorter than Nisa, slim/slender build, light-blonde long hair, green eyes,
- *   freckles, continuous delta-based noodle-eating animation.
+ *   freckles, cheerful Squishy Butter enthusiast holding her yellow squishy butter cube.
  * - Nisa: clearly taller than Zümra, slim build, black hair, "Enes Batur" shirt graphic,
- *   floating Enes Batur thought bubble.
+ *   floating Enes Batur thought bubble; walks over to Enes Batur when he arrives!
  */
 export class MarketDuo {
   readonly root = new THREE.Group();
@@ -248,11 +248,16 @@ export class MarketDuo {
 
     if (this.enesPhase === 'freakout') {
       const dur = 2.1;
-      // Nisa stands smoothly beside her chair and waves excitedly (no jumping animation)
-      this.nisaRoot.position.set(this.chairX - 0.55, 0, this.chairZ2);
-      this.nisaLeftArm.rotation.set(-2.2 + Math.sin(this.enesTimer * 10) * 0.25, 0, 0.28);
-      this.nisaRightArm.rotation.set(-2.2 - Math.sin(this.enesTimer * 10) * 0.25, 0, -0.28);
-      this.nisaHead.rotation.y = Math.sin(this.enesTimer * 8) * 0.14;
+      const walkT = Math.min(1, this.enesTimer / 0.9);
+      // Nisa smoothly gets up and walks right beside Enes Batur!
+      this.nisaRoot.position.set(
+        THREE.MathUtils.lerp(this.chairX - 0.04, 83.95, walkT),
+        0,
+        THREE.MathUtils.lerp(this.chairZ2, this.chairZ2 - 0.05, walkT),
+      );
+      this.nisaLeftArm.rotation.set(-2.0 + Math.sin(this.enesTimer * 9) * 0.25, 0, 0.26);
+      this.nisaRightArm.rotation.set(-2.0 - Math.sin(this.enesTimer * 9) * 0.25, 0, -0.26);
+      this.nisaHead.rotation.y = Math.sin(this.enesTimer * 7) * 0.14;
 
       // Enes turns toward Nisa and waves
       this.enesRoot.rotation.y = -Math.PI / 2;
@@ -353,7 +358,7 @@ export class MarketDuo {
     collision.addBox(x - 0.38, x + 0.36, 0, 1.35, z - 0.34, z + 0.34, { tag: 'market-chair' });
   }
 
-  /** Zümra: shorter than Nisa, SLIM/slender build, light blonde long hair, green eyes, freckles, noodle cup + fork. */
+  /** Zümra: shorter than Nisa, SLIM/slender build, light blonde long hair, green eyes, freckles, yellow Squishy Butter prop. */
   private buildZumra(): {
     root: THREE.Group;
     rightArm: THREE.Group;

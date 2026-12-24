@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../game/config';
 import { CharacterModel, LOOKS, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
 
@@ -41,31 +42,37 @@ function speechBubbleTexture(speaker: string, text: string, accent: string): THR
 const GOKTURK_LOOK: CharacterLook = {
   skin: '#e5ba97',
   hair: '#1f1916',
-  hairStyle: 'short',
+  hairStyle: 'curly',
   top: '#0f766e',
   topStyle: 'hoodie',
   accent: '#5eead4',
   bottom: '#1e293b',
   shoes: '#f8fafc',
   scale: 0.86,
+  build: 'athletic',
+  expression: 'cheerful',
+  accessory: 'basketball',
 };
 
 const ALI_KEREM_LOOK: CharacterLook = {
   skin: '#e8c1a0',
   hair: '#2a1d14',
-  hairStyle: 'short',
+  hairStyle: 'parted',
   top: '#eab308',
   topStyle: 'hoodie',
   accent: '#1e293b',
   bottom: '#253145',
   shoes: '#ffffff',
   scale: 0.84,
+  build: 'regular',
+  expression: 'excited',
+  accessory: 'bus_key',
 };
 
 const ENES_LOOK: CharacterLook = {
   skin: '#e8bf9c',
   hair: '#221a14',
-  hairStyle: 'short',
+  hairStyle: 'parted',
   top: '#111827',
   topStyle: 'hoodie',
   accent: '#38bdf8',
@@ -73,6 +80,9 @@ const ENES_LOOK: CharacterLook = {
   shoes: '#ffffff',
   glasses: true,
   scale: 1.02,
+  build: 'athletic',
+  expression: 'cool',
+  accessory: 'camera',
 };
 
 const GOKTURK_WAYPOINTS: THREE.Vector3[] = [
@@ -146,13 +156,16 @@ export class CampusBots {
   private gokturkPause = 0;
   private gokturkLineIdx = 0;
 
-  // Evening School Bus + Ali Kerem
+  // Evening School Bus + Driver + Ali Kerem
   private readonly busGroup = new THREE.Group();
+  private readonly busWheels: THREE.Object3D[] = [];
   private readonly busTargetX = -22.2;
   private readonly busOffscreenX = -46.0;
   private readonly busZ = 28.0;
   private busCurrentX = -46.0;
   private busActive = false;
+  private concertStagePos: THREE.Vector3 | null = null;
+  private concertIsLive = false;
 
   private readonly keremModel: CharacterModel;
   private readonly keremTag: THREE.Sprite;
@@ -389,13 +402,41 @@ export class CampusBots {
 
     const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.28, 14);
     wheelGeo.rotateX(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.3, 10);
+    hubGeo.rotateX(Math.PI / 2);
+    const hubMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.3, metalness: 0.7 });
     for (const wx of [-1.95, 1.95]) {
       for (const wz of [-1.06, 1.06]) {
-        const w = new THREE.Mesh(wheelGeo, darkMat);
-        w.position.set(wx, 0.42, wz);
-        bus.add(w);
+        const wg = new THREE.Group();
+        wg.position.set(wx, 0.42, wz);
+        wg.add(new THREE.Mesh(wheelGeo, darkMat), new THREE.Mesh(hubGeo, hubMat));
+        this.busWheels.push(wg);
+        bus.add(wg);
       }
     }
+    // Seated School Bus Driver inside the front cab!
+    const driver = new CharacterModel({
+      skin: '#d9a77f',
+      hair: '#374151',
+      hairStyle: 'cap',
+      capColor: '#1e293b',
+      top: '#1e3a8a',
+      topStyle: 'jacket',
+      shirt: '#f8fafc',
+      bottom: '#1f2937',
+      shoes: '#111827',
+      mustache: '#374151',
+      scale: 0.94,
+    });
+    driver.root.position.set(2.15, 0.92, -0.52);
+    driver.root.rotation.y = -Math.PI / 2;
+    driver.update(0.016, 0, { sit: true });
+    bus.add(driver.root);
+  }
+
+  setConcertGatherTarget(stagePos: THREE.Vector3 | null, isLive = false): void {
+    this.concertStagePos = stagePos ? stagePos.clone() : null;
+    this.concertIsLive = isLive;
   }
 
   getPrompt(playerPos: THREE.Vector3, inVehicle: boolean): string | null {
@@ -487,10 +528,16 @@ export class CampusBots {
 
     if (this.busActive) {
       this.busGroup.visible = true;
+      const prevX = this.busCurrentX;
       this.busCurrentX += (this.busTargetX - this.busCurrentX) * Math.min(1, dt * 2.2);
+      const dxBus = this.busCurrentX - prevX;
+      for (const w of this.busWheels) w.rotation.z -= dxBus / 0.42;
       this.busGroup.position.set(this.busCurrentX, 0, this.busZ);
     } else if (this.busGroup.visible) {
+      const prevX = this.busCurrentX;
       this.busCurrentX += (this.busOffscreenX - this.busCurrentX) * Math.min(1, dt * 2.0);
+      const dxBus = this.busCurrentX - prevX;
+      for (const w of this.busWheels) w.rotation.z -= dxBus / 0.42;
       this.busGroup.position.set(this.busCurrentX, 0, this.busZ);
       if (Math.abs(this.busCurrentX - this.busOffscreenX) < 0.8) {
         this.busGroup.visible = false;
@@ -516,28 +563,34 @@ export class CampusBots {
       this.enesRing.scale.set(pulse, pulse, 1);
     }
 
-    // 3. Göktürk casual patrol (or gathers near Enes Batur in the yard during the event!)
+    // 3. Göktürk casual patrol (gathers at Manifest concert stage OR near Enes Batur!)
+    const cullDist = CONFIG.graphics.isMobile ? 26 : 125;
     const gDist = Math.hypot(playerPos.x - this.gokturkPos.x, playerPos.z - this.gokturkPos.z);
-    this.gokturkModel.root.visible = gDist < 120;
-    this.gokturkTag.visible = gDist < 28;
+    this.gokturkModel.root.visible = gDist < cullDist;
+    this.gokturkTag.visible = gDist < 6.8;
 
-    const target = this.enesActive
-      ? new THREE.Vector3(this.enesPos.x + 2.4, 0, this.enesPos.z + 1.6)
-      : GOKTURK_WAYPOINTS[this.gokturkWpIdx];
+    const target = this.concertStagePos
+      ? new THREE.Vector3(this.concertStagePos.x + 2.6, 0, this.concertStagePos.z + 2.4)
+      : this.enesActive
+        ? new THREE.Vector3(this.enesPos.x + 2.4, 0, this.enesPos.z + 1.6)
+        : GOKTURK_WAYPOINTS[this.gokturkWpIdx];
 
-    if (!this.enesActive && this.gokturkPause > 0) {
+    if (!this.concertStagePos && !this.enesActive && this.gokturkPause > 0) {
       this.gokturkPause -= dt;
-      if (gDist < 65) this.gokturkModel.update(dt, 0, { wave: gDist < 4.5 });
+      if (gDist < cullDist) this.gokturkModel.update(dt, 0, { wave: gDist < 4.5 });
     } else {
       const dx = target.x - this.gokturkPos.x;
       const dz = target.z - this.gokturkPos.z;
       const d = Math.hypot(dx, dz);
-      const spd = this.enesActive ? 3.2 : 2.05;
+      const spd = this.concertStagePos || this.enesActive ? 3.4 : 2.05;
       if (d < 0.35) {
         this.gokturkPos.copy(target);
-        if (this.enesActive) {
+        if (this.concertStagePos) {
+          this.gokturkYaw = Math.atan2(-(this.concertStagePos.x - this.gokturkPos.x), -(this.concertStagePos.z - this.gokturkPos.z));
+          if (gDist < cullDist) this.gokturkModel.update(dt, 0, this.concertIsLive ? { dance: 0.85 } : { wave: true });
+        } else if (this.enesActive) {
           this.gokturkYaw = Math.atan2(-(this.enesPos.x - this.gokturkPos.x), -(this.enesPos.z - this.gokturkPos.z));
-          if (gDist < 65) this.gokturkModel.update(dt, 0, { wave: true });
+          if (gDist < cullDist) this.gokturkModel.update(dt, 0, { wave: true });
         } else {
           this.gokturkWpIdx = (this.gokturkWpIdx + 1) % GOKTURK_WAYPOINTS.length;
           this.gokturkPause = 1.6 + Math.random() * 2.4;
@@ -548,7 +601,7 @@ export class CampusBots {
         this.gokturkPos.z += (dz / d) * step;
         this.gokturkPos.y += (target.y - this.gokturkPos.y) * Math.min(1, dt * 8);
         this.gokturkYaw = Math.atan2(-dx, -dz);
-        if (gDist < 65) this.gokturkModel.update(dt, spd, {});
+        if (gDist < cullDist) this.gokturkModel.update(dt, spd, {});
       }
       this.gokturkModel.root.position.copy(this.gokturkPos);
       this.gokturkModel.root.rotation.y = this.gokturkYaw;
@@ -557,23 +610,23 @@ export class CampusBots {
     // 4. Ali Kerem: sits at the front seat / door when the evening bus is here, or paces eagerly waiting!
     this.keremPhase += dt;
     const kDist = Math.hypot(playerPos.x - this.keremPos.x, playerPos.z - this.keremPos.z);
-    this.keremModel.root.visible = kDist < 130;
-    this.keremTag.visible = kDist < 34;
-    this.keremBubble.visible = kDist < 42;
+    this.keremModel.root.visible = kDist < cullDist;
+    this.keremTag.visible = kDist < 7.2;
+    this.keremBubble.visible = kDist < 16;
 
     if (this.busActive && Math.abs(this.busCurrentX - this.busTargetX) < 1.5) {
       // Inside/at the front seat of the evening school bus!
       this.keremPos.set(this.busCurrentX + 2.25, 0.85, this.busZ + 0.55);
       this.keremModel.root.position.copy(this.keremPos);
       this.keremModel.root.rotation.y = -Math.PI / 2;
-      if (kDist < 65) this.keremModel.update(dt, 0, { sit: true, wave: kDist < 6.0 });
+      if (kDist < cullDist) this.keremModel.update(dt, 0, { sit: true, wave: kDist < 6.0 });
     } else {
       const paceOffset = Math.sin(this.keremPhase * 1.4) * 0.9;
       this.keremPos.set(-17.8 + paceOffset, 0, 27.7);
       this.keremModel.root.position.copy(this.keremPos);
       const paceDir = Math.cos(this.keremPhase * 1.4);
       this.keremModel.root.rotation.y = paceDir >= 0 ? -Math.PI * 0.45 : Math.PI * 0.45;
-      if (kDist < 65) {
+      if (kDist < cullDist) {
         this.keremModel.update(dt, Math.abs(paceDir) * 1.15, { wave: kDist < 6.0 });
       }
     }
@@ -581,12 +634,12 @@ export class CampusBots {
     // 5. Sinem Abla & Selen Abla chatting on the Atakent / Çarşı walkway
     const sinemDist = Math.hypot(playerPos.x - this.sinemPos.x, playerPos.z - this.sinemPos.z);
     const selenDist = Math.hypot(playerPos.x - this.selenPos.x, playerPos.z - this.selenPos.z);
-    this.sinemModel.root.visible = sinemDist < 130;
-    this.selenModel.root.visible = selenDist < 130;
-    this.sinemTag.visible = sinemDist < 30;
-    this.selenTag.visible = selenDist < 30;
-    if (sinemDist < 65) this.sinemModel.update(dt, 0, { wave: sinemDist < 4.8 });
-    if (selenDist < 65) this.selenModel.update(dt, 0, { wave: selenDist < 4.8 });
+    this.sinemModel.root.visible = sinemDist < cullDist;
+    this.selenModel.root.visible = selenDist < cullDist;
+    this.sinemTag.visible = sinemDist < 6.8;
+    this.selenTag.visible = selenDist < 6.8;
+    if (sinemDist < cullDist) this.sinemModel.update(dt, 0, { wave: sinemDist < 4.8 });
+    if (selenDist < cullDist) this.selenModel.update(dt, 0, { wave: selenDist < 4.8 });
   }
 
   /** Gentle non-lethal push-out when walking into Göktürk, Ali Kerem, Sinem Abla, or Selen Abla. */

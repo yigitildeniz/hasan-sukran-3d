@@ -30,30 +30,50 @@ const COL_X = [-37.8, -34.0, -30.2] as const;
 const ROW_Z = [-27.2, -26.05, -24.9, -23.75, -22.6] as const;
 const FLOOR_Y = 0.6;
 
+let boy8Seed = 0;
 function boy(top: string, hair: string, bottom = '#2b3445', accent?: string): CharacterLook {
+  const idx = boy8Seed++;
+  const hairs = ['parted', 'curly', 'short', 'parted', 'short'] as const;
+  const builds = ['regular', 'athletic', 'slim', 'regular'] as const;
+  const exprs = ['cool', 'cheerful', 'warm', 'excited'] as const;
+  const props = ['book', undefined, 'phone', undefined] as const;
   return {
     skin: '#e4b896',
     hair,
-    hairStyle: 'short',
+    hairStyle: hairs[idx % hairs.length],
     top,
-    topStyle: accent ? 'hoodie' : 'sweater',
+    topStyle: accent ? 'hoodie' : idx % 2 === 0 ? 'sweater' : 'jacket',
+    shirt: '#f8fafc',
     accent,
     bottom,
     shoes: '#f2f2f0',
-    scale: 0.88,
+    scale: 0.86 + (idx % 4) * 0.015,
+    build: builds[idx % builds.length],
+    expression: exprs[idx % exprs.length],
+    accessory: props[idx % props.length],
   };
 }
 
+let girl8Seed = 0;
 function girl(top: string, hair: string, bottom = '#2d3345', opts: Partial<CharacterLook> = {}): CharacterLook {
+  const idx = girl8Seed++;
+  const hairs = ['wavy_long', 'ponytail', 'bun', 'long'] as const;
+  const builds = ['slim', 'regular', 'slim'] as const;
+  const exprs = ['cheerful', 'warm', 'cool'] as const;
+  const props = ['book', undefined, 'coffee', undefined] as const;
   return {
     skin: '#ecc5a7',
     hair,
-    hairStyle: 'long',
+    hairStyle: hairs[idx % hairs.length],
     top,
-    topStyle: 'sweater',
+    topStyle: idx % 2 === 0 ? 'sweater' : 'jacket',
+    shirt: '#ffffff',
     bottom,
     shoes: '#f3f3f1',
-    scale: 0.85,
+    scale: 0.83 + (idx % 4) * 0.015,
+    build: builds[idx % builds.length],
+    expression: exprs[idx % exprs.length],
+    accessory: props[idx % props.length],
     ...opts,
   };
 }
@@ -110,6 +130,7 @@ export class Classroom8N {
   private readonly speechBubble: THREE.Sprite;
   private readonly playerDeskTag: THREE.Mesh;
   private bubbleTimer = 0;
+  private lineCursor = 0;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
@@ -261,8 +282,16 @@ export class Classroom8N {
     const near = this.nearestStudent(playerPos);
     if (!near) return null;
     const { entry } = near;
-    this.showBubble(entry.seatPos, `${entry.displayName} • 8/N`, entry.line, entry.tagColor);
-    return { speaker: `${entry.displayName} (8/N)`, line: entry.line };
+    this.lineCursor += 1;
+    const pool = [
+      entry.line,
+      `${entry.displayName}: LGS denemeleri yoğun ama 8/N olarak moralimiz süper!`,
+      'Teneffüste Sadık Abi’den sıcak tost alıp bahçeye çıkalım mı?',
+      'Çıkışta Abla Fatma’nın kırtasiyesinden yeni test defteri alacağım!',
+    ];
+    const line = pool[this.lineCursor % pool.length];
+    this.showBubble(entry.seatPos, `${entry.displayName} • 8/N`, line, entry.tagColor);
+    return { speaker: `${entry.displayName} (8/N)`, line };
   }
 
   private showBubble(pos: THREE.Vector3, speaker: string, text: string, accent: string): void {

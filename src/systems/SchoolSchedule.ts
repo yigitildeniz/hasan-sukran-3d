@@ -58,8 +58,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Matematik',
     accent: '#38bdf8',
     look: {
-      skin: '#e7bc9e', hair: '#3d261a', hairStyle: 'long', top: '#1d4f6b', topStyle: 'jacket',
+      skin: '#e7bc9e', hair: '#3d261a', hairStyle: 'wavy_long', top: '#1d4f6b', topStyle: 'jacket',
       shirt: '#f6f2e8', bottom: '#252b38', shoes: '#1f1a18', glasses: true, scale: 0.95,
+      build: 'slim', expression: 'warm', accessory: 'book', accent: '#38bdf8',
     },
   },
   semiha: {
@@ -69,8 +70,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Din Kültürü ve Ahlak Bilgisi',
     accent: '#34d399',
     look: {
-      skin: '#e9c2a4', hair: '#4a3121', hairStyle: 'long', top: '#2f6f5e', topStyle: 'jacket',
+      skin: '#e9c2a4', hair: '#4a3121', hairStyle: 'bun', top: '#2f6f5e', topStyle: 'jacket',
       shirt: '#f7f4ec', bottom: '#2b303a', shoes: '#221d1a', scale: 0.94,
+      build: 'regular', expression: 'warm', accessory: 'book', accent: '#34d399',
     },
   },
   derya: {
@@ -80,8 +82,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Sosyal Bilgiler • Ahlak ve Vatandaşlık',
     accent: '#f59e0b',
     look: {
-      skin: '#e8bea0', hair: '#5a3520', hairStyle: 'long', top: '#8c3f4a', topStyle: 'jacket',
+      skin: '#e8bea0', hair: '#5a3520', hairStyle: 'wavy_long', top: '#8c3f4a', topStyle: 'jacket',
       shirt: '#fff9f0', bottom: '#2c3140', shoes: '#251e1b', scale: 0.95,
+      build: 'regular', expression: 'cheerful', accessory: 'clipboard',
     },
   },
   yasemin_d: {
@@ -91,8 +94,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Fen Bilimleri',
     accent: '#22c55e',
     look: {
-      skin: '#ecc6a9', hair: '#4f2f1e', hairStyle: 'long', top: '#f1f5f9', topStyle: 'jacket',
+      skin: '#ecc6a9', hair: '#4f2f1e', hairStyle: 'ponytail', top: '#f1f5f9', topStyle: 'jacket',
       shirt: '#dbeafe', bottom: '#273449', shoes: '#1e2430', glasses: true, scale: 0.95,
+      build: 'slim', expression: 'cheerful', accessory: 'clipboard', accent: '#22c55e',
     },
   },
   yesim: {
@@ -102,8 +106,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Görsel / Geleneksel Sanatlar',
     accent: '#ec4899',
     look: {
-      skin: '#edc8ac', hair: '#6b4423', hairStyle: 'long', top: '#7c4d8b', topStyle: 'jacket',
+      skin: '#edc8ac', hair: '#6b4423', hairStyle: 'wavy_long', top: '#7c4d8b', topStyle: 'jacket',
       shirt: '#ffffff', bottom: '#2b2d3c', shoes: '#231c1a', scale: 0.94,
+      build: 'slim', expression: 'warm', accessory: 'coffee',
     },
   },
   fatma: {
@@ -113,8 +118,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'İngilizce',
     accent: '#a78bfa',
     look: {
-      skin: '#e6ba9c', hair: '#2a1b14', hairStyle: 'long', top: '#3b4e8c', topStyle: 'jacket',
+      skin: '#e6ba9c', hair: '#2a1b14', hairStyle: 'bun', top: '#3b4e8c', topStyle: 'jacket',
       shirt: '#f8fafc', bottom: '#252936', shoes: '#1e1b18', scale: 0.95,
+      build: 'regular', expression: 'cheerful', accessory: 'book', accent: '#a78bfa',
     },
   },
   ebruhan: {
@@ -124,8 +130,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Beden Eğitimi ve Spor',
     accent: '#f97316',
     look: {
-      skin: '#e4b795', hair: '#3a2216', hairStyle: 'long', top: '#d9532f', topStyle: 'hoodie',
+      skin: '#e4b795', hair: '#3a2216', hairStyle: 'ponytail', top: '#d9532f', topStyle: 'hoodie',
       accent: '#ffffff', bottom: '#1f2937', shoes: '#f8fafc', scale: 0.96,
+      build: 'athletic', expression: 'excited', accessory: 'whistle',
     },
   },
   yasemin_t: {
@@ -135,8 +142,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Müzik',
     accent: '#f472b6',
     look: {
-      skin: '#ecc5a7', hair: '#522e1d', hairStyle: 'long', top: '#b8426e', topStyle: 'sweater',
+      skin: '#ecc5a7', hair: '#522e1d', hairStyle: 'wavy_long', top: '#b8426e', topStyle: 'sweater',
       shirt: '#fff5f7', bottom: '#2c2f3d', shoes: '#221d1a', scale: 0.94,
+      build: 'slim', expression: 'cheerful', accessory: 'book', accent: '#f472b6',
     },
   },
 
@@ -148,8 +156,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Türkçe',
     accent: '#ef4444',
     look: {
-      skin: '#dca882', hair: '#2c2623', hairStyle: 'short', top: '#2b3a55', topStyle: 'suit',
+      skin: '#dca882', hair: '#2c2623', hairStyle: 'parted', top: '#2b3a55', topStyle: 'suit',
       shirt: '#f8fafc', tie: '#9e2a2b', bottom: '#222b3d', shoes: '#191512', mustache: '#2c2623', scale: 1.0,
+      build: 'regular', expression: 'warm', accessory: 'book', accent: '#ef4444',
     },
   },
   kemal: {
@@ -159,8 +168,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Bilişim Teknolojileri ve Yazılım',
     accent: '#06b6d4',
     look: {
-      skin: '#dfae89', hair: '#1d1b1a', hairStyle: 'short', top: '#1e3a4c', topStyle: 'jacket',
+      skin: '#dfae89', hair: '#1d1b1a', hairStyle: 'curly', top: '#1e3a4c', topStyle: 'jacket',
       shirt: '#e0f2fe', bottom: '#272c36', shoes: '#1b1d22', glasses: true, scale: 1.01,
+      build: 'athletic', expression: 'cool', accessory: 'coffee',
     },
   },
   muharrem: {
@@ -170,8 +180,9 @@ export const TEACHERS: Record<TeacherId, TeacherDef> = {
     subjectLabel: 'Görsel Sanatlar',
     accent: '#eab308',
     look: {
-      skin: '#d8a57f', hair: '#4a4643', hairStyle: 'short', top: '#4f5d42', topStyle: 'sweater',
+      skin: '#d8a57f', hair: '#4a4643', hairStyle: 'parted', top: '#4f5d42', topStyle: 'sweater',
       shirt: '#f5f1e6', bottom: '#36322b', shoes: '#241e18', mustache: '#4a4643', scale: 0.99,
+      build: 'regular', expression: 'warm', accessory: 'clipboard',
     },
   },
 };

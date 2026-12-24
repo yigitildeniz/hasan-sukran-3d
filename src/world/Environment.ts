@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { CONFIG, COLORS } from '../game/config';
+import { setVehicleNightHeadlights } from '../entities/VehicleModels';
 
 /**
  * Dynamic 24-hour Ankara daylight & night cycle (Sabah, Öğle, İkindi, Akşam, Gece):
@@ -172,6 +173,7 @@ export class Environment {
     const starMat = this.stars.material as THREE.PointsMaterial;
     starMat.opacity = THREE.MathUtils.clamp((1 - dayFactor) * 0.9, 0, 0.9);
     this.stars.visible = starMat.opacity > 0.04;
+    setVehicleNightHeadlights(1 - dayFactor);
   }
 
   /** Keep the shadow frustum centred on the player, snapped to texels to avoid shimmering. */

@@ -13,6 +13,10 @@ interface TrafficAgent {
   kind: TrafficKind;
   label: string;
   color: string;
+  pos: THREE.Vector3;
+  heading: number;
+  waypoints?: THREE.Vector2[]; // closed 2D city loop with smooth cornering!
+  wpIdx?: number;
   axis: Axis;
   dir: 1 | -1;
   laneCoord: number; // z when axis='x', x when axis='z'
@@ -21,8 +25,11 @@ interface TrafficAgent {
   maxAlong: number;
   baseSpeed: number;
   speed: number;
+  steerVis: number;
   root: THREE.Group;
   wheels: THREE.Object3D[];
+  frontPivots: THREE.Object3D[];
+  handleBar: THREE.Object3D | null;
   brakeLights: THREE.MeshStandardMaterial[];
 }
 
@@ -197,6 +204,22 @@ export class StreetLifeSystem {
   }
 
   private buildFlowingTraffic(): void {
+    // Closed-loop city block circuits so traffic smoothly turns corners at intersections!
+    const eastLoopCW: [number, number][] = [
+      [-48, 37.5], [44, 37.5], [48.5, 38.6], [50.5, 43],
+      [50.5, 112], [53.0, 116], [55.5, 112],
+      [55.5, 37], [53.5, 33.4], [47, 32.5],
+      [-50, 32.5], [-54.5, 31.2], [-54.5, -62],
+      [-57.0, -66], [-59.5, -62], [-59.5, 31], [-56.5, 36.2],
+    ];
+    const campusLoop: [number, number][] = [
+      [44, 32.5], [-50, 32.5], [-56.5, 33.8], [-59.5, 39],
+      [-59.5, 108], [-57.0, 112], [-54.5, 108],
+      [-54.5, 41], [-50.5, 37.8], [44, 37.5],
+      [49.5, 36.2], [55.5, 29], [55.5, -64],
+      [53.0, -68], [50.5, -64], [50.5, 27], [48.0, 31.4],
+    ];
+
     const specs: {
       kind: TrafficKind;
       name: string;
@@ -208,33 +231,33 @@ export class StreetLifeSystem {
       max: number;
       speed: number;
       color: string;
+      loop?: [number, number][];
+      loopStartIdx?: number;
     }[] = [
-      // Atakent Caddesi Eastbound (+X, z = 37.5)
-      { kind: 'car', name: 'Tofaş Doğan SLX', axis: 'x', dir: 1, lane: 37.5, start: -95, min: -165, max: 165, speed: 9.2, color: '#e2e8f0' },
-      { kind: 'moto', name: 'Yamaha NMAX 155', axis: 'x', dir: 1, lane: 37.5, start: -36, min: -165, max: 165, speed: 10.6, color: '#ef4444' },
-      { kind: 'car', name: 'Renault Megane', axis: 'x', dir: 1, lane: 37.5, start: 22, min: -165, max: 165, speed: 8.8, color: '#2563eb' },
-      { kind: 'car', name: 'Fiat Linea', axis: 'x', dir: 1, lane: 37.5, start: 96, min: -165, max: 165, speed: 9.5, color: '#f59e0b' },
+      // Smooth corner-turning city circuit bots (cars & motorcycles turning at intersections!)
+      { kind: 'car', name: 'Tofaş Doğan SLX', axis: 'x', dir: 1, lane: 37.5, start: -20, min: -165, max: 165, speed: 9.2, color: '#e2e8f0', loop: eastLoopCW, loopStartIdx: 0 },
+      { kind: 'moto', name: 'Yamaha NMAX 155', axis: 'x', dir: 1, lane: 37.5, start: 18, min: -165, max: 165, speed: 10.4, color: '#ef4444', loop: eastLoopCW, loopStartIdx: 4 },
+      { kind: 'car', name: 'Renault Megane', axis: 'x', dir: 1, lane: 37.5, start: 22, min: -165, max: 165, speed: 8.8, color: '#2563eb', loop: eastLoopCW, loopStartIdx: 9 },
+      { kind: 'car', name: 'Toyota Corolla', axis: 'x', dir: -1, lane: 32.5, start: 28, min: -165, max: 165, speed: 9.0, color: '#334155', loop: campusLoop, loopStartIdx: 0 },
+      { kind: 'moto', name: 'Honda Dio', axis: 'x', dir: -1, lane: 32.5, start: -18, min: -165, max: 165, speed: 10.2, color: '#10b981', loop: campusLoop, loopStartIdx: 6 },
+      { kind: 'car', name: 'Peugeot 301', axis: 'z', dir: 1, lane: 50.5, start: -42, min: -135, max: 135, speed: 8.8, color: '#1d4ed8', loop: campusLoop, loopStartIdx: 12 },
 
-      // Atakent Caddesi Westbound (-X, z = 32.5)
-      { kind: 'car', name: 'Toyota Corolla', axis: 'x', dir: -1, lane: 32.5, start: 118, min: -165, max: 165, speed: 9.0, color: '#334155' },
-      { kind: 'moto', name: 'Honda Dio', axis: 'x', dir: -1, lane: 32.5, start: 54, min: -165, max: 165, speed: 10.4, color: '#10b981' },
-      { kind: 'car', name: 'Dacia Duster', axis: 'x', dir: -1, lane: 32.5, start: -24, min: -165, max: 165, speed: 8.6, color: '#b91c1c' },
+      // Through-avenue commuters along Atakent Caddesi & Boulevards
+      { kind: 'car', name: 'Fiat Linea', axis: 'x', dir: 1, lane: 37.5, start: -108, min: -165, max: 165, speed: 9.5, color: '#f59e0b' },
+      { kind: 'car', name: 'Dacia Duster', axis: 'x', dir: -1, lane: 32.5, start: 118, min: -165, max: 165, speed: 8.7, color: '#b91c1c' },
       { kind: 'car', name: 'Ford Focus', axis: 'x', dir: -1, lane: 32.5, start: -98, min: -165, max: 165, speed: 9.2, color: '#cbd5e1' },
-
-      // East Boulevard (x: 48..58) Southbound (+Z, x = 50.5) & Northbound (-Z, x = 55.5)
-      { kind: 'car', name: 'Peugeot 301', axis: 'z', dir: 1, lane: 50.5, start: -42, min: -135, max: 135, speed: 8.8, color: '#1d4ed8' },
       { kind: 'moto', name: 'Yamaha MT-25', axis: 'z', dir: 1, lane: 50.5, start: 64, min: -135, max: 135, speed: 10.2, color: '#f97316' },
       { kind: 'car', name: 'Renault Fluence', axis: 'z', dir: -1, lane: 55.5, start: 78, min: -135, max: 135, speed: 9.0, color: '#f8fafc' },
       { kind: 'moto', name: 'Honda Forza', axis: 'z', dir: -1, lane: 55.5, start: -12, min: -135, max: 135, speed: 10.5, color: '#0ea5e9' },
-
-      // West Boulevard (x: -62..-52) near Mosque
       { kind: 'car', name: 'Fiat Fiorino', axis: 'z', dir: 1, lane: -59.5, start: -18, min: -135, max: 135, speed: 8.4, color: '#64748b' },
       { kind: 'car', name: 'Volkswagen Polo', axis: 'z', dir: -1, lane: -54.5, start: 82, min: -135, max: 135, speed: 8.7, color: '#0f766e' },
     ];
 
     for (const s of specs) {
       const built = s.kind === 'car' ? createRealisticCar(s.color) : createRealisticMoto(s.color, true);
-      const yaw =
+      let initX = s.axis === 'x' ? s.start : s.lane;
+      let initZ = s.axis === 'x' ? s.lane : s.start;
+      let yaw =
         s.axis === 'x'
           ? s.dir === 1
             ? -Math.PI / 2
@@ -242,17 +265,29 @@ export class StreetLifeSystem {
           : s.dir === 1
             ? Math.PI
             : 0;
-      built.root.rotation.y = yaw;
-      if (s.axis === 'x') {
-        built.root.position.set(s.start, 0, s.lane);
-      } else {
-        built.root.position.set(s.lane, 0, s.start);
+      let waypoints: THREE.Vector2[] | undefined;
+      let wpIdx: number | undefined;
+      if (s.loop) {
+        waypoints = s.loop.map(([lx, lz]) => new THREE.Vector2(lx, lz));
+        const si = (s.loopStartIdx ?? 0) % waypoints.length;
+        const ni = (si + 1) % waypoints.length;
+        initX = waypoints[si].x;
+        initZ = waypoints[si].y;
+        yaw = Math.atan2(-(waypoints[ni].x - initX), -(waypoints[ni].y - initZ));
+        wpIdx = ni;
       }
+      const pos = new THREE.Vector3(initX, 0, initZ);
+      built.root.position.copy(pos);
+      built.root.rotation.y = yaw;
       this.root.add(built.root);
       this.traffic.push({
         kind: s.kind,
         label: s.name,
         color: s.color,
+        pos,
+        heading: yaw,
+        waypoints,
+        wpIdx,
         axis: s.axis,
         dir: s.dir,
         laneCoord: s.lane,
@@ -261,25 +296,40 @@ export class StreetLifeSystem {
         maxAlong: s.max,
         baseSpeed: s.speed,
         speed: s.speed,
+        steerVis: 0,
         root: built.root,
         wheels: built.wheels,
+        frontPivots: built.frontPivots,
+        handleBar: built.handleBar,
         brakeLights: built.brakeLights,
       });
     }
   }
 
   private buildStreetPedestrians(): void {
-    const mkLook = (top: string, hair: string, hairStyle: 'short' | 'long', topStyle: 'jacket' | 'sweater' | 'hoodie', scale = 0.94): CharacterLook => ({
-      skin: '#e5b896',
-      hair,
-      hairStyle,
-      top,
-      topStyle,
-      shirt: '#f8fafc',
-      bottom: '#2a303c',
-      shoes: '#22242a',
-      scale,
-    });
+    let pedSeed = 0;
+    const mkLook = (top: string, hair: string, hairStyle: 'short' | 'long', topStyle: 'jacket' | 'sweater' | 'hoodie', scale = 0.94): CharacterLook => {
+      const idx = pedSeed++;
+      const fStyles = ['wavy_long', 'ponytail', 'bun', 'long'] as const;
+      const mStyles = ['parted', 'short', 'curly'] as const;
+      const builds = ['regular', 'slim', 'athletic', 'stocky'] as const;
+      const exprs = ['warm', 'cheerful', 'cool'] as const;
+      const props = ['phone', 'coffee', undefined, 'book', undefined] as const;
+      return {
+        skin: '#e5b896',
+        hair,
+        hairStyle: hairStyle === 'long' ? fStyles[idx % fStyles.length] : mStyles[idx % mStyles.length],
+        top,
+        topStyle,
+        shirt: '#f8fafc',
+        bottom: '#2a303c',
+        shoes: '#22242a',
+        scale,
+        build: builds[idx % builds.length],
+        expression: exprs[idx % exprs.length],
+        accessory: props[idx % props.length],
+      };
+    };
 
     const defs: {
       name: string;
@@ -460,9 +510,7 @@ export class StreetLifeSystem {
     let bestD = 4.2;
     for (let i = 0; i < this.traffic.length; i++) {
       const t = this.traffic[i];
-      const tx = t.axis === 'x' ? t.posAlong : t.laneCoord;
-      const tz = t.axis === 'x' ? t.laneCoord : t.posAlong;
-      const d = Math.hypot(playerPos.x - tx, playerPos.z - tz);
+      const d = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
       if (d < bestD) {
         bestD = d;
         bestIdx = i;
@@ -475,14 +523,12 @@ export class StreetLifeSystem {
   stealTrafficAt(index: number): { kind: 'car' | 'scooter'; pos: THREE.Vector3; heading: number; color: string; name: string } | null {
     const t = this.traffic[index];
     if (!t) return null;
-    const tx = t.axis === 'x' ? t.posAlong : t.laneCoord;
-    const tz = t.axis === 'x' ? t.laneCoord : t.posAlong;
-    const yaw = t.root.rotation.y;
+    const yaw = t.heading;
     this.root.remove(t.root);
     this.traffic.splice(index, 1);
     return {
       kind: t.kind === 'car' ? 'car' : 'scooter',
-      pos: new THREE.Vector3(tx, 0, tz),
+      pos: t.pos.clone(),
       heading: yaw,
       color: t.color,
       name: t.label,
@@ -492,9 +538,7 @@ export class StreetLifeSystem {
   /** Iterates over active traffic vehicles for live vehicle-to-vehicle collision checks. */
   forEachTraffic(fn: (x: number, z: number, radius: number) => void): void {
     for (const t of this.traffic) {
-      const tx = t.axis === 'x' ? t.posAlong : t.laneCoord;
-      const tz = t.axis === 'x' ? t.laneCoord : t.posAlong;
-      fn(tx, tz, t.kind === 'car' ? 1.55 : 0.75);
+      fn(t.pos.x, t.pos.z, t.kind === 'car' ? 1.55 : 0.75);
     }
   }
 
@@ -565,10 +609,8 @@ export class StreetLifeSystem {
     if (playerPos.y > 1.2) return null;
     for (const a of this.traffic) {
       if (a.speed < 2.2) continue;
-      const vx = a.axis === 'x' ? a.posAlong : a.laneCoord;
-      const vz = a.axis === 'x' ? a.laneCoord : a.posAlong;
       const hitR = a.kind === 'car' ? 1.55 : 0.9;
-      if (Math.hypot(playerPos.x - vx, playerPos.z - vz) < hitR) {
+      if (Math.hypot(playerPos.x - a.pos.x, playerPos.z - a.pos.z) < hitR) {
         return a.label;
       }
     }
@@ -636,19 +678,50 @@ export class StreetLifeSystem {
       this.syncLightMaterials();
     }
 
-    // 2) Advance flowing traffic (cars & motorcycles)
+    // 2) Advance smart flowing & corner-turning traffic (cars & motorcycles)
     for (let i = 0; i < this.traffic.length; i++) {
       const a = this.traffic[i];
-      const ax = a.axis === 'x' ? a.posAlong : a.laneCoord;
-      const az = a.axis === 'x' ? a.laneCoord : a.posAlong;
-      const distPlayer = Math.hypot(ax - playerPos.x, az - playerPos.z);
+      const distPlayer = Math.hypot(a.pos.x - playerPos.x, a.pos.z - playerPos.z);
       a.root.visible = distPlayer < (CONFIG.graphics.isMobile ? 48 : 168);
 
+      // Compute forward vector along current heading (-Z forward in Three.js convention)
+      let fx = -Math.sin(a.heading);
+      let fz = -Math.cos(a.heading);
       let targetSpeed = a.baseSpeed;
+      let yawDelta = 0;
 
-      // Obey traffic lights at stop lines
+      if (a.waypoints && a.wpIdx !== undefined) {
+        const wp = a.waypoints[a.wpIdx];
+        const dx = wp.x - a.pos.x;
+        const dz = wp.y - a.pos.z;
+        const distWp = Math.hypot(dx, dz);
+        if (distWp < 1.35) {
+          a.wpIdx = (a.wpIdx + 1) % a.waypoints.length;
+        } else {
+          const desiredYaw = Math.atan2(-dx, -dz);
+          yawDelta = THREE.MathUtils.euclideanModulo(desiredYaw - a.heading + Math.PI, Math.PI * 2) - Math.PI;
+          // Slow down smoothly into 90-degree corners & light up brake lights!
+          if (Math.abs(yawDelta) > 0.16) {
+            targetSpeed = Math.min(targetSpeed, a.baseSpeed * 0.62);
+          }
+        }
+        // Derive active axis/dir dynamically so traffic lights still apply at stop lines!
+        if (Math.abs(fx) >= Math.abs(fz)) {
+          a.axis = 'x';
+          a.dir = fx >= 0 ? 1 : -1;
+          a.posAlong = a.pos.x;
+          a.laneCoord = a.pos.z;
+        } else {
+          a.axis = 'z';
+          a.dir = fz >= 0 ? 1 : -1;
+          a.posAlong = a.pos.z;
+          a.laneCoord = a.pos.x;
+        }
+      }
+
+      // Obey traffic lights at stop lines (only when heading largely straight toward a stop line)
       const light = a.axis === 'x' ? this.ewLight : this.nsLight;
-      if (light !== 'green') {
+      if (light !== 'green' && Math.abs(yawDelta) < 0.35) {
         const stops =
           a.axis === 'x'
             ? a.dir === 1
@@ -665,54 +738,81 @@ export class StreetLifeSystem {
         }
       }
 
-      // Keep safe spacing behind other traffic in the same lane
+      // Keep safe 2D forward spacing behind any other traffic bot ahead in our cone
       for (let j = 0; j < this.traffic.length; j++) {
         if (i === j) continue;
         const b = this.traffic[j];
-        if (b.axis !== a.axis || b.dir !== a.dir || Math.abs(b.laneCoord - a.laneCoord) > 1.2) continue;
-        const gap = (b.posAlong - a.posAlong) * a.dir;
-        if (gap > 0 && gap < 11.5) {
-          targetSpeed = Math.min(targetSpeed, gap < 6.2 ? 0 : b.speed * 0.85);
+        const rx = b.pos.x - a.pos.x;
+        const rz = b.pos.z - a.pos.z;
+        const fwdGap = rx * fx + rz * fz;
+        if (fwdGap <= 0.5 || fwdGap >= 12.0) continue;
+        const latGap = Math.abs(rx * -fz + rz * fx);
+        if (latGap < 2.0) {
+          targetSpeed = Math.min(targetSpeed, fwdGap < 6.4 ? 0 : b.speed * 0.85);
         }
       }
 
-      // Yield politely if the player is right in front of the vehicle in its lane
-      if (distPlayer < 14) {
-        const pAlong = a.axis === 'x' ? playerPos.x : playerPos.z;
-        const pLat = a.axis === 'x' ? playerPos.z : playerPos.x;
-        const ahead = (pAlong - a.posAlong) * a.dir;
-        if (ahead > 0.5 && ahead < 8.5 && Math.abs(pLat - a.laneCoord) < 2.4) {
-          targetSpeed = 0;
+      // Yield smoothly with bright brake lights if approaching the player ahead in lane
+      if (distPlayer < 15) {
+        const rx = playerPos.x - a.pos.x;
+        const rz = playerPos.z - a.pos.z;
+        const fwdGap = rx * fx + rz * fz;
+        const latGap = Math.abs(rx * -fz + rz * fx);
+        if (fwdGap > 0.4 && fwdGap < 9.2 && latGap < 2.4) {
+          targetSpeed = fwdGap < 4.5 ? 0 : Math.min(targetSpeed, (fwdGap - 3.5) * 1.1);
         }
       }
 
-      const accelRate = targetSpeed < a.speed ? 6.5 : 3.4;
-      const isBraking = targetSpeed < a.speed - 0.45 || a.speed < 0.35;
+      const accelRate = targetSpeed < a.speed ? 7.0 : 3.4;
+      const isBraking = targetSpeed < a.speed - 0.38 || a.speed < 0.35;
       a.speed += (targetSpeed - a.speed) * Math.min(1, dt * accelRate);
-      a.posAlong += a.dir * a.speed * dt;
-      if (a.dir === 1 && a.posAlong > a.maxAlong) a.posAlong = a.minAlong;
-      if (a.dir === -1 && a.posAlong < a.minAlong) a.posAlong = a.maxAlong;
 
-      if (a.axis === 'x') {
-        a.root.position.set(a.posAlong, 0, a.laneCoord);
+      if (a.waypoints) {
+        if (a.speed > 0.08 && Math.abs(yawDelta) > 0.001) {
+          const turnStep = THREE.MathUtils.clamp(yawDelta, -2.3 * dt, 2.3 * dt) * Math.min(1, a.speed / 2.5);
+          a.heading += turnStep;
+        }
+        fx = -Math.sin(a.heading);
+        fz = -Math.cos(a.heading);
+        a.pos.x += fx * a.speed * dt;
+        a.pos.z += fz * a.speed * dt;
       } else {
-        a.root.position.set(a.laneCoord, 0, a.posAlong);
+        a.posAlong += a.dir * a.speed * dt;
+        if (a.dir === 1 && a.posAlong > a.maxAlong) a.posAlong = a.minAlong;
+        if (a.dir === -1 && a.posAlong < a.minAlong) a.posAlong = a.maxAlong;
+        if (a.axis === 'x') {
+          a.pos.set(a.posAlong, 0, a.laneCoord);
+        } else {
+          a.pos.set(a.laneCoord, 0, a.posAlong);
+        }
       }
+
+      a.root.position.copy(a.pos);
+      a.root.rotation.y = a.heading;
+
       if (a.root.visible) {
+        const steerTarget = THREE.MathUtils.clamp(yawDelta * 0.75, -0.45, 0.45);
+        a.steerVis += (steerTarget - a.steerVis) * Math.min(1, dt * 8);
+        for (const fp of a.frontPivots) fp.rotation.y = a.steerVis;
+        if (a.kind === 'moto') {
+          if (a.handleBar) a.handleBar.rotation.y = a.steerVis;
+          a.root.rotation.z = -a.steerVis * Math.min(1, a.speed / 7) * 0.45;
+        }
         if (a.speed > 0.08) {
           const wheelR = a.kind === 'car' ? 0.33 : 0.28;
           const spin = (a.speed * dt) / wheelR;
           for (const w of a.wheels) w.rotation.x -= spin;
         }
-        const targetGlow = isBraking ? 3.0 : 0.65;
+        const targetGlow = isBraking ? 3.2 : 0.65;
         for (const bl of a.brakeLights) bl.emissiveIntensity = targetGlow;
       }
     }
 
     // 3) Advance distance-culled street pedestrians (ragdoll launch/fall + crosswalk pedestrian signals!)
+    const pedCull = CONFIG.graphics.isMobile ? 25 : 120;
     for (const p of this.pedestrians) {
       const distP = Math.hypot(p.pos.x - playerPos.x, p.pos.z - playerPos.z);
-      p.model.root.visible = p.ragdollTimer > 0 || distP < 125;
+      p.model.root.visible = p.ragdollTimer > 0 || distP < pedCull;
       p.tag.visible = distP < 4.2 && p.ragdollTimer <= 0;
       if (!p.model.root.visible) continue;
 

@@ -11,6 +11,7 @@ export interface ModMenuActions {
   onTimeScaleChange: (scale: number) => void;
   onSkipNextBell: () => void;
   onStartManifestConcert?: () => void;
+  onStartEnesEvent?: () => void;
   onWeatherChange: (weather: WeatherKind) => void;
   onTeleport: (targetId: string) => void;
   onCompleteCurrentMission: () => void;
@@ -85,6 +86,7 @@ export class ModMenu {
         <div class="mod-grid">
           <button type="button" class="mod-btn accent-gold full" data-act="skip-bell">🔔 Sonraki Zile / Derse Geç</button>
           <button type="button" class="mod-btn accent-gold full" data-act="manifest-concert">🎤 Manifest Konseri Başlat (30 sn)</button>
+          <button type="button" class="mod-btn accent-green full" data-act="enes-event">⭐ Enes Batur Sürprizi Başlat (Nisa Koşar)</button>
         </div>
       </div>
 
@@ -176,6 +178,10 @@ export class ModMenu {
             break;
           case 'manifest-concert':
             this.actions.onStartManifestConcert?.();
+            this.setOpen(false);
+            break;
+          case 'enes-event':
+            this.actions.onStartEnesEvent?.();
             this.setOpen(false);
             break;
           case 'mission-next':

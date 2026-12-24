@@ -32,12 +32,13 @@ import { FriendlyNPC } from '../entities/FriendlyNPC';
 import { MarketDuo } from '../entities/MarketDuo';
 import { Classroom6G } from '../entities/Classroom6G';
 import { Classroom8N } from '../entities/Classroom8N';
+import { CommunityStudents } from '../entities/CommunityStudents';
 import { SchoolFaculty } from '../entities/SchoolFaculty';
 import { CampusBots } from '../entities/CampusBots';
 import { ManifestGroup } from '../entities/ManifestGroup';
 import { Football } from '../entities/Football';
 import { StreetCats } from '../entities/StreetCats';
-import { LOOKS } from '../entities/Character';
+import { CharacterModel, LOOKS } from '../entities/Character';
 import { HUD } from '../ui/HUD';
 import { ModMenu } from '../ui/ModMenu';
 import { ChessGameModal } from '../ui/ChessGame';
@@ -49,7 +50,7 @@ import { BagModal } from '../ui/BagModal';
 import { ElevatorModal } from '../ui/ElevatorModal';
 import { NpcChatModal, type ActiveNpcChatTarget } from '../ui/NpcChatModal';
 import { FullMapModal } from '../ui/FullMap';
-import { getNpcProfile } from '../data/npcProfiles.js';
+import { getNpcProfile, type NpcTimePhase } from '../data/npcProfiles.js';
 import { ChatUI } from '../ui/ChatUI';
 import { TouchControls } from '../ui/TouchControls';
 
@@ -75,6 +76,7 @@ export class Game {
   private marketDuo: MarketDuo;
   private classroom6G: Classroom6G;
   private classroom8N: Classroom8N;
+  private communityStudents: CommunityStudents;
   private schoolFaculty: SchoolFaculty;
   private campusBots: CampusBots;
   private manifestGroup: ManifestGroup;
@@ -330,6 +332,7 @@ export class Game {
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.classroom8N = new Classroom8N(this.scene);
+    this.communityStudents = new CommunityStudents(this.scene);
     this.schoolFaculty = new SchoolFaculty(this.scene);
     this.manifestGroup = new ManifestGroup(this.scene, {
       onCountdownStart: () => {
@@ -870,6 +873,9 @@ export class Game {
         onStartManifestConcert: () => {
           this.worldState.triggerManifestConcert(30);
         },
+        onStartEnesEvent: () => {
+          this.worldState.triggerEnesEvent(45);
+        },
         onWeatherChange: (kind) => {
           const w = this.weather.setWeather(kind);
           this.worldState.setWeather(kind);
@@ -946,6 +952,12 @@ export class Game {
           this.worldState.triggerManifestConcert(30);
           return;
         }
+        if (e.code === 'F9') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.worldState.triggerEnesEvent(45);
+          return;
+        }
         if (e.code === 'KeyB' || e.code === 'KeyI') {
           e.preventDefault();
           e.stopPropagation();
@@ -976,11 +988,12 @@ export class Game {
 
     window.addEventListener('resize', () => this.onResize());
 
-    // Convenient dev/test console triggers for Manifest Concert Event
+    // Convenient dev/test console triggers for Manifest Concert & Enes Batur Events
     const win = window as unknown as Record<string, unknown>;
     win.startManifestConcert = (countdownSec = 30) => this.worldState.triggerManifestConcert(countdownSec);
     win.startManifestConcertNow = () => this.worldState.triggerManifestConcert(3);
     win.stopManifestConcert = () => this.worldState.stopManifestConcert();
+    win.startEnesEvent = (durationSec = 45) => this.worldState.triggerEnesEvent(durationSec);
 
     // Frame-0 synchronous hydration from localStorage + async Firebase RTDB reconciliation (race-condition safe)
     this.applyLoadedSave(this.save.snapshot);
@@ -991,6 +1004,61 @@ export class Game {
     // Initial render so the player sees the vibrant Atakent world behind the start screen
     this.player.update(0.016, this.input, this.world.collision, this.world.hideSpots, this.camera, false);
     this.env.update(this.player.pos);
+
+    // Optional clean close-up screenshot studio mode (?npcShot=all) for capturing community NPCs with readable name tags!
+    const npcShot = new URLSearchParams(window.location.search).get('npcShot');
+    if (npcShot) {
+      hudHost.style.display = 'none';
+      this.env.setTimeOfDay(10 * 60 + 15);
+      this.multiplayer.dispose();
+      this.worldPickups.root.visible = false;
+      this.camera.fov = 50;
+      this.camera.updateProjectionMatrix();
+
+      const focusNpc = (id: string) => {
+        const s = this.communityStudents.getById(id);
+        if (!s) return null;
+        // Pick a clear front-facing camera direction (corridor NPCs shoot along corridor / away from north door wall)
+        const inCorridor = s.pos.y > 0.3 && s.pos.z < -16 && s.pos.z > -21;
+        const dx = inCorridor ? (s.pos.x > 18 ? -1.4 : 0.65) : 0.45;
+        const dz = inCorridor ? 2.15 : 2.55;
+        const camPos = new THREE.Vector3(s.pos.x + dx, s.pos.y + 1.56, s.pos.z + dz);
+        const lookAt = new THREE.Vector3(s.pos.x, s.pos.y + 1.48, s.pos.z);
+
+        // Hide all other nameplates so ONLY the target NPC's name & class badge is crisp and readable!
+        this.scene.traverse((obj) => {
+          if ((obj as THREE.Sprite).isSprite) obj.visible = false;
+        });
+        s.model.root.visible = true;
+        s.model.root.rotation.y = Math.atan2(-(camPos.x - s.pos.x), -(camPos.z - s.pos.z));
+        s.model.update(0.16, 0, { wave: true });
+        s.tag.visible = true;
+        s.tag.scale.set(1.68, 0.44, 1);
+        s.tag.position.set(0, 2.04, 0);
+
+        this.camera.position.copy(camPos);
+        this.camera.lookAt(lookAt);
+        this.player.pos.copy(camPos);
+        this.env.update(this.player.pos);
+        this.composer.render();
+        return { id: s.def.id, fileSlug: s.def.fileSlug, name: s.def.name, className: s.def.className };
+      };
+
+      const w = window as unknown as Record<string, unknown>;
+      w.__npcShotList = this.communityStudents.list.map((s) => ({
+        id: s.def.id,
+        fileSlug: s.def.fileSlug,
+        name: s.def.name,
+        className: s.def.className,
+      }));
+      w.__showNpcShot = focusNpc;
+      if (npcShot !== 'all') {
+        focusNpc(npcShot);
+      } else if (this.communityStudents.list[0]) {
+        focusNpc(this.communityStudents.list[0].def.id);
+      }
+      return;
+    }
 
     // Optional clean camera-shot mode (?reelShot=1..5) for capturing promo visuals without HUD
     const reelShot = new URLSearchParams(window.location.search).get('reelShot');
@@ -1008,8 +1076,50 @@ export class Game {
         ai2: { pos: [-15.2, 1.85, 29.8], look: [-18.5, 1.5, 27.7], fov: 56 },
         ai3: { pos: [88.6, 1.75, -33.8], look: [92.6, 1.5, -33.8], fov: 58 },
         ai4: { pos: [-2.0, 3.8, 16.5], look: [-10.0, 2.6, -8.5], fov: 64 },
+        npc_hook_yard: { pos: [-4.2, 2.5, 19.5], look: [-10.0, 3.3, -14.0], fov: 62 },
+        npc_hook_corr: { pos: [-22.5, 2.05, -18.5], look: [12.0, 1.85, -19.1], fov: 62 },
+        npc_bot_yard: { pos: [-28.4, 1.78, 14.5], look: [-32.0, 1.45, 10.5], fov: 52 },
+        npc_bot_corr: { pos: [-2.2, 1.8, -18.2], look: [2.6, 1.48, -19.3], fov: 52 },
+        npc_bot_class: { pos: [-30.8, 2.05, -28.3], look: [-34.6, 1.25, -23.6], fov: 56 },
+        npc_chat: { pos: [-8.1, 1.68, 8.2], look: [-9.2, 1.46, 5.6], fov: 50 },
+        npc_outro: { pos: [8.8, 4.3, 25.4], look: [-9.5, 3.6, -12.0], fov: 62 },
       };
       const cfg = shots[reelShot] ?? shots['1'];
+      if (reelShot.startsWith('npc_')) {
+        // Crisp sunny morning daylight, zero Zümra, zero pickups, zero live Firebase photo-bombs!
+        this.env.setTimeOfDay(10 * 60 + 15);
+        this.marketDuo.root.visible = false;
+        this.worldPickups.root.visible = false;
+        this.multiplayer.dispose();
+        this.classroom6G.claimStudentByName('Zümra');
+
+        const faceCam = (x: number, z: number, offset = 0) =>
+          Math.atan2(-(cfg.pos[0] - x), -(cfg.pos[2] - z)) + offset;
+
+        // Place anonymous showcase NPC bots facing TOWARD the camera so their expressive faces & props shine!
+        const showcaseSpecs = [
+          // Yard group (visible in npc_hook_yard & npc_bot_yard)
+          { x: -31.7, y: 0, z: 10.9, yaw: faceCam(-31.7, 10.9, -0.15), wave: true, look: { skin: '#e5ba97', hair: '#1f1916', hairStyle: 'curly' as const, top: '#2563eb', topStyle: 'hoodie' as const, accent: '#93c5fd', bottom: '#1e293b', shoes: '#f8fafc', scale: 0.9, build: 'athletic' as const, expression: 'cheerful' as const, accessory: 'basketball' as const } },
+          { x: -32.9, y: 0, z: 10.3, yaw: faceCam(-32.9, 10.3, 0.22), wave: false, look: { skin: '#ecd0b8', hair: '#4a2e1c', hairStyle: 'ponytail' as const, top: '#ec4899', topStyle: 'jacket' as const, shirt: '#ffffff', bottom: '#273142', shoes: '#f8fafc', scale: 0.87, build: 'slim' as const, expression: 'excited' as const, accessory: 'phone' as const } },
+          { x: -30.5, y: 0, z: 11.4, yaw: faceCam(-30.5, 11.4, -0.28), wave: false, look: { skin: '#e2b490', hair: '#2a1d14', hairStyle: 'cap' as const, capColor: '#111827', top: '#10b981', topStyle: 'hoodie' as const, accent: '#fef08a', bottom: '#1f2937', shoes: '#ffffff', backpack: '#f97316', scale: 0.89, build: 'regular' as const, expression: 'cool' as const } },
+          { x: -7.6, y: 0, z: 12.6, yaw: faceCam(-7.6, 12.6, 0.18), wave: true, look: { skin: '#e8c1a0', hair: '#3b2416', hairStyle: 'parted' as const, top: '#7c3aed', topStyle: 'hoodie' as const, accent: '#fde047', bottom: '#1e293b', shoes: '#ffffff', scale: 0.88, build: 'regular' as const, expression: 'cheerful' as const, accessory: 'book' as const } },
+          // Corridor bots facing toward camera (visible in npc_hook_corr & npc_bot_corr)
+          { x: 1.5, y: 0.6, z: -19.1, yaw: faceCam(1.5, -19.1, 0.15), wave: true, look: { skin: '#e6ba9c', hair: '#231915', hairStyle: 'parted' as const, top: '#0ea5e9', topStyle: 'jacket' as const, shirt: '#f8fafc', bottom: '#1e293b', shoes: '#ffffff', scale: 0.89, build: 'regular' as const, expression: 'cheerful' as const, accessory: 'book' as const } },
+          { x: 2.7, y: 0.6, z: -19.5, yaw: faceCam(2.7, -19.5, -0.22), wave: false, look: { skin: '#ecc5a7', hair: '#523420', hairStyle: 'wavy_long' as const, top: '#f59e0b', topStyle: 'sweater' as const, shirt: '#ffffff', bottom: '#2b3445', shoes: '#f8fafc', scale: 0.86, build: 'slim' as const, expression: 'warm' as const, accessory: 'coffee' as const } },
+          { x: -11.5, y: 0.6, z: -19.1, yaw: faceCam(-11.5, -19.1, -0.15), wave: false, look: { skin: '#e4b896', hair: '#1d1916', hairStyle: 'curly' as const, top: '#ef4444', topStyle: 'hoodie' as const, accent: '#ffffff', bottom: '#252f3f', shoes: '#f8fafc', scale: 0.88, build: 'athletic' as const, expression: 'cool' as const } },
+          // Scene 3 AI chat anonymous target bot in sunny yard facing straight at camera & waving!
+          ...(reelShot === 'npc_chat'
+            ? [{ x: -9.2, y: 0, z: 5.7, yaw: faceCam(-9.2, 5.7, 0), wave: true, look: { skin: '#e6b998', hair: '#2b1e16', hairStyle: 'parted' as const, top: '#0284c7', topStyle: 'hoodie' as const, accent: '#38bdf8', bottom: '#1e293b', shoes: '#f8fafc', scale: 0.92, build: 'regular' as const, expression: 'cheerful' as const, accessory: 'book' as const } }]
+            : []),
+        ];
+        for (const sp of showcaseSpecs) {
+          const cm = new CharacterModel(sp.look);
+          cm.root.position.set(sp.x, sp.y, sp.z);
+          cm.root.rotation.y = sp.yaw;
+          cm.update(0.16, 0, { wave: sp.wave });
+          this.scene.add(cm.root);
+        }
+      }
       if (reelShot === '3') {
         this.marketDuo.poseEnesPromo();
       } else if (reelShot === '4' && this.authorities[0]) {
@@ -1028,12 +1138,24 @@ export class Game {
       this.classroom6G.update(0.016, this.player.pos);
       this.schoolFaculty.update(0.016, this.player.pos);
       const showBusInShot = reelShot === 'ai1' || reelShot === 'ai2';
-      this.campusBots.update(showBusInShot ? 3.0 : 0.016, this.player.pos, showBusInShot, false);
+      if (!reelShot.startsWith('npc_')) {
+        this.campusBots.update(showBusInShot ? 3.0 : 0.016, this.player.pos, showBusInShot, false);
+      }
       if (showBusInShot) {
         // Settle evening bus smoothly at curb for Ali Kerem shots
         for (let k = 0; k < 25; k++) this.campusBots.update(0.15, this.player.pos, true, false);
       }
       this.football.update(0.016, this.player.pos, new THREE.Vector3(), 0, false, this.world.collision);
+      if (reelShot.startsWith('npc_')) {
+        this.classroom8N.update(0.016, this.player.pos);
+        this.streetLife.update(0.016, this.player.pos);
+        // Hide ALL floating 3D nameplates & speech bubbles so no individual's name is highlighted!
+        this.scene.traverse((obj) => {
+          if ((obj as THREE.Sprite).isSprite) {
+            obj.visible = false;
+          }
+        });
+      }
       this.composer.render();
       const shotLoop = () => {
         this.rafId = requestAnimationFrame(shotLoop);
@@ -1041,6 +1163,11 @@ export class Game {
         this.elapsed += dt;
         this.world.viewer.copy(this.camera.position);
         for (const up of this.world.updaters) up(this.elapsed, dt);
+        if (reelShot.startsWith('npc_')) {
+          this.scene.traverse((obj) => {
+            if ((obj as THREE.Sprite).isSprite) obj.visible = false;
+          });
+        }
         this.composer.render();
       };
       shotLoop();
@@ -1466,7 +1593,7 @@ export class Game {
                   if (nearestChat.profile.id === 'eylul') {
                     this.missions.notifyEylulGreeted();
                   }
-                  this.npcChatModal.openFor(nearestChat);
+                  this.npcChatModal.openFor(nearestChat, this.currentNpcTimePhase());
                 } else {
                   const ballAction = this.football.tryInteract(
                     this.player.pos,
@@ -1698,17 +1825,20 @@ export class Game {
         }
         this.marketDuo.update(dt, this.player.pos);
         const concertActive = sharedClock.manifestPhase !== 'idle';
+        const concertLive = sharedClock.manifestPhase === 'live';
         const stepIndoors =
           !!zone &&
           ['corridor', '6g', '8n', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
             zone.id,
           );
-        this.classroom6G.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null);
+        this.classroom6G.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
+        this.campusBots.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
         this.classroom6G.setEnesEventTarget(
           !concertActive && sharedClock.enesEventActive ? new THREE.Vector3(-9.5, 0, 4.5) : null,
         );
         this.classroom6G.update(dt, this.player.pos);
         this.classroom8N.update(dt, this.player.pos);
+        this.communityStudents.update(dt, this.player.pos);
         this.schoolFaculty.update(dt, this.player.pos);
         this.manifestGroup.update(
           dt,
@@ -1750,6 +1880,7 @@ export class Game {
             }
           }
           this.campusBots.separatePlayerFromBots(this.player.pos);
+          this.communityStudents.separatePlayer(this.player.pos);
           this.schoolFaculty.separatePlayer(this.player.pos);
           this.streetLife.separatePlayerFromPedestrians(this.player.pos);
         }
@@ -2001,6 +2132,19 @@ export class Game {
       } else if (f.id === 'komagene_usta') {
         actionLabel = '🌯 Çiğ Köfte Menüsü';
         onAction = () => this.komageneMenu.setOpen(true);
+      } else if (f.id === 'abla_fatma') {
+        actionLabel = '🐾 Kedi Maması Al (₺20)';
+        onAction = () => {
+          if (this.shops.money < 20) {
+            this.hud.showToast('Abla Fatma', 'Kuzum kedi maması için ₺20 gerekiyor.', 'red', 2.8);
+            return;
+          }
+          this.shops.addMoney(-20);
+          this.inventory.addItem('kedi_mamasi', 1);
+          this.bagModal.refreshIfOpen();
+          this.audio.pickup();
+          this.hud.showToast('🐾 Kedi Maması Alındı!', 'Abla Fatma: "Minik patiler çok sevinecek! 🎒 Çantana ekledim kuzum!"', 'green', 3.4);
+        };
       }
       consider(d, f.id, f.name, '#f59e0b', () => f.pos, actionLabel, onAction);
     }
@@ -2038,9 +2182,12 @@ export class Game {
     const c6g = this.classroom6G.getNearestChatNpc(playerPos, bestDist);
     if (c6g) consider(c6g.dist, c6g.id, c6g.name, c6g.color, c6g.getPos);
 
-    // 5. 8/N Students (26 students) & Distributed 78 Campus Faculty Teachers
+    // 5. 8/N Students (26 students), Community Students (students.json) & Distributed Campus Faculty
     const c8n = this.classroom8N.getNearestChatNpc(playerPos, bestDist);
     if (c8n) consider(c8n.dist, c8n.id, c8n.name, c8n.color, c8n.getPos);
+
+    const comm = this.communityStudents.getNearestChatNpc(playerPos, bestDist);
+    if (comm) consider(comm.dist, comm.id, comm.name, comm.color, comm.getPos);
 
     const fac = this.schoolFaculty.getNearestChatNpc(playerPos, bestDist);
     if (fac) consider(fac.dist, fac.id, fac.name, fac.color, fac.getPos);
@@ -2065,6 +2212,14 @@ export class Game {
     if (man) consider(man.dist, man.id, man.name, man.color, man.getPos);
 
     return best;
+  }
+
+  private currentNpcTimePhase(): NpcTimePhase {
+    const sc = this.schedule.snapshot();
+    if (!sc.isSchoolHours) {
+      return sc.eveningBusActive ? 'evening' : 'night';
+    }
+    return sc.isRecess ? 'recess' : 'lesson';
   }
 
   private isAnyModalOpen(): boolean {

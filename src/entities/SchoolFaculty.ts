@@ -122,36 +122,47 @@ function makeFacultyLook(name: string, gender: 'F' | 'M', branch: FacultyBranch,
   const skin = SKIN_TONES[abs % SKIN_TONES.length];
   const hair = HAIR_TONES[(abs >> 2) % HAIR_TONES.length];
   const isPE = branch === 'Beden Eğitimi';
+  const builds = ['slim', 'regular', 'athletic', 'stocky'] as const;
+  const exprs = ['warm', 'cheerful', 'serious', 'cool'] as const;
+  const fHairs = ['wavy_long', 'bun', 'ponytail', 'long'] as const;
+  const mHairs = ['parted', 'short', 'curly', 'parted', 'short', 'balding'] as const;
+  const props = ['book', 'coffee', 'clipboard', undefined] as const;
 
   if (gender === 'F') {
     return {
       skin,
       hair,
-      hairStyle: 'long',
+      hairStyle: isPE ? 'ponytail' : fHairs[abs % fHairs.length],
       top: isPE ? '#c2410c' : FEMALE_TOPS[abs % FEMALE_TOPS.length],
       topStyle: isPE ? 'hoodie' : abs % 3 === 0 ? 'sweater' : 'jacket',
       shirt: '#f8fafc',
-      accent: isPE ? '#ffffff' : undefined,
+      accent: isPE ? '#ffffff' : BRANCH_COLORS[branch],
       bottom: '#252c3b',
       shoes: isPE ? '#f8fafc' : '#1f1a18',
       glasses: abs % 4 === 0 && !isPE,
-      scale: 0.94,
+      scale: 0.92 + (abs % 5) * 0.012,
+      build: isPE ? 'athletic' : builds[abs % 3],
+      expression: exprs[abs % exprs.length],
+      accessory: isPE ? 'whistle' : props[abs % props.length],
     };
   }
   return {
     skin,
     hair,
-    hairStyle: abs % 7 === 0 ? 'balding' : 'short',
+    hairStyle: isPE ? 'short' : mHairs[abs % mHairs.length],
     top: isPE ? '#1d4ed8' : MALE_TOPS[abs % MALE_TOPS.length],
     topStyle: isPE ? 'hoodie' : abs % 2 === 0 ? 'suit' : 'jacket',
     shirt: '#f8fafc',
     tie: !isPE && abs % 2 === 0 ? '#8c2d2d' : undefined,
-    accent: isPE ? '#facc15' : undefined,
+    accent: isPE ? '#facc15' : BRANCH_COLORS[branch],
     bottom: '#1f2837',
     shoes: isPE ? '#f8fafc' : '#181512',
     glasses: abs % 4 === 1 && !isPE,
     mustache: abs % 3 === 0 ? hair : undefined,
-    scale: 0.99,
+    scale: 0.97 + (abs % 5) * 0.012,
+    build: isPE ? 'athletic' : builds[(abs >> 1) % builds.length],
+    expression: exprs[(abs >> 2) % exprs.length],
+    accessory: isPE ? 'whistle' : props[(abs >> 1) % props.length],
   };
 }
 

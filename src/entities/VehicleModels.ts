@@ -19,6 +19,9 @@ export const sharedVehicleAssets = (() => {
     glass: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
     headLight: THREE.MeshStandardMaterial;
     drl: THREE.MeshStandardMaterial;
+    beamMat: THREE.MeshBasicMaterial;
+    carBeamGeo: THREE.BufferGeometry;
+    motoBeamGeo: THREE.BufferGeometry;
     smokeMat: THREE.MeshBasicMaterial;
     smokeGeo: THREE.BufferGeometry;
     skidMat: THREE.MeshBasicMaterial;
@@ -84,6 +87,18 @@ export const sharedVehicleAssets = (() => {
             }),
         headLight: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#eef6ff', emissiveIntensity: 1.8 }),
         drl: new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#bae6fd', emissiveIntensity: 2.0 }),
+        beamMat: new THREE.MeshBasicMaterial({
+          color: '#fef9c3',
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+        carBeamGeo: new THREE.PlaneGeometry(2.3, 5.4).rotateX(-Math.PI / 2),
+        motoBeamGeo: new THREE.PlaneGeometry(1.3, 4.4).rotateX(-Math.PI / 2),
         smokeMat: new THREE.MeshBasicMaterial({ color: '#d8dee6', transparent: true, opacity: 0.36, depthWrite: false }),
         smokeGeo: new THREE.SphereGeometry(0.18, 6, 5),
         skidMat: new THREE.MeshBasicMaterial({
@@ -111,6 +126,14 @@ export const sharedVehicleAssets = (() => {
     return cache;
   };
 })();
+
+export function setVehicleNightHeadlights(nightFactor: number): void {
+  const sh = sharedVehicleAssets();
+  const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
+  sh.headLight.emissiveIntensity = THREE.MathUtils.lerp(1.5, 3.8, nf);
+  sh.drl.emissiveIntensity = THREE.MathUtils.lerp(1.7, 3.2, nf);
+  sh.beamMat.opacity = nf * 0.22;
+}
 
 function makePaintMaterial(hexColor: string): THREE.Material {
   if (CONFIG.graphics.isMobile) {
@@ -252,6 +275,9 @@ export function createRealisticCar(hexColor: string): BuiltVehicleModel {
   }
   const tlBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.04, 0.06), tailLight);
   tlBar.position.set(0, 0.67, 2.03);
+  const nightBeam = new THREE.Mesh(shared.carBeamGeo, shared.beamMat);
+  nightBeam.position.set(0, 0.035, -4.75);
+  root.add(nightBeam);
 
   // 4 Detailed Spinning Wheels (Rubber Tire + Alloy Rim + Cross Spokes + Center Lug Cap)
   const { carWheel, carRim, carHub, carSpoke } = shared;
@@ -356,6 +382,9 @@ export function createRealisticMoto(hexColor: string, withRider = false): BuiltV
   }
 
   root.add(frame, engineBlock, tank, seat, tailFairing, exhaustPipe, barGroup, tl);
+  const motoBeam = new THREE.Mesh(shared.motoBeamGeo, shared.beamMat);
+  motoBeam.position.set(0, 0.035, -3.15);
+  root.add(motoBeam);
 
   if (withRider) {
     const riderTorso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.58, 0.28), riderJacket);
@@ -429,7 +458,7 @@ export interface BuiltPoliceCar extends BuiltVehicleModel {
  * 4 spinning alloy wheels, navy stripes, hood & door POLİS decals, front bullbar,
  * alternating red/blue roof lightbar, and mobile-safe ground glow reflection.
  */
-export function createRealisticPoliceCar(
+export function createTurkishPoliceCruiser(
   blueLampMat: THREE.MeshStandardMaterial,
   redLampMat: THREE.MeshStandardMaterial,
 ): BuiltPoliceCar {
@@ -513,3 +542,5 @@ export function createRealisticPoliceCar(
 
   return { ...base, roofLight, groundGlowMat };
 }
+
+export const createRealisticPoliceCar = createTurkishPoliceCruiser;
