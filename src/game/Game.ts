@@ -1051,16 +1051,16 @@ export class Game {
         });
         if (mode === '7f-ders') {
           this.communityStudents.setRecess(false);
-          this.player.pos.set(10.5, 4.0, -20.2);
+          this.player.pos.set(22.0, 0.6, -4.9);
           this.communityStudents.update(0.016, this.player.pos);
-          this.camera.position.set(10.6, 5.75, -19.2);
-          this.camera.lookAt(14.0, 5.1, -26.2);
+          this.camera.position.set(21.6, 2.35, -4.9);
+          this.camera.lookAt(28.5, 1.7, -4.9);
         } else if (mode === '8a-ders') {
           this.communityStudents.setRecess(false);
-          this.player.pos.set(-37.5, 7.4, -20.2);
+          this.player.pos.set(22.0, 0.6, 6.5);
           this.communityStudents.update(0.016, this.player.pos);
-          this.camera.position.set(-37.4, 9.15, -19.2);
-          this.camera.lookAt(-34.0, 8.5, -26.2);
+          this.camera.position.set(21.6, 2.35, 6.5);
+          this.camera.lookAt(28.5, 1.7, 6.5);
         } else {
           this.communityStudents.setRecess(true);
           this.player.pos.set(-10.0, 0, 22.0);
@@ -1586,7 +1586,7 @@ export class Game {
                 );
               } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
                 this.audio.interact();
-                this.elevatorModal.setOpen(true);
+                this.hud.showToast('🛗 Asansör Kapalı', 'Asansör şimdilik kullanılamıyor — 7/F ve 8/A zemin katta!', 'red', 2.8);
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
@@ -1861,7 +1861,7 @@ export class Game {
         const concertLive = sharedClock.manifestPhase === 'live';
         const stepIndoors =
           !!zone &&
-          ['corridor', '6g', '8n', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
+          ['corridor', '6g', '8n', '7f', '8a', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
             zone.id,
           );
         this.classroom6G.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
@@ -2034,7 +2034,7 @@ export class Game {
         : null;
     const nearestChatNpc = !this.player.vehicle ? this.findNearestChatTarget(this.player.pos, 3.6) : null;
     const elevatorPrompt = !this.player.vehicle && this.isNearElevator(this.player.pos)
-      ? '🛗 Asansör — Kat Seç (1. / 2. / 3. Kat)'
+      ? '🛗 Asansör şimdilik kullanılamıyor'
       : null;
     const chessPrompt = !this.player.vehicle &&
       Math.hypot(this.player.pos.x - this.schoolSpots.chessTable.x, this.player.pos.z - this.schoolSpots.chessTable.z) <= 2.6

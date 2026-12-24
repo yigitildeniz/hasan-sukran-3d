@@ -879,8 +879,119 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   groundPlane(ctx, B.x0 - 0.02, B.x1 - W, B.z0 + W, -21, FLOOR + 0.008, M.floorTile, 1.2);
   wall(B.x0, B.x1, B.z0, B.z0 + W, 5); // north exterior wall
   wall(B.x1 - W, B.x1, B.z0 + W, -21, 0); // east exterior wall
-  // South section of Wing B stays solid brick
-  boxMM(ctx, B.x0, B.x1, 0, GF_TOP, -10, B.z1, ext, {}, worldUVBox(B.x1 - B.x0, GF_TOP, B.z1 - (-10), BAY, GF_TOP));
+  // South section of Wing B (x: 20..34, z: -10..12) => Walkable Ground-Floor 7/F & 8/A Classrooms!
+  boxMM(ctx, B.x0, B.x1, 0, FLOOR, -10.006, B.z1, M.stone); // plinth / ground slab
+  groundPlane(ctx, B.x0 + W, B.x1 - W, -10 + W, B.z1 - W, FLOOR + 0.008, M.floorTile, 1.2);
+  wall(B.x1 - W, B.x1, -10 + W, B.z1 - W, 0); // east exterior wall
+  wall(B.x0, B.x1, B.z1 - W, B.z1, 4); // south exterior wall
+  // West yard-facing exterior wall with TWO wide open classroom doorways:
+  //   - 7/F doorway: z = -6.2 .. -3.6
+  //   - 8/A doorway: z =  5.2 ..  7.8
+  wall(B.x0, B.x0 + W, -10.006, -6.2, 1);
+  wall(B.x0, B.x0 + W, -3.6, 5.2, 1);
+  wall(B.x0, B.x0 + W, 7.8, B.z1 - W, 1);
+  // Divider wall between 7/F (z: -10..1) and 8/A (z: 1..12) with interior hallway doorway (x: 21.2..23.2)
+  wall(B.x0 + W, 21.2, 0.85, 1.15, -1);
+  wall(23.2, B.x1 - W, 0.85, 1.15, -1);
+  boxMM(ctx, 21.2, 23.2, 2.94, GF_TOP - 0.004, 0.85, 1.15, M.interiorUpper, { collide: false });
+  // Door headers, frames, smooth yard steps & crisp 7/F / 8/A signs!
+  const wbDoorMats: THREE.Material[] = [M.interiorUpper, M.brick, M.stone, M.stone, M.stone, M.stone];
+  for (const [dStart, dEnd, title] of [
+    [-6.2, -3.6, '7/F SINIFI'],
+    [5.2, 7.8, '8/A SINIFI'],
+  ] as const) {
+    boxMM(
+      ctx,
+      B.x0,
+      B.x0 + W,
+      3.04,
+      GF_TOP - 0.004,
+      dStart + 0.004,
+      dEnd - 0.004,
+      wbDoorMats,
+      { collide: false },
+      worldUVBox(W, GF_TOP - 3.04, dEnd - dStart - 0.008, 1.8, 1.8),
+    );
+    boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, FLOOR, 2.94, dStart - 0.08, dStart + 0.02, M.metalDark, { collide: false });
+    boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, FLOOR, 2.94, dEnd - 0.02, dEnd + 0.08, M.metalDark, { collide: false });
+    boxMM(ctx, B.x0 - 0.04, B.x0 + W + 0.04, 2.94, 3.04, dStart - 0.08, dEnd + 0.08, M.metalDark, { collide: false });
+    // Smooth yard steps
+    boxMM(ctx, B.x0 - 0.8, B.x0, 0, 0.4, dStart, dEnd, M.concrete);
+    boxMM(ctx, B.x0 - 1.5, B.x0 - 0.8, 0, 0.2, dStart, dEnd, M.concrete);
+    // Exterior classroom door sign facing the yard (-X)
+    const extSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 0.56),
+      new THREE.MeshStandardMaterial({
+        map: signTexture([title], { w: 512, h: 128, bg: '#1d3a6b', fg: '#ffffff', border: '#f5c542' }),
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    extSign.position.set(B.x0 - 0.06, 3.48, (dStart + dEnd) / 2);
+    extSign.rotation.y = -Math.PI / 2;
+    ctx.root.add(extSign);
+  }
+  // Ground-floor 7/F & 8/A blackboards on the east wall + teacher desks + bright ceiling panels
+  for (const [cz, label] of [
+    [-4.5, '7/F SINIFI'],
+    [6.5, '8/A SINIFI'],
+  ] as const) {
+    const bbRoom = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 1.5),
+      new THREE.MeshStandardMaterial({
+        map: signTexture([label, 'Hasan Şükran Saruhan Ortaokulu'], {
+          w: 880, h: 300, bg: '#163c2c', fg: '#f4f8f5', border: '#8c6239',
+        }),
+        roughness: 0.9,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    );
+    bbRoom.position.set(B.x1 - W - 0.04, 2.1, cz);
+    bbRoom.rotation.y = -Math.PI / 2;
+    ctx.root.add(bbRoom);
+    // Teacher desk near east board
+    boxMM(ctx, 32.35, 33.15, FLOOR, FLOOR + 0.78, cz - 3.6, cz - 2.2, M.wood);
+    panel(24.5, cz - 2.0);
+    panel(29.5, cz - 2.0);
+    panel(24.5, cz + 2.2);
+    panel(29.5, cz + 2.2);
+    const roomLight = new THREE.PointLight(0xfff4df, 14, 20, 1.3);
+    roomLight.position.set(27.0, 3.45, cz);
+    ctx.root.add(roomLight);
+  }
+  // Shared instanced desks & double chairs for Ground-Floor 7/F (24 seats) and 8/A (28 seats)!
+  {
+    const gfDeskGeo = new THREE.BoxGeometry(0.62, 0.05, 1.38);
+    const gfSeatGeo = new THREE.BoxGeometry(0.42, 0.05, 0.44);
+    const gfDesks: THREE.Vector3[] = [];
+    const gfChairs: THREE.Vector3[] = [];
+    // 7/F (z: -10..1): 3 cols x 4 rows = 12 double desks (24 seats), facing east (+X) toward board
+    for (const dx of [24.6, 27.6, 30.6]) {
+      for (const rz of [-8.2, -6.0, -3.8, -1.6]) {
+        gfDesks.push(V(dx, FLOOR, rz));
+        gfChairs.push(V(dx - 0.48, FLOOR, rz - 0.36), V(dx - 0.48, FLOOR, rz + 0.36));
+        ctx.collision.addBox(dx - 0.32, dx + 0.32, FLOOR, FLOOR + 0.78, rz - 0.68, rz + 0.68);
+      }
+    }
+    // 8/A (z: 1..12): 14 double desks (28 seats) — west col leaves doorway (z: 5.2..7.8) wide open!
+    const cols8AGround: Array<{ dx: number; rows: number[] }> = [
+      { dx: 24.6, rows: [2.4, 4.1, 8.8, 10.5] },
+      { dx: 27.6, rows: [2.3, 4.3, 6.3, 8.3, 10.3] },
+      { dx: 30.6, rows: [2.3, 4.3, 6.3, 8.3, 10.3] },
+    ];
+    for (const c of cols8AGround) {
+      for (const rz of c.rows) {
+        gfDesks.push(V(c.dx, FLOOR, rz));
+        gfChairs.push(V(c.dx - 0.48, FLOOR, rz - 0.36), V(c.dx - 0.48, FLOOR, rz + 0.36));
+        ctx.collision.addBox(c.dx - 0.32, c.dx + 0.32, FLOOR, FLOOR + 0.78, rz - 0.68, rz + 0.68);
+      }
+    }
+    buildInst(gfDeskGeo, M.deskTop, gfDesks, (p, out) => out.set(p.x, p.y + 0.745, p.z));
+    buildInst(gfSeatGeo, M.chairBlue, gfChairs, (p, out) => out.set(p.x, p.y + 0.44, p.z));
+  }
   shell(B.x0, B.x1, B.z0, B.z1, GF_TOP, ROOF, M.terracotta, M.ceiling);
 
   // ---------------------------------------------------------------- Modern 3-Floor School Elevator + Walkable Kat 2 & Kat 3 Demo Classrooms
@@ -891,19 +1002,19 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   {
     const elevDoorMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.72 });
     const elevFrameMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.65 });
-    const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 1.5 });
+    const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 1.4 });
 
-    const buildElevatorFront = (fy: number, floorNum: 1 | 2 | 3) => {
+    const buildElevatorFront = (fy: number, _floorNum: 1 | 2 | 3) => {
       // Dark steel surround frame & silver double sliding doors
       boxMM(ctx, ELEV_X - 1.08, ELEV_X + 1.08, fy, fy + 2.55, ELEV_Z - 0.14, ELEV_Z + 0.04, elevFrameMat, { collide: false });
       boxMM(ctx, ELEV_X - 0.92, ELEV_X - 0.02, fy + 0.02, fy + 2.42, ELEV_Z - 0.16, ELEV_Z - 0.08, elevDoorMat, { collide: false });
       boxMM(ctx, ELEV_X + 0.02, ELEV_X + 0.92, fy + 0.02, fy + 2.42, ELEV_Z - 0.16, ELEV_Z - 0.08, elevDoorMat, { collide: false });
-      // Digital LED floor indicator above doors (active!)
+      // Digital LED floor indicator above doors (locked/closed)
       const led = new THREE.Mesh(
         new THREE.PlaneGeometry(1.95, 0.38),
         new THREE.MeshStandardMaterial({
-          map: signTexture([`ASANSÖR • ${floorNum}. KAT`], { w: 480, h: 96, bg: '#0f172a', fg: '#38bdf8', border: '#10b981' }),
-          emissive: '#0c2330',
+          map: signTexture(['ASANSÖR • KAPALI'], { w: 480, h: 96, bg: '#1e1b24', fg: '#f87171', border: '#ef4444' }),
+          emissive: '#221015',
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
@@ -1044,7 +1155,22 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   groundPlane(ctx, B.x0 + 0.05, B.x1 - W, -21 + W, -10 - W, FLOOR + 0.008, M.floorTile, 1.2);
   wall(B.x1 - W, B.x1, -21 + W, -10 - W, 0); // east exterior wall (trimmed between north & south dividers)
   wall(B.x0 + W, B.x1, -20.994, -21 + W, -1); // solid north divider (cleanly restored)
-  wall(B.x0 + W, B.x1, -10 - W, -10.006, -1); // south divider (zero overlap with Wing B south block)
+  // South divider of Kantin (z = -10) with interior passage doorway (x: 21.2..23.2) into 7/F & 8/A!
+  wall(B.x0 + W, 21.2, -10 - W, -10.006, -1);
+  wall(23.2, B.x1, -10 - W, -10.006, -1);
+  boxMM(ctx, 21.2, 23.2, 2.94, GF_TOP - 0.004, -10 - W, -10.006, M.interiorUpper, { collide: false });
+  const kantinTo7FSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 0.42),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['7/F • 8/A SINIFLARI →'], { w: 512, h: 96, bg: '#1d3a6b', fg: '#ffd166', border: '#38bdf8' }),
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  kantinTo7FSign.position.set(22.2, 3.38, -10 - W - 0.05);
+  kantinTo7FSign.rotation.y = Math.PI;
+  ctx.root.add(kantinTo7FSign);
   // West yard-facing wall of Kantin with open yard door (z: -13.2..-10.6)
   wall(B.x0, B.x0 + W, -16.0, -13.2, 1);
   wall(B.x0, B.x0 + W, -10.6, -10.006, 1);
@@ -1911,6 +2037,8 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 34, minZ: A.z0, maxZ: CZ, school: true },
     { id: '6g', label: '6-G Sınıfı', minX: -4, maxX: 8, minZ: A.z0, maxZ: CZ, school: true },
     { id: 'kantin', label: 'Okul Kantini', minX: 20, maxX: 34, minZ: -21, maxZ: -10, school: true },
+    { id: '7f', label: '7/F Sınıfı', minX: 20, maxX: 34, minZ: -10, maxZ: 1, school: true },
+    { id: '8a', label: '8/A Sınıfı', minX: 20, maxX: 34, minZ: 1, maxZ: 12, school: true },
     { id: 'memorial', label: 'Serap Güner Anıtı • Arka Bahçe', minX: -10.2, maxX: -1.8, minZ: -39.2, maxZ: -33.2, school: true },
     { id: 'corridor', label: 'Koridor', minX: A.x0, maxX: A.x1, minZ: A.z0, maxZ: A.z1, school: true },
     { id: 'school', label: 'Okul Bahçesi', minX: LOT.x0, maxX: LOT.x1, minZ: LOT.z0, maxZ: LOT.z1, school: true },

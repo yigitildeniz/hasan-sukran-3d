@@ -500,7 +500,7 @@ export function getNpcProfile(id, name, color) {
     const sName = parenMatch[1].trim();
     const sClass = parenMatch[2].trim();
     const hasOwnRoom = sClass === '7/F' || sClass === '8/A';
-    const floorHint = sClass === '7/F' ? '2. kattaki 7/F sınıfımızda' : sClass === '8/A' ? '3. kattaki 8/A sınıfımızda' : 'okulda';
+    const floorHint = sClass === '7/F' ? 'zemin kattaki 7/F sınıfımızda' : sClass === '8/A' ? 'zemin kattaki 8/A sınıfımızda' : 'okulda';
     const greetings = [
       `Selam! Ben ${sClass} sınıfından ${sName}. Hasan Şükran 3D’ye hoş geldin!`,
       `${sClass} olarak teneffüslerde bahçede ve koridorda hep bir aradayız, sen hangi sınıftasın?`,

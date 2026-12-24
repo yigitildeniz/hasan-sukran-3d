@@ -284,11 +284,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      10.24,
-      4,
-      -27.45
+      24.12,
+      0.6,
+      -8.56
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_cinar",
@@ -309,11 +309,11 @@
     "topStyle": "hoodie",
     "accessory": "phone",
     "classPos": [
-      10.96,
-      4,
-      -27.45
+      24.12,
+      0.6,
+      -7.84
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7h_ali_kaan",
@@ -390,11 +390,11 @@
     "topStyle": "hoodie",
     "accessory": "book",
     "classPos": [
-      -37.76,
-      7.4,
-      -27.75
+      24.12,
+      0.6,
+      2.04
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8g_tuana",
@@ -548,11 +548,11 @@
     "topStyle": "jacket",
     "accessory": "book",
     "classPos": [
-      -37.04,
-      7.4,
-      -27.75
+      24.12,
+      0.6,
+      2.76
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_ayza_ozturkler",
@@ -573,11 +573,11 @@
     "topStyle": "sweater",
     "accessory": "phone",
     "classPos": [
-      -37.76,
-      7.4,
-      -26.15
+      24.12,
+      0.6,
+      3.74
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_naz",
@@ -598,11 +598,11 @@
     "topStyle": "hoodie",
     "accessory": "coffee",
     "classPos": [
-      -37.04,
-      7.4,
-      -26.15
+      24.12,
+      0.6,
+      4.46
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_ayse",
@@ -623,11 +623,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -37.76,
-      7.4,
-      -24.55
+      24.12,
+      0.6,
+      8.44
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_cansu",
@@ -648,11 +648,11 @@
     "topStyle": "jacket",
     "accessory": "phone",
     "classPos": [
-      -37.04,
-      7.4,
-      -24.55
+      24.12,
+      0.6,
+      9.16
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_feride",
@@ -673,11 +673,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -37.76,
-      7.4,
-      -22.95
+      24.12,
+      0.6,
+      10.14
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_verda",
@@ -698,11 +698,11 @@
     "topStyle": "hoodie",
     "accessory": "coffee",
     "classPos": [
-      -37.04,
-      7.4,
-      -22.95
+      24.12,
+      0.6,
+      10.86
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_elizan",
@@ -723,11 +723,11 @@
     "topStyle": "jacket",
     "accessory": "phone",
     "classPos": [
-      -34.36,
-      7.4,
-      -27.75
+      27.12,
+      0.6,
+      1.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_hatice",
@@ -748,11 +748,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -33.64,
-      7.4,
-      -27.75
+      27.12,
+      0.6,
+      2.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_rabia",
@@ -773,11 +773,11 @@
     "topStyle": "jacket",
     "accessory": "coffee",
     "classPos": [
-      -34.36,
-      7.4,
-      -26.15
+      27.12,
+      0.6,
+      3.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_irem",
@@ -798,11 +798,11 @@
     "topStyle": "hoodie",
     "accessory": "phone",
     "classPos": [
-      -33.64,
-      7.4,
-      -26.15
+      27.12,
+      0.6,
+      4.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_dilruba",
@@ -823,11 +823,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -34.36,
-      7.4,
-      -24.55
+      27.12,
+      0.6,
+      5.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_elif_aleyna",
@@ -848,11 +848,11 @@
     "topStyle": "jacket",
     "accessory": "phone",
     "classPos": [
-      -33.64,
-      7.4,
-      -24.55
+      27.12,
+      0.6,
+      6.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_eymen_yigit",
@@ -873,11 +873,11 @@
     "topStyle": "hoodie",
     "accessory": "basketball",
     "classPos": [
-      -34.36,
-      7.4,
-      -22.95
+      27.12,
+      0.6,
+      7.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_omer",
@@ -898,11 +898,11 @@
     "topStyle": "jacket",
     "accessory": "book",
     "classPos": [
-      -33.64,
-      7.4,
-      -22.95
+      27.12,
+      0.6,
+      8.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_kayra",
@@ -923,11 +923,11 @@
     "topStyle": "hoodie",
     "accessory": "phone",
     "classPos": [
-      -34.36,
-      7.4,
-      -21.45
+      27.12,
+      0.6,
+      9.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_cinar",
@@ -948,11 +948,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -33.64,
-      7.4,
-      -21.45
+      27.12,
+      0.6,
+      10.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_yusuf_ali",
@@ -962,7 +962,7 @@
     "gender": "M",
     "accent": "#a78bfa",
     "pos": [
-      17.6,
+      17,
       0,
       -1.5
     ],
@@ -973,11 +973,11 @@
     "topStyle": "hoodie",
     "accessory": "basketball",
     "classPos": [
-      -30.96,
-      7.4,
-      -27.75
+      30.12,
+      0.6,
+      1.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_eymen_elmas",
@@ -987,7 +987,7 @@
     "gender": "M",
     "accent": "#a78bfa",
     "pos": [
-      17.6,
+      17,
       0,
       1.2
     ],
@@ -998,11 +998,11 @@
     "topStyle": "jacket",
     "accessory": "phone",
     "classPos": [
-      -30.24,
-      7.4,
-      -27.75
+      30.12,
+      0.6,
+      2.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_ilyas",
@@ -1012,7 +1012,7 @@
     "gender": "M",
     "accent": "#a78bfa",
     "pos": [
-      17.6,
+      17,
       0,
       3.8
     ],
@@ -1023,11 +1023,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -30.96,
-      7.4,
-      -26.15
+      30.12,
+      0.6,
+      3.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_tunahan",
@@ -1037,7 +1037,7 @@
     "gender": "M",
     "accent": "#a78bfa",
     "pos": [
-      17.6,
+      17,
       0,
       6.4
     ],
@@ -1047,11 +1047,11 @@
     "top": "#7c3aed",
     "topStyle": "hoodie",
     "classPos": [
-      -30.24,
-      7.4,
-      -26.15
+      30.12,
+      0.6,
+      4.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_emir",
@@ -1072,11 +1072,11 @@
     "topStyle": "jacket",
     "accessory": "basketball",
     "classPos": [
-      -30.96,
-      7.4,
-      -24.55
+      30.12,
+      0.6,
+      5.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_tolga",
@@ -1097,11 +1097,11 @@
     "topStyle": "hoodie",
     "accessory": "phone",
     "classPos": [
-      -30.24,
-      7.4,
-      -24.55
+      30.12,
+      0.6,
+      6.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_selim",
@@ -1122,11 +1122,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      -30.96,
-      7.4,
-      -22.95
+      30.12,
+      0.6,
+      7.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_enes",
@@ -1147,11 +1147,11 @@
     "topStyle": "hoodie",
     "accessory": "phone",
     "classPos": [
-      -30.24,
-      7.4,
-      -22.95
+      30.12,
+      0.6,
+      8.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_berke",
@@ -1172,11 +1172,11 @@
     "topStyle": "jacket",
     "accessory": "book",
     "classPos": [
-      -30.96,
-      7.4,
-      -21.45
+      30.12,
+      0.6,
+      9.94
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "8a_nurtac",
@@ -1197,11 +1197,11 @@
     "topStyle": "sweater",
     "accessory": "coffee",
     "classPos": [
-      -30.24,
-      7.4,
-      -21.45
+      30.12,
+      0.6,
+      10.66
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "mezun_yigit_efe_mor",
@@ -1300,11 +1300,11 @@
     "topStyle": "hoodie",
     "accessory": "book",
     "classPos": [
-      10.24,
-      4,
-      -25.75
+      24.12,
+      0.6,
+      -6.36
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_hakan",
@@ -1325,11 +1325,11 @@
     "topStyle": "sweater",
     "accessory": "phone",
     "classPos": [
-      10.96,
-      4,
-      -25.75
+      24.12,
+      0.6,
+      -5.64
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_ibrahim",
@@ -1350,11 +1350,11 @@
     "topStyle": "jacket",
     "accessory": "coffee",
     "classPos": [
-      10.24,
-      4,
-      -24.05
+      24.12,
+      0.6,
+      -4.16
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_eymen",
@@ -1375,11 +1375,11 @@
     "topStyle": "hoodie",
     "accessory": "basketball",
     "classPos": [
-      10.96,
-      4,
-      -24.05
+      24.12,
+      0.6,
+      -3.44
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_egemen",
@@ -1399,11 +1399,11 @@
     "top": "#16a34a",
     "topStyle": "sweater",
     "classPos": [
-      10.24,
-      4,
-      -22.35
+      24.12,
+      0.6,
+      -1.96
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_huseyin",
@@ -1424,11 +1424,11 @@
     "topStyle": "jacket",
     "accessory": "book",
     "classPos": [
-      10.96,
-      4,
-      -22.35
+      24.12,
+      0.6,
+      -1.24
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_hasan",
@@ -1449,11 +1449,11 @@
     "topStyle": "hoodie",
     "accessory": "phone",
     "classPos": [
-      13.64,
-      4,
-      -27.45
+      27.12,
+      0.6,
+      -8.56
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_kerem",
@@ -1474,11 +1474,11 @@
     "topStyle": "sweater",
     "accessory": "coffee",
     "classPos": [
-      14.36,
-      4,
-      -27.45
+      27.12,
+      0.6,
+      -7.84
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_ali",
@@ -1499,11 +1499,11 @@
     "topStyle": "jacket",
     "accessory": "basketball",
     "classPos": [
-      13.64,
-      4,
-      -25.75
+      27.12,
+      0.6,
+      -6.36
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_boyraz",
@@ -1523,11 +1523,11 @@
     "top": "#ca8a04",
     "topStyle": "hoodie",
     "classPos": [
-      14.36,
-      4,
-      -25.75
+      27.12,
+      0.6,
+      -5.64
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_ecrin",
@@ -1548,11 +1548,11 @@
     "topStyle": "sweater",
     "accessory": "book",
     "classPos": [
-      13.64,
-      4,
-      -24.05
+      27.12,
+      0.6,
+      -4.16
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_irmak",
@@ -1573,11 +1573,11 @@
     "topStyle": "jacket",
     "accessory": "phone",
     "classPos": [
-      14.36,
-      4,
-      -24.05
+      27.12,
+      0.6,
+      -3.44
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_ayse",
@@ -1598,11 +1598,11 @@
     "topStyle": "hoodie",
     "accessory": "coffee",
     "classPos": [
-      13.64,
-      4,
-      -22.35
+      27.12,
+      0.6,
+      -1.96
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_seyran",
@@ -1623,11 +1623,11 @@
     "topStyle": "sweater",
     "accessory": "basketball",
     "classPos": [
-      14.36,
-      4,
-      -22.35
+      27.12,
+      0.6,
+      -1.24
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_aysegul",
@@ -1647,11 +1647,11 @@
     "top": "#4f46e5",
     "topStyle": "jacket",
     "classPos": [
-      17.04,
-      4,
-      -27.45
+      30.12,
+      0.6,
+      -8.56
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_ceylin",
@@ -1672,11 +1672,11 @@
     "topStyle": "hoodie",
     "accessory": "book",
     "classPos": [
-      17.76,
-      4,
-      -27.45
+      30.12,
+      0.6,
+      -7.84
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_sare",
@@ -1686,7 +1686,7 @@
     "gender": "F",
     "accent": "#34d399",
     "pos": [
-      17.5,
+      17,
       0,
       18.8
     ],
@@ -1697,11 +1697,11 @@
     "topStyle": "sweater",
     "accessory": "phone",
     "classPos": [
-      17.04,
-      4,
-      -25.75
+      30.12,
+      0.6,
+      -6.36
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_duru",
@@ -1722,11 +1722,11 @@
     "topStyle": "jacket",
     "accessory": "coffee",
     "classPos": [
-      17.76,
-      4,
-      -25.75
+      30.12,
+      0.6,
+      -5.64
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_tuana",
@@ -1747,11 +1747,11 @@
     "topStyle": "hoodie",
     "accessory": "basketball",
     "classPos": [
-      17.04,
-      4,
-      -24.05
+      30.12,
+      0.6,
+      -4.16
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_azra",
@@ -1771,11 +1771,11 @@
     "top": "#7c3aed",
     "topStyle": "sweater",
     "classPos": [
-      17.76,
-      4,
-      -24.05
+      30.12,
+      0.6,
+      -3.44
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   },
   {
     "id": "7f_havva",
@@ -1796,10 +1796,10 @@
     "topStyle": "jacket",
     "accessory": "book",
     "classPos": [
-      17.04,
-      4,
-      -22.35
+      30.12,
+      0.6,
+      -1.96
     ],
-    "classYaw": 0
+    "classYaw": -1.5708
   }
 ]
