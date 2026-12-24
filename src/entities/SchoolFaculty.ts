@@ -373,8 +373,8 @@ export class SchoolFaculty {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Coarse campus bounding check: skip per-teacher loop if player is far away in the outer city
-    if (playerPos.x < -75 || playerPos.x > 75 || playerPos.z < -68 || playerPos.z > 55) {
+    // Coarse campus bounding check: keep teachers visible from across the yard/streets (250u)
+    if (playerPos.x < -240 || playerPos.x > 240 || playerPos.z < -240 || playerPos.z > 240) {
       if (this.root.visible) this.root.visible = false;
       return;
     }
@@ -393,8 +393,8 @@ export class SchoolFaculty {
       const dz = playerPos.z - m.pos.z;
       const d2 = dx * dx + dz * dz;
 
-      // Distance culling at 25m (25^2 = 625) for mobile FPS
-      if (d2 > 625) {
+      // Keep 3D bodies visible up to 250u (62500), pause animations & hide tags beyond 45u (2025)
+      if (d2 > 62500) {
         if (m.model.root.visible) m.model.root.visible = false;
         continue;
       }
@@ -408,8 +408,8 @@ export class SchoolFaculty {
         m.tag.visible = false;
       }
 
-      // Animate & gently face player only when within 16m (256)
-      if (d2 < 256) {
+      // Animate & gently face player only when within 45u (2025) for smooth mobile FPS
+      if (d2 < 2025) {
         if (!m.sit && d2 < 36) {
           const target = Math.atan2(-dx, -dz);
           const diff = THREE.MathUtils.euclideanModulo(target - m.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;

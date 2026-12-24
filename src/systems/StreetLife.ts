@@ -808,8 +808,8 @@ export class StreetLifeSystem {
       }
     }
 
-    // 3) Advance distance-culled street pedestrians (ragdoll launch/fall + crosswalk pedestrian signals!)
-    const pedCull = CONFIG.graphics.isMobile ? 25 : 120;
+    // 3) Advance distance-culled street pedestrians: visible from afar (260u), animate & show tags only when close (< 45u)
+    const pedCull = 260;
     for (const p of this.pedestrians) {
       const distP = Math.hypot(p.pos.x - playerPos.x, p.pos.z - playerPos.z);
       p.model.root.visible = p.ragdollTimer > 0 || distP < pedCull;
@@ -890,7 +890,7 @@ export class StreetLifeSystem {
         p.heading = Math.atan2(-dx, -dz);
         p.model.root.position.copy(p.pos);
         p.model.root.rotation.y = p.heading;
-        if (distP < 75) p.model.update(dt, p.speed, {});
+        if (distP < 45) p.model.update(dt, p.speed, {});
       }
     }
   }

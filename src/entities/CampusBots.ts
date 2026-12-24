@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CONFIG } from '../game/config';
 import { CharacterModel, LOOKS, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
 
@@ -564,7 +563,8 @@ export class CampusBots {
     }
 
     // 3. Göktürk casual patrol (gathers at Manifest concert stage OR near Enes Batur!)
-    const cullDist = CONFIG.graphics.isMobile ? 26 : 125;
+    const cullDist = 260;
+    const animDist = 45;
     const gDist = Math.hypot(playerPos.x - this.gokturkPos.x, playerPos.z - this.gokturkPos.z);
     this.gokturkModel.root.visible = gDist < cullDist;
     this.gokturkTag.visible = gDist < 6.8;
@@ -577,7 +577,7 @@ export class CampusBots {
 
     if (!this.concertStagePos && !this.enesActive && this.gokturkPause > 0) {
       this.gokturkPause -= dt;
-      if (gDist < cullDist) this.gokturkModel.update(dt, 0, { wave: gDist < 4.5 });
+      if (gDist < animDist) this.gokturkModel.update(dt, 0, { wave: gDist < 4.5 });
     } else {
       const dx = target.x - this.gokturkPos.x;
       const dz = target.z - this.gokturkPos.z;
@@ -587,10 +587,10 @@ export class CampusBots {
         this.gokturkPos.copy(target);
         if (this.concertStagePos) {
           this.gokturkYaw = Math.atan2(-(this.concertStagePos.x - this.gokturkPos.x), -(this.concertStagePos.z - this.gokturkPos.z));
-          if (gDist < cullDist) this.gokturkModel.update(dt, 0, this.concertIsLive ? { dance: 0.85 } : { wave: true });
+          if (gDist < animDist) this.gokturkModel.update(dt, 0, this.concertIsLive ? { dance: 0.85 } : { wave: true });
         } else if (this.enesActive) {
           this.gokturkYaw = Math.atan2(-(this.enesPos.x - this.gokturkPos.x), -(this.enesPos.z - this.gokturkPos.z));
-          if (gDist < cullDist) this.gokturkModel.update(dt, 0, { wave: true });
+          if (gDist < animDist) this.gokturkModel.update(dt, 0, { wave: true });
         } else {
           this.gokturkWpIdx = (this.gokturkWpIdx + 1) % GOKTURK_WAYPOINTS.length;
           this.gokturkPause = 1.6 + Math.random() * 2.4;
@@ -601,7 +601,7 @@ export class CampusBots {
         this.gokturkPos.z += (dz / d) * step;
         this.gokturkPos.y += (target.y - this.gokturkPos.y) * Math.min(1, dt * 8);
         this.gokturkYaw = Math.atan2(-dx, -dz);
-        if (gDist < cullDist) this.gokturkModel.update(dt, spd, {});
+        if (gDist < animDist) this.gokturkModel.update(dt, spd, {});
       }
       this.gokturkModel.root.position.copy(this.gokturkPos);
       this.gokturkModel.root.rotation.y = this.gokturkYaw;
@@ -619,14 +619,14 @@ export class CampusBots {
       this.keremPos.set(this.busCurrentX + 2.25, 0.85, this.busZ + 0.55);
       this.keremModel.root.position.copy(this.keremPos);
       this.keremModel.root.rotation.y = -Math.PI / 2;
-      if (kDist < cullDist) this.keremModel.update(dt, 0, { sit: true, wave: kDist < 6.0 });
+      if (kDist < animDist) this.keremModel.update(dt, 0, { sit: true, wave: kDist < 6.0 });
     } else {
       const paceOffset = Math.sin(this.keremPhase * 1.4) * 0.9;
       this.keremPos.set(-17.8 + paceOffset, 0, 27.7);
       this.keremModel.root.position.copy(this.keremPos);
       const paceDir = Math.cos(this.keremPhase * 1.4);
       this.keremModel.root.rotation.y = paceDir >= 0 ? -Math.PI * 0.45 : Math.PI * 0.45;
-      if (kDist < cullDist) {
+      if (kDist < animDist) {
         this.keremModel.update(dt, Math.abs(paceDir) * 1.15, { wave: kDist < 6.0 });
       }
     }
@@ -638,8 +638,8 @@ export class CampusBots {
     this.selenModel.root.visible = selenDist < cullDist;
     this.sinemTag.visible = sinemDist < 6.8;
     this.selenTag.visible = selenDist < 6.8;
-    if (sinemDist < cullDist) this.sinemModel.update(dt, 0, { wave: sinemDist < 4.8 });
-    if (selenDist < cullDist) this.selenModel.update(dt, 0, { wave: selenDist < 4.8 });
+    if (sinemDist < animDist) this.sinemModel.update(dt, 0, { wave: sinemDist < 4.8 });
+    if (selenDist < animDist) this.selenModel.update(dt, 0, { wave: selenDist < 4.8 });
   }
 
   /** Gentle non-lethal push-out when walking into Göktürk, Ali Kerem, Sinem Abla, or Selen Abla. */

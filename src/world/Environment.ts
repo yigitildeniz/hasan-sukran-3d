@@ -23,7 +23,7 @@ export class Environment {
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene;
-    scene.fog = new THREE.Fog(COLORS.fog, 75, 360);
+    scene.fog = new THREE.Fog(COLORS.fog, 140, 580);
 
     this.sky = new Sky();
     this.sky.scale.setScalar(4500);

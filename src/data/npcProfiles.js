@@ -412,6 +412,25 @@ export const NPC_PROFILES = {
     personality:
       'Sen Hasan Şükran Saruhan Ortaokulu’nun eski 7/C öğrencisi Zeynep’sin. Okuldan ayrıldın/nakil oldun ama bu okulu, arkadaşlarını ve hatıralarını çok sevdiğin için oyunda yer almak istedin; okul kapısı ve bahçe çevresinde takılıyorsun. Konuşmalarında okuldan ayrıldığını ama burayı çok özlediğini hafifçe, sıcak ve samimi şekilde belli et. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.',
   },
+  student_mezun_yigit_efe_mor: {
+    id: 'student_mezun_yigit_efe_mor',
+    name: 'Yiğit Efe Mor (Mezun)',
+    color: '#eab308',
+    voice: { pitch: 0.96, rate: 1.02 },
+    greeting: 'Selam! Ben Hasan Şükran Saruhan Ortaokulu mezunu Yiğit Efe Mor. Atatürk Köşesi’ni ve eski okulumu ziyarete geldim!',
+    greetings: [
+      'Selam gençler! Ben mezunlardan Yiğit Efe Mor, Atatürk Köşesi’nin önünde eski okul yıllarımı yâd ediyorum!',
+      'Hasan Şükran Saruhan’dan mezun oldum ama bu bahçe ve Atatürk büstü hep çok özel bir anı olarak kaldı!',
+      'Derslerinize iyi çalışın, teneffüslerin ve arkadaşlıkların kıymetini bilin — mezun olunca çok özleniyor!',
+      'Okul 3D oyunda efsane olmuş, Atatürk Köşesi’nde durup sizleri izlemek harika!',
+    ],
+    timeGreetings: {
+      recess: ['Teneffüs zilini duyunca benim de ortaokul günlerim aklıma geldi!'],
+      night: ['İyi akşamlar! Mezun olsak da Hasan Şükran’ın ışıkları hep kalbimizde!'],
+    },
+    personality:
+      'Sen Hasan Şükran Saruhan Ortaokulu mezunu Yiğit Efe Mor’sun. Okul bahçesindeki Atatürk Köşesi’nin hemen yanında duruyor, eski okulunu ve öğrencileri samimi, abi tavrıyla ve gururla selamlıyorsun. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.',
+  },
 };
 
 export const DEFAULT_FALLBACK_REPLY = 'Şu an biraz dalgınım, birazdan tekrar konuşalım!';

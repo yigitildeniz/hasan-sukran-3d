@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterLook } from './Character';
-import { CONFIG } from '../game/config';
 import { nameTagTexture, signTexture } from '../world/textures';
 
 export type ManifestPhase = 'idle' | 'countdown' | 'live';
@@ -348,8 +347,9 @@ export class ManifestGroup {
       this.audioEl.muted = this.muted;
     }
 
-    const maxDist = CONFIG.graphics.isMobile ? 28 : 90;
-    this.root.visible = dCenter < maxDist + 8;
+    // Keep Manifest concert stage & performers clearly visible from far away (380u)
+    const maxDist = 380;
+    this.root.visible = dCenter < maxDist;
     if (!this.root.visible) return;
 
     this.animTime += dt;
@@ -361,7 +361,7 @@ export class ManifestGroup {
       this.lightMats[i].emissiveIntensity = live ? 0.8 + Math.max(0, wave) * 2.2 : 0.7 + (wave + 1) * 0.4;
     }
 
-    // Synchronized rhythmic dance choreography across all 6 Manifest members!
+    // Synchronized rhythmic dance choreography across all 6 Manifest members (pause anim past 65u for mobile FPS)
     const syncBeat = this.animTime * 6.8;
     const stepShift = Math.sin(syncBeat * 0.5) * 0.24;
     for (let i = 0; i < this.members.length; i++) {
@@ -369,7 +369,7 @@ export class ManifestGroup {
       const d = Math.hypot(playerPos.x - m.pos.x, playerPos.z - m.pos.z);
       m.model.root.visible = d < maxDist;
       m.tag.visible = d < 4.5 && Math.abs(playerPos.y - m.pos.y) < 1.8;
-      if (!m.model.root.visible) continue;
+      if (!m.model.root.visible || d > 65) continue;
 
       m.model.root.position.x = STAGE_POS.x + m.spec.offsetX + stepShift;
       m.model.root.position.y = m.pos.y + Math.abs(Math.sin(syncBeat)) * 0.08;

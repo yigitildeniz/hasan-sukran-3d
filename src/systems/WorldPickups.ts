@@ -91,7 +91,8 @@ export class WorldPickups {
   }
 
   update(dt: number, elapsed: number, playerPos: THREE.Vector3): void {
-    const maxDist = CONFIG.graphics.isMobile ? 25 : 48;
+    // Keep small ground detail items culled at 38–52 units for clean mobile FPS
+    const maxDist = CONFIG.graphics.isMobile ? 38 : 52;
     for (const it of this.items) {
       if (it.collected) {
         it.respawnTimer -= dt;

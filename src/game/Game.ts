@@ -134,7 +134,7 @@ export class Game {
     canvasHost.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 760);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.35, 760);
     // Layer 0 = world + vehicles + NPCs; layer 1 = first-person body (only seen by sun shadows & mirror)
     this.camera.layers.set(0);
 
@@ -1653,7 +1653,7 @@ export class Game {
         // Update vehicles + full vehicle-to-vehicle & traffic collision physics
         for (const v of this.vehicles) {
           const dist = Math.hypot(v.pos.x - this.player.pos.x, v.pos.z - this.player.pos.z);
-          v.root.visible = v.occupied || dist < 25;
+          v.root.visible = v.occupied || dist < 240;
           v.update(dt, v.occupied ? this.input : null, this.world.collision, v.occupied ? this.speedMultiplier : 1);
         }
         const driven = this.player.vehicle;
@@ -1761,7 +1761,7 @@ export class Game {
         for (let aIdx = 0; aIdx < this.authorities.length; aIdx++) {
           const npc = this.authorities[aIdx];
           const aDist = Math.hypot(npc.pos.x - this.player.pos.x, npc.pos.z - this.player.pos.z);
-          npc.model.root.visible = aDist < 25;
+          npc.model.root.visible = aDist < 260;
           if (aIdx === 0 && syncedPrincipal) {
             // Non-host clients smoothly follow the host's Principal pose so everyone sees the same Principal!
             npc.pos.x += (syncedPrincipal.x - npc.pos.x) * Math.min(1, dt * 8);
@@ -1769,7 +1769,7 @@ export class Game {
             npc.pos.z += (syncedPrincipal.z - npc.pos.z) * Math.min(1, dt * 8);
             npc.model.root.position.copy(npc.pos);
             npc.model.root.rotation.y = syncedPrincipal.yaw;
-            npc.model.update(dt, syncedPrincipal.state === 'chase' ? 4.8 : 2.1, {});
+            if (aDist < 45) npc.model.update(dt, syncedPrincipal.state === 'chase' ? 4.8 : 2.1, {});
             continue;
           }
           const res = npc.update(
@@ -1817,11 +1817,11 @@ export class Game {
           this.triggerDetention(caughtBy);
         }
 
-        // Friendly NPCs (strict 25-unit distance culling for mobile FPS)
+        // Friendly NPCs: visible from afar (260u), pause animations & hide tags beyond 45u for mobile FPS
         for (const f of this.friendlies) {
           const d = Math.hypot(f.pos.x - this.player.pos.x, f.pos.z - this.player.pos.z);
-          f.model.root.visible = d < 25;
-          if (d < 25) f.update(dt, this.player.pos);
+          f.model.root.visible = d < 260;
+          if (d < 45) f.update(dt, this.player.pos);
         }
         this.marketDuo.update(dt, this.player.pos);
         const concertActive = sharedClock.manifestPhase !== 'idle';

@@ -306,14 +306,14 @@ export class Classroom8N {
 
   update(dt: number, playerPos: THREE.Vector3): void {
     const roomDist = Math.hypot(playerPos.x - -34, playerPos.z - -25.5);
-    this.root.visible = roomDist < 25;
+    this.root.visible = roomDist < 240;
     if (!this.root.visible) return;
 
     for (const s of this.students) {
       if (s.claimedByPlayer) continue;
       const sd = Math.hypot(playerPos.x - s.seatPos.x, playerPos.z - s.seatPos.z);
       s.tag.visible = sd < 2.8 && Math.abs(playerPos.y - s.seatPos.y) < 1.8;
-      if (sd < 24) {
+      if (sd < 45) {
         s.model.update(dt, 0, { sit: true });
       }
     }

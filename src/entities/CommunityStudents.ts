@@ -164,7 +164,8 @@ export class CommunityStudents {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    const cullDist = CONFIG.graphics.isMobile ? 25 : 75;
+    const cullDist = 260;
+    const animDist = 45;
     for (const s of this.list) {
       if (s.claimedByPlayer) {
         s.model.root.visible = false;
@@ -174,7 +175,10 @@ export class CommunityStudents {
       const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
       const visible = d < cullDist;
       s.model.root.visible = visible;
-      if (!visible) continue;
+      if (!visible || d > animDist) {
+        s.tag.visible = false;
+        continue;
+      }
 
       s.tag.visible = d < 5.6 && Math.abs(playerPos.y - s.pos.y) < 1.8;
       if (d < 5.5 && Math.abs(playerPos.y - s.pos.y) < 1.8) {

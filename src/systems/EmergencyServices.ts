@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CharacterModel, type CharacterLook } from '../entities/Character';
 import { createTurkishPoliceCruiser } from '../entities/VehicleModels';
-import { CONFIG } from '../game/config';
 import { nameTagTexture, signTexture } from '../world/textures';
 import type { CollisionWorld } from './Collision';
 import type { WeatherKind } from './WeatherSystem';
@@ -378,9 +377,9 @@ export class EmergencyServices {
     const dFire = Math.hypot(playerPos.x - this.spots.firefighter.x, playerPos.z - this.spots.firefighter.z);
     const dCar = Math.hypot(playerPos.x - this.policeCarPos.x, playerPos.z - this.policeCarPos.z);
 
-    // Keep chase active whenever player has wanted stars
+    // Keep chase active whenever player has wanted stars; visible from afar (260u)
     const activeChase = wantedStars > 0 || this.chaseTimer > 0;
-    const cullDist = CONFIG.graphics.isMobile ? 42 : 185;
+    const cullDist = 260;
     this.root.visible = activeChase || Math.min(dPol, dFire, dCar) < cullDist;
     if (!this.root.visible) return { busted: false, escaped: false };
 
