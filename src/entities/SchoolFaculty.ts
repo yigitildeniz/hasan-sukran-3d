@@ -373,9 +373,9 @@ export class SchoolFaculty {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Coarse campus check + indoor culling: hide ~78 teachers when far outside the school
+    // Coarse campus check + indoor culling: hide interior lounge teachers when outdoors, keep yard/PE teachers visible up to 250u
     const indoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
-    if (playerPos.x < -68 || playerPos.x > 68 || playerPos.z < -62 || playerPos.z > 48) {
+    if (playerPos.x < -250 || playerPos.x > 250 || playerPos.z < -250 || playerPos.z > 250) {
       if (this.root.visible) this.root.visible = false;
       return;
     }
@@ -395,8 +395,8 @@ export class SchoolFaculty {
       const dz = playerPos.z - m.pos.z;
       const d2 = dx * dx + dz * dz;
 
-      // Balanced visibility (60u = 3600), animate only within 28u (784)
-      if (d2 > 3600) {
+      // Visible up to 250u (62500), pause animations & hide tags past 45u (2025)
+      if (d2 > 62500) {
         if (m.model.root.visible) m.model.root.visible = false;
         continue;
       }
@@ -410,8 +410,8 @@ export class SchoolFaculty {
         m.tag.visible = false;
       }
 
-      // Animate & gently face player only when within 28u (784) for smooth mobile FPS
-      if (d2 < 784) {
+      // Animate & gently face player only when within 45u (2025) for smooth mobile FPS
+      if (d2 < 2025) {
         if (!m.sit && d2 < 36) {
           const target = Math.atan2(-dx, -dz);
           const diff = THREE.MathUtils.euclideanModulo(target - m.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;

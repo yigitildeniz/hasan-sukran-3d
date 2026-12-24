@@ -929,8 +929,8 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     const demoBoardPts: THREE.Vector3[] = [];
 
     const upperFloorsSpec = [
-      { y: FLOOR2, names: ['7-A', '7-B', '7-C', '7-D', '7-E'], tag: '2. KAT • 7. SINIFLAR' },
-      { y: FLOOR3, names: ['8-A', '8-B', '8-C', '8-D', '8-E'], tag: '3. KAT • 8. SINIFLAR' },
+      { y: FLOOR2, names: ['7-A', '7-B', '7-C', '7-D', '7/F'], tag: '2. KAT • 7. SINIFLAR (7/F)' },
+      { y: FLOOR3, names: ['8/A', '8-B', '8-C', '8-D', '8-E'], tag: '3. KAT • 8. SINIFLAR (8/A)' },
     ];
 
     for (const fl of upperFloorsSpec) {
@@ -974,13 +974,38 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
           boxMM(ctx, rx0 - 0.14, rx0 + 0.14, fy, topY, A.z0 + W, CZ - 0.14, M.interior);
         }
 
-        // Demo classroom interior: 6 instanced desks + 6 instanced chairs + 1 instanced blackboard
-        for (const colOff of [3.0, 6.0, 9.0]) {
-          for (const rowZ of [-26.8, -24.4]) {
-            const dx = rx0 + colOff;
-            demoDeskPts.push(V(dx, fy, rowZ));
-            demoChairPts.push(V(dx, fy, rowZ + 0.52));
-            ctx.collision.addBox(dx - 0.55, dx + 0.55, fy, fy + 0.78, rowZ - 0.24, rowZ + 0.24);
+        // Classroom interior desks/chairs: full seating for 7/F (24 seats) & 8/A (28 seats), compact for demo rooms
+        if (roomName === '7/F') {
+          for (const colOff of [2.6, 6.0, 9.4]) {
+            for (const rowZ of [-27.9, -26.2, -24.5, -22.8]) {
+              const dx = rx0 + colOff;
+              demoDeskPts.push(V(dx, fy, rowZ));
+              demoChairPts.push(V(dx - 0.36, fy, rowZ + 0.45), V(dx + 0.36, fy, rowZ + 0.45));
+              ctx.collision.addBox(dx - 0.62, dx + 0.62, fy, fy + 0.78, rowZ - 0.24, rowZ + 0.24);
+            }
+          }
+        } else if (roomName === '8/A') {
+          const cols8A: Array<{ off: number; rows: number[] }> = [
+            { off: 2.6, rows: [-28.2, -26.6, -25.0, -23.4] },
+            { off: 6.0, rows: [-28.2, -26.6, -25.0, -23.4, -21.9] },
+            { off: 9.4, rows: [-28.2, -26.6, -25.0, -23.4, -21.9] },
+          ];
+          for (const c of cols8A) {
+            for (const rowZ of c.rows) {
+              const dx = rx0 + c.off;
+              demoDeskPts.push(V(dx, fy, rowZ));
+              demoChairPts.push(V(dx - 0.36, fy, rowZ + 0.45), V(dx + 0.36, fy, rowZ + 0.45));
+              ctx.collision.addBox(dx - 0.62, dx + 0.62, fy, fy + 0.78, rowZ - 0.24, rowZ + 0.24);
+            }
+          }
+        } else {
+          for (const colOff of [3.0, 6.0, 9.0]) {
+            for (const rowZ of [-26.8, -24.4]) {
+              const dx = rx0 + colOff;
+              demoDeskPts.push(V(dx, fy, rowZ));
+              demoChairPts.push(V(dx, fy, rowZ + 0.52));
+              ctx.collision.addBox(dx - 0.55, dx + 0.55, fy, fy + 0.78, rowZ - 0.24, rowZ + 0.24);
+            }
           }
         }
         demoBoardPts.push(V(rx0 + 6.0, fy + 1.65, A.z0 + W + 0.08));

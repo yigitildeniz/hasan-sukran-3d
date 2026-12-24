@@ -6,7 +6,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-14.5, 0, 14.5],
+    "pos": [
+      -14.5,
+      0,
+      14.5
+    ],
     "yaw": 2.9,
     "hairStyle": "parted",
     "hair": "#231915",
@@ -21,7 +25,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-12.6, 0, 14.2],
+    "pos": [
+      -12.6,
+      0,
+      14.2
+    ],
     "yaw": -2.8,
     "hairStyle": "curly",
     "hair": "#2f2017",
@@ -36,7 +44,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-14.2, 0, 12.2],
+    "pos": [
+      -14.2,
+      0,
+      12.2
+    ],
     "yaw": 0.4,
     "hairStyle": "cap",
     "hair": "#1b1715",
@@ -50,7 +62,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-12.2, 0, 12.0],
+    "pos": [
+      -12.2,
+      0,
+      12
+    ],
     "yaw": -0.45,
     "hairStyle": "short",
     "hair": "#261c16",
@@ -65,7 +81,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-26.2, 0.6, -18.8],
+    "pos": [
+      -26.2,
+      0.6,
+      -18.8
+    ],
     "yaw": 2.8,
     "hairStyle": "parted",
     "hair": "#1e1916",
@@ -80,7 +100,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-24.2, 0.6, -18.6],
+    "pos": [
+      -24.2,
+      0.6,
+      -18.6
+    ],
     "yaw": -2.7,
     "hairStyle": "short",
     "hair": "#1a1715",
@@ -95,7 +119,11 @@
     "className": "6/M",
     "gender": "F",
     "accent": "#f472b6",
-    "pos": [-18.2, 0.6, -18.8],
+    "pos": [
+      -18.2,
+      0.6,
+      -18.8
+    ],
     "yaw": 2.9,
     "hairStyle": "wavy_long",
     "hair": "#4a2e1c",
@@ -110,7 +138,11 @@
     "className": "6/M",
     "gender": "F",
     "accent": "#f472b6",
-    "pos": [-16.2, 0.6, -18.6],
+    "pos": [
+      -16.2,
+      0.6,
+      -18.6
+    ],
     "yaw": -2.8,
     "hairStyle": "ponytail",
     "hair": "#3b2316",
@@ -125,7 +157,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-28.5, 0, 14.2],
+    "pos": [
+      -28.5,
+      0,
+      14.2
+    ],
     "yaw": 2.4,
     "hairStyle": "curly",
     "hair": "#241914",
@@ -140,7 +176,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [-26.5, 0, 14.0],
+    "pos": [
+      -26.5,
+      0,
+      14
+    ],
     "yaw": -2.5,
     "hairStyle": "short",
     "hair": "#2b1e16",
@@ -154,7 +194,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [21.8, 0.6, -16.8],
+    "pos": [
+      21.8,
+      0.6,
+      -16.8
+    ],
     "yaw": 2.6,
     "hairStyle": "parted",
     "hair": "#1f1916",
@@ -169,7 +213,11 @@
     "className": "6/M",
     "gender": "M",
     "accent": "#38bdf8",
-    "pos": [23.6, 0.6, -16.6],
+    "pos": [
+      23.6,
+      0.6,
+      -16.6
+    ],
     "yaw": -2.6,
     "hairStyle": "short",
     "hair": "#2a1c15",
@@ -185,7 +233,11 @@
     "roleTag": "7/C • Eski Öğrenci",
     "gender": "F",
     "accent": "#c084fc",
-    "pos": [-5.6, 0, 23.4],
+    "pos": [
+      -5.6,
+      0,
+      23.4
+    ],
     "yaw": 0.25,
     "hairStyle": "wavy_long",
     "hair": "#3d2418",
@@ -201,8 +253,12 @@
     "className": "7/E",
     "gender": "M",
     "accent": "#f59e0b",
-    "pos": [-1.2, 0, 10.5],
-    "yaw": 3.0,
+    "pos": [
+      -1.2,
+      0,
+      10.5
+    ],
+    "yaw": 3,
     "hairStyle": "curly",
     "hair": "#201916",
     "top": "#d97706",
@@ -216,13 +272,23 @@
     "className": "7/F",
     "gender": "F",
     "accent": "#fb7185",
-    "pos": [2.4, 0, 11.2],
+    "pos": [
+      2.4,
+      0,
+      11.2
+    ],
     "yaw": 2.9,
     "hairStyle": "ponytail",
     "hair": "#4a2c1a",
     "top": "#e11d48",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      10.24,
+      4,
+      -27.45
+    ],
+    "classYaw": 0
   },
   {
     "id": "7f_cinar",
@@ -231,13 +297,23 @@
     "className": "7/F",
     "gender": "M",
     "accent": "#fb7185",
-    "pos": [4.2, 0, 10.8],
+    "pos": [
+      4.2,
+      0,
+      10.8
+    ],
     "yaw": -2.85,
     "hairStyle": "parted",
     "hair": "#1f1b18",
     "top": "#1d4ed8",
     "topStyle": "hoodie",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      10.96,
+      4,
+      -27.45
+    ],
+    "classYaw": 0
   },
   {
     "id": "7h_ali_kaan",
@@ -246,7 +322,11 @@
     "className": "7/H",
     "gender": "M",
     "accent": "#34d399",
-    "pos": [-3.2, 0.6, -18.8],
+    "pos": [
+      -3.2,
+      0.6,
+      -18.8
+    ],
     "yaw": 3.1,
     "hairStyle": "cap",
     "hair": "#231b16",
@@ -260,7 +340,11 @@
     "className": "7/I",
     "gender": "M",
     "accent": "#22d3ee",
-    "pos": [0.8, 0.6, -18.8],
+    "pos": [
+      0.8,
+      0.6,
+      -18.8
+    ],
     "yaw": 2.8,
     "hairStyle": "parted",
     "hair": "#1c1816",
@@ -275,7 +359,11 @@
     "className": "7/I",
     "gender": "F",
     "accent": "#22d3ee",
-    "pos": [2.8, 0.6, -18.6],
+    "pos": [
+      2.8,
+      0.6,
+      -18.6
+    ],
     "yaw": -2.8,
     "hairStyle": "bun",
     "hair": "#472c1c",
@@ -290,13 +378,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [-19.5, 0, 8.2],
+    "pos": [
+      -19.5,
+      0,
+      8.2
+    ],
     "yaw": 2.9,
     "hairStyle": "parted",
     "hair": "#1d1815",
     "top": "#6d28d9",
     "topStyle": "hoodie",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -37.76,
+      7.4,
+      -27.75
+    ],
+    "classYaw": 0
   },
   {
     "id": "8g_tuana",
@@ -305,7 +403,11 @@
     "className": "8/G",
     "gender": "F",
     "accent": "#f472b6",
-    "pos": [-18.2, 0, 2.8],
+    "pos": [
+      -18.2,
+      0,
+      2.8
+    ],
     "yaw": 2.85,
     "hairStyle": "wavy_long",
     "hair": "#5a3822",
@@ -320,7 +422,11 @@
     "className": "8/G",
     "gender": "F",
     "accent": "#f472b6",
-    "pos": [-16.2, 0, 2.6],
+    "pos": [
+      -16.2,
+      0,
+      2.6
+    ],
     "yaw": -2.85,
     "hairStyle": "ponytail",
     "hair": "#3b2316",
@@ -335,7 +441,11 @@
     "className": "8/H",
     "gender": "F",
     "accent": "#fb923c",
-    "pos": [7.6, 0, 6.2],
+    "pos": [
+      7.6,
+      0,
+      6.2
+    ],
     "yaw": 2.9,
     "hairStyle": "wavy_long",
     "hair": "#422719",
@@ -350,7 +460,11 @@
     "className": "8/H",
     "gender": "F",
     "accent": "#fb923c",
-    "pos": [9.5, 0, 6.0],
+    "pos": [
+      9.5,
+      0,
+      6
+    ],
     "yaw": -2.85,
     "hairStyle": "bun",
     "hair": "#2b1c14",
@@ -365,7 +479,11 @@
     "className": "8/K",
     "gender": "F",
     "accent": "#4ade80",
-    "pos": [-33.5, 0.6, -18.6],
+    "pos": [
+      -33.5,
+      0.6,
+      -18.6
+    ],
     "yaw": 3.05,
     "hairStyle": "wavy_long",
     "hair": "#3e2618",
@@ -380,8 +498,12 @@
     "className": "8/L",
     "gender": "M",
     "accent": "#facc15",
-    "pos": [12.6, 0.6, -18.8],
-    "yaw": 3.0,
+    "pos": [
+      12.6,
+      0.6,
+      -18.8
+    ],
+    "yaw": 3,
     "hairStyle": "curly",
     "hair": "#1f1916",
     "top": "#ca8a04",
@@ -395,7 +517,11 @@
     "className": "7/C",
     "gender": "M",
     "accent": "#f43f5e",
-    "pos": [-5.6, 0, 18.8],
+    "pos": [
+      -5.6,
+      0,
+      18.8
+    ],
     "yaw": 3.05,
     "hairStyle": "cap",
     "hair": "#1b1715",
@@ -410,13 +536,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-22.0, 0, 8.2],
+    "pos": [
+      -22,
+      0,
+      8.2
+    ],
     "yaw": 2.9,
     "hairStyle": "wavy_long",
     "hair": "#3b2316",
     "top": "#7c3aed",
     "topStyle": "jacket",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -37.04,
+      7.4,
+      -27.75
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_ayza_ozturkler",
@@ -425,13 +561,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-22.0, 0, 5.8],
-    "yaw": 3.0,
+    "pos": [
+      -22,
+      0,
+      5.8
+    ],
+    "yaw": 3,
     "hairStyle": "ponytail",
     "hair": "#4a2e1b",
     "top": "#ec4899",
     "topStyle": "sweater",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -37.76,
+      7.4,
+      -26.15
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_naz",
@@ -440,13 +586,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-19.8, 0, 5.8],
+    "pos": [
+      -19.8,
+      0,
+      5.8
+    ],
     "yaw": -2.9,
     "hairStyle": "bob",
     "hair": "#2c1d15",
     "top": "#0ea5e9",
     "topStyle": "hoodie",
-    "accessory": "coffee"
+    "accessory": "coffee",
+    "classPos": [
+      -37.04,
+      7.4,
+      -26.15
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_ayse",
@@ -455,13 +611,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-24.2, 0, 7.0],
+    "pos": [
+      -24.2,
+      0,
+      7
+    ],
     "yaw": 2.8,
     "hairStyle": "bun",
     "hair": "#3a2518",
     "top": "#10b981",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -37.76,
+      7.4,
+      -24.55
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_cansu",
@@ -470,13 +636,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-28.5, 0, 14.5],
-    "yaw": 3.0,
+    "pos": [
+      -28.5,
+      0,
+      14.5
+    ],
+    "yaw": 3,
     "hairStyle": "wavy_long",
     "hair": "#5a3822",
     "top": "#f43f5e",
     "topStyle": "jacket",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -37.04,
+      7.4,
+      -24.55
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_feride",
@@ -485,13 +661,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-26.2, 0, 14.5],
+    "pos": [
+      -26.2,
+      0,
+      14.5
+    ],
     "yaw": -2.9,
     "hairStyle": "ponytail",
     "hair": "#2a1b13",
     "top": "#6366f1",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -37.76,
+      7.4,
+      -22.95
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_verda",
@@ -500,13 +686,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-28.5, 0, 17.0],
+    "pos": [
+      -28.5,
+      0,
+      17
+    ],
     "yaw": 2.8,
     "hairStyle": "wavy_long",
     "hair": "#6b4428",
     "top": "#14b8a6",
     "topStyle": "hoodie",
-    "accessory": "coffee"
+    "accessory": "coffee",
+    "classPos": [
+      -37.04,
+      7.4,
+      -22.95
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_elizan",
@@ -515,13 +711,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-26.2, 0, 17.0],
+    "pos": [
+      -26.2,
+      0,
+      17
+    ],
     "yaw": -2.8,
     "hairStyle": "bob",
     "hair": "#1f1714",
     "top": "#a855f7",
     "topStyle": "jacket",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -34.36,
+      7.4,
+      -27.75
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_hatice",
@@ -530,13 +736,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-8.2, 0, 12.2],
-    "yaw": 3.0,
+    "pos": [
+      -8.2,
+      0,
+      12.2
+    ],
+    "yaw": 3,
     "hairStyle": "bun",
     "hair": "#3e2618",
     "top": "#db2777",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -33.64,
+      7.4,
+      -27.75
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_rabia",
@@ -545,13 +761,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-6.0, 0, 12.2],
+    "pos": [
+      -6,
+      0,
+      12.2
+    ],
     "yaw": -2.9,
     "hairStyle": "wavy_long",
     "hair": "#2d1d14",
     "top": "#0284c7",
     "topStyle": "jacket",
-    "accessory": "coffee"
+    "accessory": "coffee",
+    "classPos": [
+      -34.36,
+      7.4,
+      -26.15
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_irem",
@@ -560,13 +786,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-8.2, 0, 14.8],
+    "pos": [
+      -8.2,
+      0,
+      14.8
+    ],
     "yaw": 2.9,
     "hairStyle": "ponytail",
     "hair": "#4f311d",
     "top": "#f97316",
     "topStyle": "hoodie",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -33.64,
+      7.4,
+      -26.15
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_dilruba",
@@ -575,13 +811,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-6.0, 0, 14.8],
+    "pos": [
+      -6,
+      0,
+      14.8
+    ],
     "yaw": -2.8,
     "hairStyle": "wavy_long",
     "hair": "#251914",
     "top": "#059669",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -34.36,
+      7.4,
+      -24.55
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_elif_aleyna",
@@ -590,13 +836,23 @@
     "className": "8/A",
     "gender": "F",
     "accent": "#a78bfa",
-    "pos": [-3.8, 0, 13.5],
+    "pos": [
+      -3.8,
+      0,
+      13.5
+    ],
     "yaw": 3.1,
     "hairStyle": "bob",
     "hair": "#422719",
     "top": "#8b5cf6",
     "topStyle": "jacket",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -33.64,
+      7.4,
+      -24.55
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_eymen_yigit",
@@ -605,13 +861,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [-30.5, 0, -5.5],
-    "yaw": 3.0,
+    "pos": [
+      -30.5,
+      0,
+      -5.5
+    ],
+    "yaw": 3,
     "hairStyle": "parted",
     "hair": "#1f1815",
     "top": "#2563eb",
     "topStyle": "hoodie",
-    "accessory": "basketball"
+    "accessory": "basketball",
+    "classPos": [
+      -34.36,
+      7.4,
+      -22.95
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_omer",
@@ -620,13 +886,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [-28.2, 0, -5.5],
+    "pos": [
+      -28.2,
+      0,
+      -5.5
+    ],
     "yaw": -2.9,
     "hairStyle": "short",
     "hair": "#281d16",
     "top": "#0f766e",
     "topStyle": "jacket",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -33.64,
+      7.4,
+      -22.95
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_kayra",
@@ -635,13 +911,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [-30.5, 0, -3.0],
+    "pos": [
+      -30.5,
+      0,
+      -3
+    ],
     "yaw": 2.8,
     "hairStyle": "curly",
     "hair": "#332218",
     "top": "#ea580c",
     "topStyle": "hoodie",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -34.36,
+      7.4,
+      -21.45
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_cinar",
@@ -650,13 +936,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [-28.2, 0, -3.0],
+    "pos": [
+      -28.2,
+      0,
+      -3
+    ],
     "yaw": -2.8,
     "hairStyle": "cap",
     "hair": "#1c1816",
     "top": "#4f46e5",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -33.64,
+      7.4,
+      -21.45
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_yusuf_ali",
@@ -665,13 +961,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [17.6, 0, -1.5],
+    "pos": [
+      17.6,
+      0,
+      -1.5
+    ],
     "yaw": -2.6,
     "hairStyle": "parted",
     "hair": "#211915",
     "top": "#16a34a",
     "topStyle": "hoodie",
-    "accessory": "basketball"
+    "accessory": "basketball",
+    "classPos": [
+      -30.96,
+      7.4,
+      -27.75
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_eymen_elmas",
@@ -680,13 +986,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [17.6, 0, 1.2],
+    "pos": [
+      17.6,
+      0,
+      1.2
+    ],
     "yaw": -2.7,
     "hairStyle": "short",
     "hair": "#1b1715",
     "top": "#dc2626",
     "topStyle": "jacket",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -30.24,
+      7.4,
+      -27.75
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_ilyas",
@@ -695,13 +1011,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [17.6, 0, 3.8],
+    "pos": [
+      17.6,
+      0,
+      3.8
+    ],
     "yaw": -2.8,
     "hairStyle": "curly",
     "hair": "#2c1e16",
     "top": "#0284c7",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -30.96,
+      7.4,
+      -26.15
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_tunahan",
@@ -710,12 +1036,22 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [17.6, 0, 6.4],
+    "pos": [
+      17.6,
+      0,
+      6.4
+    ],
     "yaw": -2.9,
     "hairStyle": "parted",
     "hair": "#241a15",
     "top": "#7c3aed",
-    "topStyle": "hoodie"
+    "topStyle": "hoodie",
+    "classPos": [
+      -30.24,
+      7.4,
+      -26.15
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_emir",
@@ -724,13 +1060,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [2.5, 0, 18.8],
-    "yaw": 3.0,
+    "pos": [
+      2.5,
+      0,
+      18.8
+    ],
+    "yaw": 3,
     "hairStyle": "short",
     "hair": "#1d1815",
     "top": "#0d9488",
     "topStyle": "jacket",
-    "accessory": "basketball"
+    "accessory": "basketball",
+    "classPos": [
+      -30.96,
+      7.4,
+      -24.55
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_tolga",
@@ -739,13 +1085,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [5.0, 0, 18.8],
+    "pos": [
+      5,
+      0,
+      18.8
+    ],
     "yaw": 3.1,
     "hairStyle": "cap",
     "hair": "#211915",
     "top": "#b45309",
     "topStyle": "hoodie",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -30.24,
+      7.4,
+      -24.55
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_selim",
@@ -754,13 +1110,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [7.5, 0, 18.8],
-    "yaw": -3.0,
+    "pos": [
+      7.5,
+      0,
+      18.8
+    ],
+    "yaw": -3,
     "hairStyle": "parted",
     "hair": "#2f2017",
     "top": "#1d4ed8",
     "topStyle": "sweater",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -30.96,
+      7.4,
+      -22.95
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_enes",
@@ -769,13 +1135,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [10.0, 0, 18.8],
+    "pos": [
+      10,
+      0,
+      18.8
+    ],
     "yaw": -2.9,
     "hairStyle": "curly",
     "hair": "#1a1715",
     "top": "#15803d",
     "topStyle": "hoodie",
-    "accessory": "phone"
+    "accessory": "phone",
+    "classPos": [
+      -30.24,
+      7.4,
+      -22.95
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_berke",
@@ -784,13 +1160,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [-2.5, 0, -8.5],
-    "yaw": 3.0,
+    "pos": [
+      -2.5,
+      0,
+      -8.5
+    ],
+    "yaw": 3,
     "hairStyle": "parted",
     "hair": "#221a15",
     "top": "#4338ca",
     "topStyle": "jacket",
-    "accessory": "book"
+    "accessory": "book",
+    "classPos": [
+      -30.96,
+      7.4,
+      -21.45
+    ],
+    "classYaw": 0
   },
   {
     "id": "8a_nurtac",
@@ -799,13 +1185,23 @@
     "className": "8/A",
     "gender": "M",
     "accent": "#a78bfa",
-    "pos": [0.2, 0, -8.5],
+    "pos": [
+      0.2,
+      0,
+      -8.5
+    ],
     "yaw": -2.9,
     "hairStyle": "short",
     "hair": "#2b1d15",
     "top": "#0369a1",
     "topStyle": "sweater",
-    "accessory": "coffee"
+    "accessory": "coffee",
+    "classPos": [
+      -30.24,
+      7.4,
+      -21.45
+    ],
+    "classYaw": 0
   },
   {
     "id": "mezun_yigit_efe_mor",
@@ -815,7 +1211,11 @@
     "roleTag": "Mezun • Atatürk Köşesi",
     "gender": "M",
     "accent": "#eab308",
-    "pos": [-21.6, 0, -9.2],
+    "pos": [
+      -21.6,
+      0,
+      -9.2
+    ],
     "yaw": 3.14,
     "hairStyle": "parted",
     "hair": "#1c1816",
@@ -825,18 +1225,581 @@
     "specialNote": "Hasan Şükran Saruhan Ortaokulu mezunu; Atatürk Köşesi'nin yanında okulu ziyarete gelmiş."
   },
   {
-    "id": "7n_tugay",
-    "fileSlug": "7N-tugay",
-    "name": "Tugay",
-    "className": "7/N",
-    "gender": "M",
-    "accent": "#06b6d4",
-    "pos": [-11.2, 0, 17.5],
+    "id": "7g_tugba",
+    "fileSlug": "7G-tugba",
+    "name": "Tuğba",
+    "className": "7/G",
+    "gender": "F",
+    "accent": "#ec4899",
+    "pos": [
+      -11.2,
+      0,
+      17.5
+    ],
     "yaw": 3.05,
-    "hairStyle": "short",
-    "hair": "#1f1916",
-    "top": "#0891b2",
+    "hairStyle": "wavy_long",
+    "hair": "#3e2618",
+    "top": "#db2777",
+    "topStyle": "sweater",
+    "accessory": "book"
+  },
+  {
+    "id": "7d_kerem",
+    "fileSlug": "7D-kerem",
+    "name": "Kerem",
+    "className": "7/D",
+    "gender": "M",
+    "accent": "#14b8a6",
+    "pos": [
+      -14.2,
+      0,
+      17.8
+    ],
+    "yaw": 3,
+    "hairStyle": "parted",
+    "hair": "#1e1916",
+    "top": "#0f766e",
     "topStyle": "hoodie",
     "accessory": "basketball"
+  },
+  {
+    "id": "8g_hira",
+    "fileSlug": "8G-hira",
+    "name": "Hira",
+    "className": "8/G",
+    "gender": "F",
+    "accent": "#f472b6",
+    "pos": [
+      -14.2,
+      0,
+      2.8
+    ],
+    "yaw": -2.9,
+    "hairStyle": "bob",
+    "hair": "#4a2e1b",
+    "top": "#e11d48",
+    "topStyle": "jacket",
+    "accessory": "coffee"
+  },
+  {
+    "id": "7f_baris",
+    "fileSlug": "7F-baris",
+    "name": "Barış",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -33.5,
+      0,
+      4.5
+    ],
+    "yaw": 2.95,
+    "hairStyle": "parted",
+    "hair": "#1f1815",
+    "top": "#2563eb",
+    "topStyle": "hoodie",
+    "accessory": "book",
+    "classPos": [
+      10.24,
+      4,
+      -25.75
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_hakan",
+    "fileSlug": "7F-hakan",
+    "name": "Hakan",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -31.3,
+      0,
+      4.5
+    ],
+    "yaw": -2.95,
+    "hairStyle": "short",
+    "hair": "#2f2017",
+    "top": "#0d9488",
+    "topStyle": "sweater",
+    "accessory": "phone",
+    "classPos": [
+      10.96,
+      4,
+      -25.75
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_ibrahim",
+    "fileSlug": "7F-ibrahim",
+    "name": "İbrahim",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -33.5,
+      0,
+      7
+    ],
+    "yaw": 2.95,
+    "hairStyle": "curly",
+    "hair": "#422719",
+    "top": "#7c3aed",
+    "topStyle": "jacket",
+    "accessory": "coffee",
+    "classPos": [
+      10.24,
+      4,
+      -24.05
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_eymen",
+    "fileSlug": "7F-eymen",
+    "name": "Eymen",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -31.3,
+      0,
+      7
+    ],
+    "yaw": -2.95,
+    "hairStyle": "cap",
+    "hair": "#5a3822",
+    "top": "#ea580c",
+    "topStyle": "hoodie",
+    "accessory": "basketball",
+    "classPos": [
+      10.96,
+      4,
+      -24.05
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_egemen",
+    "fileSlug": "7F-egemen",
+    "name": "Egemen",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -33.5,
+      0,
+      9.5
+    ],
+    "yaw": 2.95,
+    "hairStyle": "parted",
+    "hair": "#261b15",
+    "top": "#16a34a",
+    "topStyle": "sweater",
+    "classPos": [
+      10.24,
+      4,
+      -22.35
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_huseyin",
+    "fileSlug": "7F-huseyin",
+    "name": "Hüseyin",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -31.3,
+      0,
+      9.5
+    ],
+    "yaw": -2.95,
+    "hairStyle": "short",
+    "hair": "#1f1815",
+    "top": "#db2777",
+    "topStyle": "jacket",
+    "accessory": "book",
+    "classPos": [
+      10.96,
+      4,
+      -22.35
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_hasan",
+    "fileSlug": "7F-hasan",
+    "name": "Hasan",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -33.5,
+      0,
+      12
+    ],
+    "yaw": 2.95,
+    "hairStyle": "curly",
+    "hair": "#2f2017",
+    "top": "#0284c7",
+    "topStyle": "hoodie",
+    "accessory": "phone",
+    "classPos": [
+      13.64,
+      4,
+      -27.45
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_kerem",
+    "fileSlug": "7F-kerem",
+    "name": "Kerem",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -31.3,
+      0,
+      12
+    ],
+    "yaw": -2.95,
+    "hairStyle": "cap",
+    "hair": "#422719",
+    "top": "#4f46e5",
+    "topStyle": "sweater",
+    "accessory": "coffee",
+    "classPos": [
+      14.36,
+      4,
+      -27.45
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_ali",
+    "fileSlug": "7F-ali",
+    "name": "Ali",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -33.5,
+      0,
+      19.5
+    ],
+    "yaw": 2.95,
+    "hairStyle": "parted",
+    "hair": "#5a3822",
+    "top": "#be123c",
+    "topStyle": "jacket",
+    "accessory": "basketball",
+    "classPos": [
+      13.64,
+      4,
+      -25.75
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_boyraz",
+    "fileSlug": "7F-boyraz",
+    "name": "Boyraz",
+    "className": "7/F",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -31.3,
+      0,
+      19.5
+    ],
+    "yaw": -2.95,
+    "hairStyle": "short",
+    "hair": "#261b15",
+    "top": "#ca8a04",
+    "topStyle": "hoodie",
+    "classPos": [
+      14.36,
+      4,
+      -25.75
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_ecrin",
+    "fileSlug": "7F-ecrin",
+    "name": "Ecrin",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -28.8,
+      0,
+      19.5
+    ],
+    "yaw": 2.95,
+    "hairStyle": "bob",
+    "hair": "#1f1815",
+    "top": "#ea580c",
+    "topStyle": "sweater",
+    "accessory": "book",
+    "classPos": [
+      13.64,
+      4,
+      -24.05
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_irmak",
+    "fileSlug": "7F-irmak",
+    "name": "Irmak",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -24.2,
+      0,
+      19.5
+    ],
+    "yaw": -2.95,
+    "hairStyle": "bun",
+    "hair": "#2f2017",
+    "top": "#16a34a",
+    "topStyle": "jacket",
+    "accessory": "phone",
+    "classPos": [
+      14.36,
+      4,
+      -24.05
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_ayse",
+    "fileSlug": "7F-ayse",
+    "name": "Ayşe",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -21.8,
+      0,
+      19.5
+    ],
+    "yaw": 2.95,
+    "hairStyle": "wavy_long",
+    "hair": "#422719",
+    "top": "#db2777",
+    "topStyle": "hoodie",
+    "accessory": "coffee",
+    "classPos": [
+      13.64,
+      4,
+      -22.35
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_seyran",
+    "fileSlug": "7F-seyran",
+    "name": "Seyran",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -19.4,
+      0,
+      19.5
+    ],
+    "yaw": -2.95,
+    "hairStyle": "ponytail",
+    "hair": "#5a3822",
+    "top": "#0284c7",
+    "topStyle": "sweater",
+    "accessory": "basketball",
+    "classPos": [
+      14.36,
+      4,
+      -22.35
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_aysegul",
+    "fileSlug": "7F-aysegul",
+    "name": "Ayşegül",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      12.5,
+      0,
+      18.8
+    ],
+    "yaw": 2.95,
+    "hairStyle": "bob",
+    "hair": "#261b15",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "classPos": [
+      17.04,
+      4,
+      -27.45
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_ceylin",
+    "fileSlug": "7F-ceylin",
+    "name": "Ceylin",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      15,
+      0,
+      18.8
+    ],
+    "yaw": -2.95,
+    "hairStyle": "bun",
+    "hair": "#1f1815",
+    "top": "#be123c",
+    "topStyle": "hoodie",
+    "accessory": "book",
+    "classPos": [
+      17.76,
+      4,
+      -27.45
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_sare",
+    "fileSlug": "7F-sare",
+    "name": "Sare",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      17.5,
+      0,
+      18.8
+    ],
+    "yaw": 2.95,
+    "hairStyle": "wavy_long",
+    "hair": "#2f2017",
+    "top": "#ca8a04",
+    "topStyle": "sweater",
+    "accessory": "phone",
+    "classPos": [
+      17.04,
+      4,
+      -25.75
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_duru",
+    "fileSlug": "7F-duru",
+    "name": "Duru",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      2.5,
+      0,
+      21.4
+    ],
+    "yaw": -2.95,
+    "hairStyle": "ponytail",
+    "hair": "#422719",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "accessory": "coffee",
+    "classPos": [
+      17.76,
+      4,
+      -25.75
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_tuana",
+    "fileSlug": "7F-tuana",
+    "name": "Tuana",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      5,
+      0,
+      21.4
+    ],
+    "yaw": 2.95,
+    "hairStyle": "bob",
+    "hair": "#5a3822",
+    "top": "#0d9488",
+    "topStyle": "hoodie",
+    "accessory": "basketball",
+    "classPos": [
+      17.04,
+      4,
+      -24.05
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_azra",
+    "fileSlug": "7F-azra",
+    "name": "Azra",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      7.5,
+      0,
+      21.4
+    ],
+    "yaw": -2.95,
+    "hairStyle": "bun",
+    "hair": "#261b15",
+    "top": "#7c3aed",
+    "topStyle": "sweater",
+    "classPos": [
+      17.76,
+      4,
+      -24.05
+    ],
+    "classYaw": 0
+  },
+  {
+    "id": "7f_havva",
+    "fileSlug": "7F-havva",
+    "name": "Havva",
+    "className": "7/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      10,
+      0,
+      21.4
+    ],
+    "yaw": 2.95,
+    "hairStyle": "wavy_long",
+    "hair": "#1f1815",
+    "top": "#ea580c",
+    "topStyle": "jacket",
+    "accessory": "book",
+    "classPos": [
+      17.04,
+      4,
+      -22.35
+    ],
+    "classYaw": 0
   }
 ]

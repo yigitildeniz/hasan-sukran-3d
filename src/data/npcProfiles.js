@@ -499,10 +499,14 @@ export function getNpcProfile(id, name, color) {
   if (isCommunityStudent && parenMatch) {
     const sName = parenMatch[1].trim();
     const sClass = parenMatch[2].trim();
+    const hasOwnRoom = sClass === '7/F' || sClass === '8/A';
+    const floorHint = sClass === '7/F' ? '2. kattaki 7/F sınıfımızda' : sClass === '8/A' ? '3. kattaki 8/A sınıfımızda' : 'okulda';
     const greetings = [
       `Selam! Ben ${sClass} sınıfından ${sName}. Hasan Şükran 3D’ye hoş geldin!`,
       `${sClass} olarak teneffüslerde bahçede ve koridorda hep bir aradayız, sen hangi sınıftasın?`,
-      `Dersler yoğun ama ${sClass} ekibiyle okulda zaman çok hızlı geçiyor!`,
+      hasOwnRoom
+        ? `Ders başlayınca ${floorHint} sıramıza geçiyoruz, zil çalınca hemen bahçeye iniyoruz!`
+        : `Dersler yoğun ama ${sClass} ekibiyle okulda zaman çok hızlı geçiyor!`,
       `Birazdan kantinden Sadık Abi’den tost alıp bahçede takılacağız, gel sen de!`,
     ];
     return {
@@ -513,11 +517,15 @@ export function getNpcProfile(id, name, color) {
       greeting: greetings[0],
       greetings,
       timeGreetings: {
-        lesson: [`Selam! Ben ${sClass}’den ${sName}, birazdan derse geçeceğim!`],
-        recess: [`Teneffüs zili çaldı! ${sClass} olarak bahçenin tadını çıkarıyoruz!`],
+        lesson: [
+          hasOwnRoom
+            ? `Şu an ders saatindeyiz, ${floorHint} dersi dinliyorum — teneffüste bahçede görüşürüz!`
+            : `Selam! Ben ${sClass}’den ${sName}, birazdan derse geçeceğim!`,
+        ],
+        recess: [`Teneffüs zili çaldı! ${sClass} olarak sınıftan çıkıp bahçenin tadını çıkarıyoruz!`],
         night: [`İyi akşamlar! ${sClass}’den ${sName} ben, yarın okulda görüşürüz!`],
       },
-      personality: `Sen Hasan Şükran Saruhan Ortaokulu ${sClass} sınıfı öğrencisi ${sName} isimli samimi, enerjik ve güler yüzlü bir öğrencisin. Adını (${sName}) ve sınıfını (${sClass}) biliyorsun; arkadaş canlısı konuş. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.`,
+      personality: `Sen Hasan Şükran Saruhan Ortaokulu ${sClass} sınıfı öğrencisi ${sName} isimli samimi, enerjik ve güler yüzlü bir öğrencisin. Adını (${sName}), sınıfını (${sClass}) ve o an derste mi teneffüste mi olduğunu biliyorsun${hasOwnRoom ? ` (ders saatinde ${floorHint} sıranın başında oturuyor, teneffüs zili çalınca koridor ve bahçeye çıkıyorsun)` : ''}. Türkçe ve en fazla 1-2 kısa cümleyle cevap ver.`,
     };
   }
 

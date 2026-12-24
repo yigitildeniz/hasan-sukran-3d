@@ -1016,6 +1016,7 @@ export class Game {
       this.camera.updateProjectionMatrix();
 
       const focusNpc = (id: string) => {
+        this.communityStudents.setRecess(true);
         const s = this.communityStudents.getById(id);
         if (!s) return null;
         // Pick a clear front-facing camera direction (corridor NPCs shoot along corridor / away from north door wall)
@@ -1044,6 +1045,34 @@ export class Game {
         return { id: s.def.id, fileSlug: s.def.fileSlug, name: s.def.name, className: s.def.className };
       };
 
+      const focusScene = (mode: '7f-ders' | '8a-ders' | 'teneffus-bahce') => {
+        this.scene.traverse((obj) => {
+          if ((obj as THREE.Sprite).isSprite) obj.visible = false;
+        });
+        if (mode === '7f-ders') {
+          this.communityStudents.setRecess(false);
+          this.player.pos.set(10.5, 4.0, -20.2);
+          this.communityStudents.update(0.016, this.player.pos);
+          this.camera.position.set(10.6, 5.75, -19.2);
+          this.camera.lookAt(14.0, 5.1, -26.2);
+        } else if (mode === '8a-ders') {
+          this.communityStudents.setRecess(false);
+          this.player.pos.set(-37.5, 7.4, -20.2);
+          this.communityStudents.update(0.016, this.player.pos);
+          this.camera.position.set(-37.4, 9.15, -19.2);
+          this.camera.lookAt(-34.0, 8.5, -26.2);
+        } else {
+          this.communityStudents.setRecess(true);
+          this.player.pos.set(-10.0, 0, 22.0);
+          this.communityStudents.update(0.016, this.player.pos);
+          this.camera.position.set(-10.0, 4.5, 24.0);
+          this.camera.lookAt(-12.0, 1.2, 6.0);
+        }
+        this.env.update(this.player.pos);
+        this.composer.render();
+        return { mode };
+      };
+
       const w = window as unknown as Record<string, unknown>;
       w.__npcShotList = this.communityStudents.list.map((s) => ({
         id: s.def.id,
@@ -1052,6 +1081,7 @@ export class Game {
         className: s.def.className,
       }));
       w.__showNpcShot = focusNpc;
+      w.__showSceneShot = focusScene;
       if (npcShot !== 'all') {
         focusNpc(npcShot);
       } else if (this.communityStudents.list[0]) {
@@ -1286,6 +1316,7 @@ export class Game {
 
   private syncScheduleVisuals(snap: ScheduleSnapshot): void {
     this.classroom6G.applySchedule(snap);
+    this.communityStudents.setRecess(snap.isRecess);
     if (snap.isRecess) {
       this.schoolSpots.blackboard.draw(
         '6-G  •  🔔 TENEFFÜS',
@@ -1313,7 +1344,7 @@ export class Game {
       this.audio.schoolBell();
       this.hud.showToast(
         '🔔 Teneffüs Zili Çaldı!',
-        `6-G bahçeye ve kantine çıkıyor · Sonraki ders: ${snap.nextCourse.name}`,
+        `6-G, 7/F ve 8/A bahçeye ve koridora çıkıyor · Sonraki ders: ${snap.nextCourse.name}`,
         'green',
         4.2,
       );
@@ -1321,7 +1352,7 @@ export class Game {
       this.audio.schoolBell();
       this.hud.showToast(
         `🔔 Ders Başladı: ${snap.course.name}`,
-        `Öğretmen: ${snap.teacher.name} · Öğrenciler 6-G’ye dönüyor!`,
+        `Öğretmen: ${snap.teacher.name} · 6-G, 7/F ve 8/A sınıflarına dönüyor!`,
         'gold',
         4.4,
       );
@@ -1759,7 +1790,7 @@ export class Game {
         let caughtBy: AuthorityNPC | null = null;
 
         const syncedPrincipal = this.worldState.getSyncedPrincipal();
-        const npcCull = CONFIG.graphics.isMobile ? 72 : 110;
+        const npcCull = 250;
         for (let aIdx = 0; aIdx < this.authorities.length; aIdx++) {
           const npc = this.authorities[aIdx];
           const aDist = Math.hypot(npc.pos.x - this.player.pos.x, npc.pos.z - this.player.pos.z);
@@ -1771,7 +1802,7 @@ export class Game {
             npc.pos.z += (syncedPrincipal.z - npc.pos.z) * Math.min(1, dt * 8);
             npc.model.root.position.copy(npc.pos);
             npc.model.root.rotation.y = syncedPrincipal.yaw;
-            if (aDist < 32) npc.model.update(dt, syncedPrincipal.state === 'chase' ? 4.8 : 2.1, {});
+            if (aDist < 45) npc.model.update(dt, syncedPrincipal.state === 'chase' ? 4.8 : 2.1, {});
             continue;
           }
           const res = npc.update(
@@ -1819,11 +1850,11 @@ export class Game {
           this.triggerDetention(caughtBy);
         }
 
-        // Friendly NPCs: visible across the yard/block, pause animations beyond 32u for smooth FPS
+        // Friendly NPCs: visible from afar (250u), pause animations & tags beyond 45u for smooth mobile FPS
         for (const f of this.friendlies) {
           const d = Math.hypot(f.pos.x - this.player.pos.x, f.pos.z - this.player.pos.z);
           f.model.root.visible = d < npcCull;
-          if (d < 32) f.update(dt, this.player.pos);
+          if (d < 45) f.update(dt, this.player.pos);
         }
         this.marketDuo.update(dt, this.player.pos);
         const concertActive = sharedClock.manifestPhase !== 'idle';

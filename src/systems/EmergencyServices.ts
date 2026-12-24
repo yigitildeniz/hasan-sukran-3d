@@ -377,9 +377,9 @@ export class EmergencyServices {
     const dFire = Math.hypot(playerPos.x - this.spots.firefighter.x, playerPos.z - this.spots.firefighter.z);
     const dCar = Math.hypot(playerPos.x - this.policeCarPos.x, playerPos.z - this.policeCarPos.z);
 
-    // Keep chase active whenever player has wanted stars; balanced cull distance (115u)
+    // Keep chase active whenever player has wanted stars; visible from afar (250u)
     const activeChase = wantedStars > 0 || this.chaseTimer > 0;
-    const cullDist = 115;
+    const cullDist = 250;
     this.root.visible = activeChase || Math.min(dPol, dFire, dCar) < cullDist;
     if (!this.root.visible) return { busted: false, escaped: false };
 

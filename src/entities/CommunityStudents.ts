@@ -20,6 +20,8 @@ export interface CommunityStudentDef {
   accent: string;
   pos: [number, number, number];
   yaw: number;
+  classPos?: [number, number, number];
+  classYaw?: number;
   hairStyle: CharacterHairStyle;
   hair: string;
   top: string;
@@ -31,7 +33,12 @@ export interface CommunityStudentDef {
 export interface CommunityStudentRuntime {
   def: CommunityStudentDef;
   pos: THREE.Vector3;
+  recessPos: THREE.Vector3;
+  recessYaw: number;
+  classPos: THREE.Vector3 | null;
+  classYaw: number;
   baseYaw: number;
+  inClass: boolean;
   look: CharacterLook;
   model: CharacterModel;
   tag: THREE.Sprite;
@@ -75,13 +82,16 @@ function makeStudentLook(def: CommunityStudentDef, idx: number): CharacterLook {
 export class CommunityStudents {
   readonly root = new THREE.Group();
   readonly list: CommunityStudentRuntime[] = [];
+  private isRecess = true;
 
   constructor(scene: THREE.Scene) {
     const defs = studentsData as CommunityStudentDef[];
     defs.forEach((def, idx) => {
       const look = makeStudentLook(def, idx);
       const model = new CharacterModel(look);
-      const pos = new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]);
+      const recessPos = new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]);
+      const classPos = def.classPos ? new THREE.Vector3(def.classPos[0], def.classPos[1], def.classPos[2]) : null;
+      const pos = recessPos.clone();
       model.root.position.copy(pos);
       model.root.rotation.y = def.yaw;
       model.root.traverse((o) => {
@@ -110,7 +120,12 @@ export class CommunityStudents {
       this.list.push({
         def,
         pos,
+        recessPos,
+        recessYaw: def.yaw,
+        classPos,
+        classYaw: def.classYaw ?? 0,
         baseYaw: def.yaw,
+        inClass: false,
         look,
         model,
         tag,
@@ -119,6 +134,33 @@ export class CommunityStudents {
     });
 
     scene.add(this.root);
+  }
+
+  /**
+   * Switches 7/F and 8/A students between their classrooms (lesson time) and
+   * the school yard / corridor (recess time), matching the school bell cycle.
+   */
+  setRecess(isRecess: boolean): void {
+    this.isRecess = isRecess;
+    for (const s of this.list) {
+      if (!s.classPos) continue;
+      if (isRecess) {
+        s.inClass = false;
+        s.pos.copy(s.recessPos);
+        s.baseYaw = s.recessYaw;
+      } else {
+        s.inClass = true;
+        s.pos.copy(s.classPos);
+        s.baseYaw = s.classYaw;
+      }
+      s.model.root.position.copy(s.pos);
+      s.model.root.rotation.y = s.baseYaw;
+      s.tag.position.set(0, s.inClass ? 1.84 : 2.02, 0);
+    }
+  }
+
+  get recessActive(): boolean {
+    return this.isRecess;
   }
 
   getById(id: string): CommunityStudentRuntime | undefined {
@@ -164,19 +206,17 @@ export class CommunityStudents {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Balanced culling: yard students stay visible across the whole yard (70u mobile / 95u desktop),
-    // while corridor students (y >= 0.3) are hidden when the player is outside the building.
-    const playerIndoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
-    const cullDist = CONFIG.graphics.isMobile ? 68 : 95;
-    const animDist = CONFIG.graphics.isMobile ? 24 : 32;
+    // Keep 3D bodies visible from far away (250u) on matching elevation, pause animations & hide tags past 45u for mobile FPS
+    const cullDist = 250;
+    const animDist = 45;
     for (const s of this.list) {
       if (s.claimedByPlayer) {
         s.model.root.visible = false;
         s.tag.visible = false;
         continue;
       }
-      const studentIndoors = s.pos.y >= 0.3 && s.pos.z < -15.8;
-      if (studentIndoors && !playerIndoors) {
+      // Upper-floor seated classroom students (y >= 3.5) only render when player is on that floor
+      if (s.pos.y >= 3.5 && Math.abs(playerPos.y - s.pos.y) > 2.2) {
         s.model.root.visible = false;
         s.tag.visible = false;
         continue;
@@ -190,7 +230,7 @@ export class CommunityStudents {
       }
 
       s.tag.visible = d < 5.6 && Math.abs(playerPos.y - s.pos.y) < 1.8;
-      if (d < 5.5 && Math.abs(playerPos.y - s.pos.y) < 1.8) {
+      if (!s.inClass && d < 5.5 && Math.abs(playerPos.y - s.pos.y) < 1.8) {
         const targetYaw = Math.atan2(-(playerPos.x - s.pos.x), -(playerPos.z - s.pos.z));
         const diff = THREE.MathUtils.euclideanModulo(targetYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
         s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 4.5));
@@ -198,7 +238,7 @@ export class CommunityStudents {
         const diff = THREE.MathUtils.euclideanModulo(s.baseYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
         s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 2.5));
       }
-      s.model.update(dt, 0, { wave: d < 4.8 && d > 1.6 });
+      s.model.update(dt, 0, s.inClass ? { sit: true } : { wave: d < 4.8 && d > 1.6 });
     }
   }
 }
