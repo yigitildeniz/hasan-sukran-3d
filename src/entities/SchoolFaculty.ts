@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../game/config';
 import { CharacterModel, type CharacterLook } from './Character';
 import { nameTagTexture } from '../world/textures';
 
@@ -381,6 +382,10 @@ export class SchoolFaculty {
     }
     this.root.visible = true;
 
+    const cullD2 = CONFIG.graphics.isMobile ? 55 * 55 : 95 * 95;
+    const detailD2 = CONFIG.graphics.isMobile ? 11 * 11 : 16 * 16;
+    const animD2 = CONFIG.graphics.isMobile ? 22 * 22 : 34 * 34;
+
     for (let i = 0; i < this.members.length; i++) {
       const m = this.members[i];
       // Strict floor & indoor culling: hide interior teachers while player is outdoors in the yard!
@@ -395,12 +400,12 @@ export class SchoolFaculty {
       const dz = playerPos.z - m.pos.z;
       const d2 = dx * dx + dz * dz;
 
-      // Visible up to 250u (62500), pause animations & hide tags past 45u (2025)
-      if (d2 > 62500) {
+      if (d2 > cullD2) {
         if (m.model.root.visible) m.model.root.visible = false;
         continue;
       }
       m.model.root.visible = true;
+      m.model.setDetailVisible(d2 < detailD2);
 
       // Lazy nameplate creation within 8.5m (72.25), visible within 3.6m (12.96) so labels never pile up!
       if (d2 < 72.25) {
@@ -410,8 +415,8 @@ export class SchoolFaculty {
         m.tag.visible = false;
       }
 
-      // Animate & gently face player only when within 45u (2025) for smooth mobile FPS
-      if (d2 < 2025) {
+      // Animate & gently face player only when nearby for smooth FPS
+      if (d2 < animD2) {
         if (!m.sit && d2 < 36) {
           const target = Math.atan2(-dx, -dz);
           const diff = THREE.MathUtils.euclideanModulo(target - m.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;

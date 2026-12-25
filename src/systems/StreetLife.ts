@@ -808,13 +808,15 @@ export class StreetLifeSystem {
       }
     }
 
-    // Keep street pedestrians visible from afar (250u), pause animations & hide tags past 45u
-    const pedCull = 250;
+    // Smart pedestrian culling + micro-detail LOD for rock-solid FPS
+    const pedCull = CONFIG.graphics.isMobile ? 55 : 95;
+    const pedDetail = CONFIG.graphics.isMobile ? 11 : 16;
     for (const p of this.pedestrians) {
       const distP = Math.hypot(p.pos.x - playerPos.x, p.pos.z - playerPos.z);
       p.model.root.visible = p.ragdollTimer > 0 || distP < pedCull;
       p.tag.visible = distP < 4.2 && p.ragdollTimer <= 0;
       if (!p.model.root.visible) continue;
+      p.model.setDetailVisible(distP < pedDetail);
 
       if (p.ragdollTimer > 0) {
         p.ragdollTimer -= dt;

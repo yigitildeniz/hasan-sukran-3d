@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../game/config';
 import { CharacterModel, LOOKS, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
 import { TEACHERS, type ScheduleSnapshot, type TeacherId } from '../systems/SchoolSchedule';
@@ -762,17 +763,21 @@ export class Classroom6G {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Keep outdoor yard/recess 6-G NPCs visible from afar (250u), hide indoor ground-floor ones when player is outdoors or upstairs
+    // Keep outdoor yard/recess 6-G NPCs visible cleanly; hide indoor ground-floor ones when player is outdoors or upstairs
     const playerIndoors = playerPos.y >= 0.3 && playerPos.y < 2.4 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
+    const cullDist = CONFIG.graphics.isMobile ? 55 : 95;
+    const animDist = CONFIG.graphics.isMobile ? 22 : 34;
+    const detailDist = CONFIG.graphics.isMobile ? 11 : 16;
     const schoolDist = Math.hypot(playerPos.x + 6, playerPos.z + 10);
-    this.root.visible = schoolDist < 260;
+    this.root.visible = schoolDist < (CONFIG.graphics.isMobile ? 95 : 140);
     if (!this.root.visible) return;
 
     // Update all 11 teachers (walking between Öğretmenler Odası and 6-G, sitting in lounge, teaching in 6-G)
     for (const t of this.teachers.values()) {
       const teacherIndoors = t.pos.y >= 0.3 && t.pos.z < -15.8;
       const td = Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z);
-      t.model.root.visible = !(teacherIndoors && !playerIndoors) && (td < 240 || t.mode === 'to_class' || t.mode === 'to_lounge');
+      t.model.root.visible = !(teacherIndoors && !playerIndoors) && (td < cullDist || t.mode === 'to_class' || t.mode === 'to_lounge');
+      if (t.model.root.visible) t.model.setDetailVisible(td < detailDist);
       t.tag.visible = td < 3.6 && Math.abs(playerPos.y - t.pos.y) < 1.8 && !(this.speechBubble.visible && td < 2.2);
 
       if (t.pathIdx < t.path.length) {
@@ -829,7 +834,12 @@ export class Classroom6G {
         continue;
       }
       const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
-      s.model.root.visible = sd < 250;
+      s.model.root.visible = sd < cullDist;
+      if (!s.model.root.visible) {
+        s.tag.visible = false;
+        continue;
+      }
+      s.model.setDetailVisible(sd < detailDist);
       const nearNoticeBoard = s.pos.x > 12.5 && s.pos.x < 17.8 && s.pos.z < -19.2 && s.pos.z > -21.2;
       s.tag.visible = sd < 2.6 && Math.abs(playerPos.y - s.pos.y) < 1.8 && !nearNoticeBoard && !(this.speechBubble.visible && sd < 1.8);
 
@@ -842,12 +852,12 @@ export class Classroom6G {
         s.model.root.position.copy(s.pos);
         const faceYaw = Math.atan2(-(this.concertStageTarget.x - s.pos.x), -(this.concertStageTarget.z - s.pos.z));
         s.model.root.rotation.y = faceYaw;
-        if (sd < 45) s.model.update(dt, 0, this.concertLive ? { dance: 0.78 } : { wave: true });
+        if (sd < animDist) s.model.update(dt, 0, this.concertLive ? { dance: 0.78 } : { wave: true });
       } else if (s.name === 'Nisa' && this.enesYardTarget && s.pathIdx >= s.path.length) {
         s.model.root.position.copy(s.pos);
         const faceYaw = Math.atan2(-(this.enesYardTarget.x - s.pos.x), -(this.enesYardTarget.z - s.pos.z));
         s.model.root.rotation.y = faceYaw;
-        if (sd < 45) s.model.update(dt, 0, { wave: true });
+        if (sd < animDist) s.model.update(dt, 0, { wave: true });
         this.nisaEnesBubbleTimer -= dt;
         if (this.nisaEnesBubbleTimer <= 0 && sd < 22) {
           const nisaFanLines = [

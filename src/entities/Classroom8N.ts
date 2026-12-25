@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../game/config';
 import { getClassScheduleInfo } from '../systems/SchoolSchedule';
 import { CharacterModel, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
@@ -382,8 +383,9 @@ export class Classroom8N {
 
   update(dt: number, playerPos: THREE.Vector3): void {
     const indoors = playerPos.y >= 0.3 && playerPos.y < 2.4 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
-    const cullDist = 250;
-    const animDist = 45;
+    const cullDist = CONFIG.graphics.isMobile ? 55 : 95;
+    const animDist = CONFIG.graphics.isMobile ? 22 : 34;
+    const detailDist = CONFIG.graphics.isMobile ? 11 : 16;
     this.root.visible = true;
 
     for (const s of this.students) {
@@ -392,7 +394,7 @@ export class Classroom8N {
         s.tag.visible = false;
         continue;
       }
-      // Hide indoor seated/corridor students when player is outdoors; keep yard students visible up to 250u!
+      // Hide indoor seated/corridor students when player is outdoors; keep yard students visible!
       const studentIndoors = s.pos.y >= 0.3 && s.pos.z < -15.8;
       if (studentIndoors && !indoors) {
         s.model.root.visible = false;
@@ -406,6 +408,7 @@ export class Classroom8N {
         s.tag.visible = false;
         continue;
       }
+      s.model.setDetailVisible(sd < detailDist);
 
       const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
       s.tag.visible = sd < 2.8 && sd <= animDist && sameFloor;

@@ -103,6 +103,8 @@ export class HUD {
 
   private toastTimer = 0;
   private photoTimer = 0;
+  private hudAccum = 0;
+  private lastBagSig = '';
   private minimapAccum = 0;
 
   constructor(
@@ -518,6 +520,11 @@ export class HUD {
       if (this.photoTimer <= 0) this.photoCardEl.classList.remove('visible');
     }
 
+    // Throttle DOM mutations to ~12 Hz to prevent 60fps Layout/Paint thrashing!
+    this.hudAccum += dt;
+    if (this.hudAccum < 0.08) return;
+    this.hudAccum = 0;
+
     this.zoneNameEl.textContent = state.zoneLabel;
     this.stealthEl.classList.toggle('active', state.hidden);
     this.staminaFillEl.style.width = `${Math.round(state.staminaRatio * 100)}%`;
@@ -577,13 +584,18 @@ export class HUD {
       this.schedTeacherEl.textContent = `${sc.teacher.name} (${sc.minutesLeft} dk)`;
     }
 
-    // Shop / pocket money / bag count / noodle kettle status
+    // Shop / pocket money / bag count / noodle kettle status (dirty-checked — zero per-frame innerHTML!)
     this.moneyTagEl.textContent = `₺${state.shop.money}`;
-    const boostTag = state.speedBoostLeft > 0 ? ` · ⚡${Math.ceil(state.speedBoostLeft)}s` : '';
-    this.bagTagEl.innerHTML = `🎒 Çanta: <b class="bag-count-val">${state.bagCount}</b>${boostTag}`;
-    for (const el of this.bagCountEls) {
-      el.textContent = String(state.bagCount);
-      el.classList.toggle('has-items', state.bagCount > 0);
+    const boostSec = state.speedBoostLeft > 0 ? Math.ceil(state.speedBoostLeft) : 0;
+    const bagSig = `${state.bagCount}:${boostSec}`;
+    if (bagSig !== this.lastBagSig) {
+      this.lastBagSig = bagSig;
+      const boostTag = boostSec > 0 ? ` · ⚡${boostSec}s` : '';
+      this.bagTagEl.textContent = `🎒 Çanta: ${state.bagCount}${boostTag}`;
+      for (const el of this.bagCountEls) {
+        el.textContent = String(state.bagCount);
+        el.classList.toggle('has-items', state.bagCount > 0);
+      }
     }
     this.memorialTributeEl.classList.toggle('visible', state.memorialTributeVisible);
     const mPhase = state.manifestPhase ?? 'idle';
@@ -658,9 +670,9 @@ export class HUD {
       this.promptFEl.classList.remove('visible');
     }
 
-    // Minimap (throttled to ~20 Hz for smooth FPS without needless 60 Hz 2D canvas redraws)
-    this.minimapAccum += dt;
-    if (this.minimapAccum >= 0.05) {
+    // Minimap (throttled to ~10 Hz for smooth FPS without needless 60 Hz 2D canvas redraws)
+    this.minimapAccum += 0.08;
+    if (this.minimapAccum >= 0.1) {
       this.minimapAccum = 0;
       this.minimap.render(
         state.playerPos,

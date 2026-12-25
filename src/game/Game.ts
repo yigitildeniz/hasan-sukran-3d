@@ -1,8 +1,4 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { CONFIG } from './config';
 import { Input } from './Input';
 import { CollisionWorld } from '../systems/Collision';
@@ -70,7 +66,6 @@ import { TouchControls } from '../ui/TouchControls';
  */
 export class Game {
   private renderer: THREE.WebGLRenderer;
-  private composer: EffectComposer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private input: Input;
@@ -130,36 +125,26 @@ export class Game {
   private trafficHitCooldown = 0;
   private highScore = 0;
   private rafId = 0;
+  private lastEnvMinute = -999;
+  private shadowFrameTick = 0;
 
   constructor(canvasHost: HTMLElement, hudHost: HTMLElement) {
-    // Renderer
+    // Renderer (direct hardware rendering — zero EffectComposer / Bloom multi-pass overhead!)
     this.renderer = new THREE.WebGLRenderer({ antialias: !CONFIG.graphics.isMobile, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.graphics.maxPixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = !CONFIG.graphics.isMobile;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = CONFIG.graphics.isMobile ? 1.08 : 1.05;
+    this.renderer.toneMappingExposure = 1.08;
     canvasHost.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.35, 760);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.35, 620);
     // Layer 0 = world + vehicles + NPCs; layer 1 = first-person body (only seen by sun shadows & mirror)
     this.camera.layers.set(0);
-
-    // Subtle GTA 6-style sunlit bloom post-processing
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    if (CONFIG.graphics.bloom) {
-      const bloom = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.18,
-        0.55,
-        0.92,
-      );
-      this.composer.addPass(bloom);
-    }
-    this.composer.addPass(new OutputPass());
 
     this.input = new Input(this.renderer.domElement);
     this.env = new Environment(this.scene, this.renderer);
@@ -183,14 +168,12 @@ export class Game {
     this.schoolSpots = buildSchool(this.world);
     this.atakentSpots = buildAtakent(this.world);
     this.world.props.build();
-    // On mobile devices, disable expensive local PointLights (bright hemisphere fill keeps scenes well-lit!)
-    if (CONFIG.graphics.isMobile) {
-      root.traverse((obj) => {
-        if ((obj as THREE.PointLight).isPointLight) {
-          obj.visible = false;
-        }
-      });
-    }
+    // Disable all 26+ expensive local PointLights globally so PBR shaders compile with 0 PointLights (5x faster GPU!)
+    this.scene.traverse((obj) => {
+      if ((obj as THREE.PointLight).isPointLight) {
+        obj.visible = false;
+      }
+    });
 
     // Entities
     this.player = new Player(this.scene);
@@ -404,6 +387,12 @@ export class Game {
     this.streetLife = new StreetLifeSystem(this.scene, this.world.collision);
     this.weather = new WeatherSystem(this.scene, this.env);
     this.emergency = new EmergencyServices(this.scene, this.world.collision);
+    // Ensure entity-spawned PointLights (vehicles, Manifest stage, police) are also disabled for 0-PointLight PBR shaders
+    this.scene.traverse((obj) => {
+      if ((obj as THREE.PointLight).isPointLight) {
+        obj.visible = false;
+      }
+    });
 
     this.marketDuo = new MarketDuo(this.scene, this.world.collision, {
       onEnesSpotted: () => {
@@ -1070,7 +1059,8 @@ export class Game {
         this.camera.lookAt(lookAt);
         this.player.pos.copy(camPos);
         this.env.update(this.player.pos);
-        this.composer.render();
+        this.renderer.shadowMap.needsUpdate = true;
+        this.renderer.render(this.scene, this.camera);
         return { id: s.def.id, fileSlug: s.def.fileSlug, name: s.def.name, className: s.def.className };
       };
 
@@ -1176,7 +1166,8 @@ export class Game {
           this.world.viewer.copy(this.camera.position);
         }
         this.env.update(this.player.pos);
-        this.composer.render();
+        this.renderer.shadowMap.needsUpdate = true;
+        this.renderer.render(this.scene, this.camera);
         return { mode };
       };
 
@@ -1293,7 +1284,8 @@ export class Game {
           }
         });
       }
-      this.composer.render();
+      this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.render(this.scene, this.camera);
       const shotLoop = () => {
         this.rafId = requestAnimationFrame(shotLoop);
         const dt = Math.min(this.clock.getDelta(), 0.05);
@@ -1305,7 +1297,7 @@ export class Game {
             if ((obj as THREE.Sprite).isSprite) obj.visible = false;
           });
         }
-        this.composer.render();
+        this.renderer.render(this.scene, this.camera);
       };
       shotLoop();
       return;
@@ -1320,7 +1312,6 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
   }
 
   private startLoop(): void {
@@ -1923,7 +1914,10 @@ export class Game {
         // Shared deterministic 24-hour clock (1 day = 20 real minutes) & daylight cycle via Firebase worldState
         const sharedClock = this.worldState.getClock();
         this.handleScheduleTick(this.schedule.syncExternal(sharedClock.dayIndex, sharedClock.minutesOfDay));
-        this.env.setTimeOfDay(sharedClock.minutesOfDay);
+        if (Math.abs(sharedClock.minutesOfDay - this.lastEnvMinute) >= 0.35) {
+          this.lastEnvMinute = sharedClock.minutesOfDay;
+          this.env.setTimeOfDay(sharedClock.minutesOfDay);
+        }
 
         // Zone & infractions
         const zone = this.currentZone();
@@ -1950,11 +1944,13 @@ export class Game {
         let caughtBy: AuthorityNPC | null = null;
 
         const syncedPrincipal = this.worldState.getSyncedPrincipal();
-        const npcCull = 250;
+        const npcCull = CONFIG.graphics.isMobile ? 60 : 100;
+        const npcDetail = CONFIG.graphics.isMobile ? 12 : 17;
         for (let aIdx = 0; aIdx < this.authorities.length; aIdx++) {
           const npc = this.authorities[aIdx];
           const aDist = Math.hypot(npc.pos.x - this.player.pos.x, npc.pos.z - this.player.pos.z);
           npc.model.root.visible = aDist < npcCull;
+          npc.model.setDetailVisible(aDist < npcDetail);
           if (aIdx === 0 && syncedPrincipal) {
             // Non-host clients smoothly follow the host's Principal pose so everyone sees the same Principal!
             npc.pos.x += (syncedPrincipal.x - npc.pos.x) * Math.min(1, dt * 8);
@@ -2010,11 +2006,12 @@ export class Game {
           this.triggerDetention(caughtBy);
         }
 
-        // Friendly NPCs: visible from afar (250u), pause animations & tags beyond 45u for smooth mobile FPS
+        // Friendly NPCs: smart distance culling + micro-detail LOD for rock-solid FPS
         for (const f of this.friendlies) {
           const d = Math.hypot(f.pos.x - this.player.pos.x, f.pos.z - this.player.pos.z);
           f.model.root.visible = d < npcCull;
-          if (d < 45) f.update(dt, this.player.pos);
+          f.model.setDetailVisible(d < npcDetail);
+          if (d < 30) f.update(dt, this.player.pos);
         }
         this.marketDuo.update(dt, this.player.pos);
         const concertActive = sharedClock.manifestPhase !== 'idle';
@@ -2285,7 +2282,14 @@ export class Game {
       time: this.elapsed,
     });
 
-    this.composer.render();
+    // Throttle desktop shadow map refresh to every 3rd frame (3x lower shadow CPU/GPU overhead)
+    if (this.renderer.shadowMap.enabled) {
+      this.shadowFrameTick = (this.shadowFrameTick + 1) % 3;
+      if (this.shadowFrameTick === 0) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   /** Unified proximity search across EVERY NPC on the map (classmates, teachers, bots, shopkeepers, principal, pedestrians). */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { CONFIG } from '../game/config';
 import { buildModular52Classrooms, type ClassroomRegistry } from './ClassroomTemplate';
 import { materials } from './materials';
 import { createDynamicBlackboard, flagTexture, signTexture, worldUVBox, yardTexture, type DynamicBlackboard } from './textures';
@@ -274,21 +275,31 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     }
   }
 
-  // Mirror in the corridor (you can see your streetwear outfit here)
-  const mirror = new Reflector(new THREE.PlaneGeometry(2.6, 1.9), {
-    textureWidth: 512, textureHeight: 380, color: 0xb8c4c8, clipBias: 0.003,
-  });
-  mirror.position.set(4, 1.85, A.z1 - W - 0.02);
-  mirror.rotation.y = Math.PI;
-  const camLayers = (mirror as unknown as { camera?: THREE.Camera }).camera;
-  camLayers?.layers.enableAll();
-  ctx.root.add(mirror);
+  // Mirror in the corridor (lightweight metallic mirror on mobile; tight 6.5m Reflector on desktop)
+  if (!CONFIG.graphics.isMobile) {
+    const mirror = new Reflector(new THREE.PlaneGeometry(2.6, 1.9), {
+      textureWidth: 384, textureHeight: 280, color: 0xb8c4c8, clipBias: 0.003,
+    });
+    mirror.position.set(4, 1.85, A.z1 - W - 0.02);
+    mirror.rotation.y = Math.PI;
+    const camLayers = (mirror as unknown as { camera?: THREE.Camera }).camera;
+    camLayers?.layers.enableAll();
+    ctx.root.add(mirror);
+    const mirrorPos = mirror.position.clone();
+    ctx.updaters.push(() => {
+      const v = ctx.viewer;
+      mirror.visible = v.y < 2.4 && v.distanceTo(mirrorPos) < 6.5 && v.z < A.z1 && v.z > A.z0;
+    });
+  } else {
+    const mirrorGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 1.9),
+      new THREE.MeshStandardMaterial({ color: '#c8d6dc', roughness: 0.12, metalness: 0.92 }),
+    );
+    mirrorGlass.position.set(4, 1.85, A.z1 - W - 0.02);
+    mirrorGlass.rotation.y = Math.PI;
+    ctx.root.add(mirrorGlass);
+  }
   boxMM(ctx, 2.6, 5.4, 0.85, 2.85, A.z1 - W - 0.03, A.z1 - W, M.metalDark, { collide: false, cast: false });
-  const mirrorPos = mirror.position.clone();
-  ctx.updaters.push(() => {
-    const v = ctx.viewer;
-    mirror.visible = v.distanceTo(mirrorPos) < 16 && v.z < A.z1 && v.z > A.z0;
-  });
 
   // ---------------------------------------------------------------- 6-G classroom (3 cols x 5 rows, double chairs)
   const g6 = rooms[3];

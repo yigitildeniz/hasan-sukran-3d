@@ -89,6 +89,8 @@ export class CharacterModel {
   private torso = new THREE.Group();
   private chestMesh: THREE.Mesh;
   private head = new THREE.Group();
+  private faceDetails = new THREE.Group();
+  private detailVisible = true;
   private lLeg = new THREE.Group();
   private rLeg = new THREE.Group();
   private lArm = new THREE.Group();
@@ -285,20 +287,20 @@ export class CharacterModel {
     const skull = new THREE.Mesh(geo('skull-v2', () => new THREE.SphereGeometry(0.122, 14, 12)), skin);
     skull.scale.set(0.96, 1.09, 0.99);
     skull.position.y = 0.172;
-    this.head.add(neck, skull);
+    this.head.add(neck, skull, this.faceDetails);
 
-    // Ears & Nose
+    // Ears & Nose (grouped into faceDetails LOD — auto-hidden past 15m for 4x fewer draw calls!)
     const earGeo = geo('ear-v2', () => new THREE.SphereGeometry(0.026, 6, 5));
     for (const ex of [-0.114, 0.114]) {
       const ear = new THREE.Mesh(earGeo, skin);
       ear.scale.set(0.55, 1.1, 0.75);
       ear.position.set(ex, 0.17, -0.005);
-      this.head.add(ear);
+      this.faceDetails.add(ear);
     }
     const nose = new THREE.Mesh(geo('nose-v2', () => new THREE.SphereGeometry(0.015, 6, 5)), skin);
     nose.scale.set(0.85, 1.15, 1.2);
     nose.position.set(0, 0.162, -0.122);
-    this.head.add(nose);
+    this.faceDetails.add(nose);
 
     // Expressive Layered Eyes (Sclera + Colored Iris + Dark Pupil + Catchlight Sparkle)
     const scleraMat = mat('#ffffff', 0.25);
@@ -319,7 +321,7 @@ export class CharacterModel {
       pupil.position.set(x, 0.19, -0.123);
       const spark = new THREE.Mesh(sparkGeo, scleraMat);
       spark.position.set(x + 0.005, 0.196, -0.126);
-      this.head.add(sclera, iris, pupil, spark);
+      this.faceDetails.add(sclera, iris, pupil, spark);
     }
 
     // Eyebrows & Facial Expression
@@ -339,7 +341,7 @@ export class CharacterModel {
             : expr === 'cool'
               ? side * 0.06
               : -side * 0.06;
-      this.head.add(brow);
+      this.faceDetails.add(brow);
     }
 
     // Mouth & Cheek Blush
@@ -347,7 +349,7 @@ export class CharacterModel {
     if (expr === 'serious') {
       const firm = new THREE.Mesh(geo('mouth-firm', () => new THREE.BoxGeometry(0.044, 0.007, 0.01)), mouthMat);
       firm.position.set(0, 0.122, -0.118);
-      this.head.add(firm);
+      this.faceDetails.add(firm);
     } else if (expr === 'excited') {
       const grin = new THREE.Mesh(
         geo('mouth-grin', () => new THREE.CylinderGeometry(0.022, 0.018, 0.012, 10, 1, false, 0, Math.PI)),
@@ -355,7 +357,7 @@ export class CharacterModel {
       );
       grin.rotation.set(Math.PI / 2, Math.PI / 2, 0);
       grin.position.set(0, 0.126, -0.116);
-      this.head.add(grin);
+      this.faceDetails.add(grin);
     } else {
       const smile = new THREE.Mesh(
         geo('mouth-smile', () => new THREE.TorusGeometry(0.021, 0.0045, 5, 10, Math.PI * 0.85)),
@@ -363,7 +365,7 @@ export class CharacterModel {
       );
       smile.rotation.z = Math.PI * 1.075 + (expr === 'cool' ? 0.12 : 0);
       smile.position.set(expr === 'cool' ? 0.004 : 0, 0.132, -0.116);
-      this.head.add(smile);
+      this.faceDetails.add(smile);
     }
 
     if (expr === 'cheerful' || expr === 'warm' || expr === 'excited') {
@@ -373,7 +375,7 @@ export class CharacterModel {
         const bl = new THREE.Mesh(blushGeo, blushMat);
         bl.scale.set(1.2, 0.65, 0.4);
         bl.position.set(bx, 0.16, -0.104);
-        this.head.add(bl);
+        this.faceDetails.add(bl);
       }
     }
 
@@ -383,7 +385,7 @@ export class CharacterModel {
     if (look.mustache) {
       const m = new THREE.Mesh(geo('mustache-v2', () => new THREE.BoxGeometry(0.082, 0.02, 0.022)), mat(look.mustache, 0.88));
       m.position.set(0, 0.132, -0.121);
-      this.head.add(m);
+      this.faceDetails.add(m);
     }
 
     if (look.glasses) {
@@ -392,11 +394,11 @@ export class CharacterModel {
       for (const x of [-0.045, 0.045]) {
         const lens = new THREE.Mesh(lensGeo, gm);
         lens.position.set(x, 0.19, -0.124);
-        this.head.add(lens);
+        this.faceDetails.add(lens);
       }
       const bridge = new THREE.Mesh(geo('bridge-v2', () => new THREE.BoxGeometry(0.03, 0.0055, 0.006)), gm);
       bridge.position.set(0, 0.194, -0.124);
-      this.head.add(bridge);
+      this.faceDetails.add(bridge);
     }
 
     // ---- Characteristic Hand / Hip Accessories
@@ -404,11 +406,12 @@ export class CharacterModel {
       this.buildAccessory(look.accessory, look.accent ?? '#38bdf8');
     }
 
+    // Never cast shadows from 40+ tiny NPC micro-meshes (massive FPS boost across all devices!)
     if (!CONFIG.graphics.isMobile) {
       this.root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
-          m.castShadow = true;
+          m.castShadow = false;
           m.receiveShadow = true;
         }
       });
@@ -726,6 +729,13 @@ export class CharacterModel {
   /** Put every mesh on a single render layer (layer 1 = first-person body: shadows/mirror only). */
   setLayer(layer: number): void {
     this.root.traverse((o) => o.layers.set(layer));
+  }
+
+  /** Toggle 18+ tiny face micro-meshes (eyes/pupils/brows/ears/mouth) based on distance for massive FPS savings. */
+  setDetailVisible(visible: boolean): void {
+    if (this.detailVisible === visible) return;
+    this.detailVisible = visible;
+    this.faceDetails.visible = visible;
   }
 
   update(

@@ -63,7 +63,7 @@ export class Environment {
     this.stars = new THREE.Points(starGeo, starMat);
     scene.add(this.stars);
 
-    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7a62, CONFIG.graphics.isMobile ? 1.15 : 0.85);
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x8a7a62, 1.15);
     scene.add(this.hemi);
 
     this.sun = new THREE.DirectionalLight(0xfff1dc, 3.1);
@@ -153,9 +153,7 @@ export class Environment {
     );
     this.hemi.color.copy(this.hemiSky);
     this.hemi.groundColor.copy(this.hemiGround);
-    this.hemi.intensity = CONFIG.graphics.isMobile
-      ? THREE.MathUtils.lerp(0.74, 1.18, dayFactor)
-      : THREE.MathUtils.lerp(0.42, 0.88, dayFactor);
+    this.hemi.intensity = THREE.MathUtils.lerp(0.74, 1.18, dayFactor);
 
     // Fog color
     if (this.scene.fog instanceof THREE.Fog) {

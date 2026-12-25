@@ -42,10 +42,10 @@ export const CONFIG = {
   },
   graphics: {
     isMobile: IS_MOBILE,
-    shadowMapSize: IS_MOBILE ? 512 : 2048,
-    shadowExtent: 70,
-    maxPixelRatio: 1.0,
-    bloom: !IS_MOBILE,
+    shadowMapSize: IS_MOBILE ? 512 : 1024,
+    shadowExtent: 46,
+    maxPixelRatio: IS_MOBILE ? 1.0 : 1.25,
+    bloom: false,
   },
 } as const;
 

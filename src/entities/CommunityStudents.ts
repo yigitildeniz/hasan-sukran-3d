@@ -394,9 +394,10 @@ export class CommunityStudents {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Keep 3D bodies visible from far away (250u); pause animations & hide nameplates strictly beyond 45u!
-    const cullDist = 250;
-    const animDist = 45;
+    // Smart LOD & distance culling: hide 18+ face micro-meshes past 11-16m, pause anims past 22-32m!
+    const cullDist = CONFIG.graphics.isMobile ? 55 : 95;
+    const animDist = CONFIG.graphics.isMobile ? 22 : 34;
+    const detailDist = CONFIG.graphics.isMobile ? 11 : 16;
     for (const s of this.list) {
       if (s.claimedByPlayer) {
         s.model.root.visible = false;
@@ -416,6 +417,7 @@ export class CommunityStudents {
         s.tag.visible = false;
         continue;
       }
+      s.model.setDetailVisible(d < detailDist);
 
       const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
       const tagDist = s.inClass ? 2.65 : 4.8;
