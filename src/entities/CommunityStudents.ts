@@ -3,7 +3,7 @@ import studentsData from '../data/students.json';
 import { CONFIG } from '../game/config';
 import { getClassScheduleInfo } from '../systems/SchoolSchedule';
 import type { ClassroomRegistry } from '../world/ClassroomTemplate';
-import { nameTagTexture } from '../world/textures';
+import { nameTagTexture, roundRect } from '../world/textures';
 import {
   CharacterModel,
   type CharacterAccessory,
@@ -107,9 +107,22 @@ function makeWanderLoop(def: CommunityStudentDef, idx: number, home: THREE.Vecto
   const pts: THREE.Vector3[] = [home.clone()];
   const seed = idx * 1.6180339;
 
-  // Mezun Yiğit Efe Mor stays proudly right beside Atatürk Köşesi with gentle movement
-  if (def.id === 'mezun_yigit_efe_mor') {
-    pts.push(new THREE.Vector3(-22.4, 0, -9.1), new THREE.Vector3(-20.8, 0, -9.2));
+  // Mezunlar Bölümü (beside Atatürk Köşesi) — gentle hangout movement right next to the monument!
+  if (def.className === 'Mezun' || def.id === 'mezun_yigit_efe_mor') {
+    pts.push(
+      new THREE.Vector3(THREE.MathUtils.clamp(home.x - 0.7, -25.6, -18.5), 0, -9.1),
+      new THREE.Vector3(THREE.MathUtils.clamp(home.x + 0.7, -25.6, -18.5), 0, -8.5),
+    );
+    return pts;
+  }
+
+  // Yard-only hangout trio (Levent Küçükköy "Okul Abisi", Kadir Şeker, Furkan Aras Özdemir)
+  if (def.className === 'Bahçe') {
+    pts.push(
+      clampYardPoint(home.x - 1.8, home.z + 1.5),
+      clampYardPoint(home.x + 1.6, home.z + 1.2),
+      clampYardPoint(home.x + 0.4, home.z - 1.6),
+    );
     return pts;
   }
 
@@ -163,6 +176,13 @@ export class CommunityStudents {
   readonly root = new THREE.Group();
   readonly list: CommunityStudentRuntime[] = [];
   private isRecess = true;
+  private trioBubble: THREE.Sprite;
+  private trioBubbleTimer = 0;
+  private trioLineIdx = 0;
+  private trioSpeechCooldown = 3.0;
+  private hamzaRef: CommunityStudentRuntime | null = null;
+  private bugra7DRef: CommunityStudentRuntime | null = null;
+  private furkan7ARef: CommunityStudentRuntime | null = null;
 
   constructor(scene: THREE.Scene, classrooms?: ClassroomRegistry) {
     const defs = studentsData as CommunityStudentDef[];
@@ -171,12 +191,18 @@ export class CommunityStudents {
       const model = new CharacterModel(look);
       const recessPos = new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]);
 
-      // Map every enrolled student (except alumni / transferred 7c_zeynep) to their own door-signed classroom!
+      // Map every enrolled student (except alumni, yard-only trio & transferred 7c_zeynep) to their own door-signed classroom!
       let classPos: THREE.Vector3 | null = def.classPos
         ? new THREE.Vector3(def.classPos[0], def.classPos[1], def.classPos[2])
         : null;
       let classYaw = def.classYaw ?? 0;
-      if (!classPos && def.id !== '7c_zeynep' && def.id !== 'mezun_yigit_efe_mor' && classrooms) {
+      if (
+        !classPos &&
+        def.id !== '7c_zeynep' &&
+        def.className !== 'Mezun' &&
+        def.className !== 'Bahçe' &&
+        classrooms
+      ) {
         const room = classrooms.get(def.className);
         if (room) {
           const allocated = room.allocateSeat();
@@ -235,6 +261,18 @@ export class CommunityStudents {
         claimedByPlayer: false,
       });
     });
+
+    this.hamzaRef = this.list.find((s) => s.def.id === '7d_hamza_emir') ?? null;
+    this.bugra7DRef = this.list.find((s) => s.def.id === '7d_bugra') ?? null;
+    this.furkan7ARef = this.list.find((s) => s.def.id === '7a_furkan') ?? null;
+
+    this.trioBubble = new THREE.Sprite(
+      new THREE.SpriteMaterial({ transparent: true, depthTest: false }),
+    );
+    this.trioBubble.scale.set(3.2, 0.86, 1);
+    this.trioBubble.visible = false;
+    this.trioBubble.renderOrder = 22;
+    this.root.add(this.trioBubble);
 
     scene.add(this.root);
   }
@@ -434,6 +472,74 @@ export class CommunityStudents {
         continue;
       }
 
+      // Special dynamic trio: 7/D Buğra always walks side-by-side with 7/D Hamza Emir,
+      // while 7/A Furkan playfully tries to squeeze between them and break up their duo!
+      if (s === this.bugra7DRef && this.hamzaRef && !this.hamzaRef.inClass) {
+        const hy = this.hamzaRef.model.root.rotation.y;
+        const targetX = this.hamzaRef.pos.x + Math.cos(hy) * 1.05;
+        const targetZ = this.hamzaRef.pos.z - Math.sin(hy) * 1.05;
+        const dx = targetX - s.pos.x;
+        const dz = targetZ - s.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.18) {
+          const step = Math.min(dist, Math.max(s.walkSpeed * 1.15, 1.8) * dt);
+          s.pos.x += (dx / dist) * step;
+          s.pos.z += (dz / dist) * step;
+          s.pos.y = this.hamzaRef.pos.y;
+          s.model.root.position.copy(s.pos);
+          const walkYaw = Math.atan2(-dx, -dz);
+          const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+          s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 6.0));
+          if (d <= animDist) s.model.update(dt, 1.5, {});
+        } else if (d <= animDist) {
+          s.model.update(dt, 0, {});
+        }
+        continue;
+      }
+
+      if (s === this.furkan7ARef && this.hamzaRef && this.bugra7DRef && !this.hamzaRef.inClass && !this.bugra7DRef.inClass) {
+        const midX = (this.hamzaRef.pos.x + this.bugra7DRef.pos.x) * 0.5;
+        const midZ = (this.hamzaRef.pos.z + this.bugra7DRef.pos.z) * 0.5;
+        const dx = midX - s.pos.x;
+        const dz = midZ - s.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.95) {
+          const step = Math.min(dist - 0.85, 1.95 * dt);
+          s.pos.x += (dx / dist) * step;
+          s.pos.z += (dz / dist) * step;
+          s.pos.y = this.hamzaRef.pos.y;
+          s.model.root.position.copy(s.pos);
+          const walkYaw = Math.atan2(-dx, -dz);
+          const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+          s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 6.0));
+          if (d <= animDist) s.model.update(dt, 1.8, { wave: dist < 2.2 });
+        } else if (d <= animDist) {
+          s.model.update(dt, 0, { wave: true });
+        }
+
+        // Periodic playful banter bubbles when player is watching nearby
+        this.trioSpeechCooldown -= dt;
+        if (this.trioSpeechCooldown <= 0 && d < 14 && sameFloor) {
+          this.trioSpeechCooldown = 7.5;
+          const lines: Array<{ who: CommunityStudentRuntime; text: string; color: string }> = [
+            { who: this.furkan7ARef, text: 'Hamza Emir, Buğra’yı bırak gel maça gidelim!', color: '#f97316' },
+            { who: this.hamzaRef, text: 'Furkan rahat bırak bizi ya, 7/D ikilisiyiz biz!', color: '#38bdf8' },
+            { who: this.furkan7ARef, text: 'İkiniz hep yapışıksınız, bugün aranızı bozacağım 😄', color: '#f97316' },
+            { who: this.bugra7DRef, text: 'Boşuna uğraşma Furkan, kankamla ayrılmayız!', color: '#34d399' },
+          ];
+          const pick = lines[this.trioLineIdx % lines.length];
+          this.trioLineIdx += 1;
+          const mat = this.trioBubble.material as THREE.SpriteMaterial;
+          mat.map?.dispose();
+          mat.map = makeTrioBubbleTexture(`${pick.who.def.name} (${pick.who.def.className})`, pick.text, pick.color);
+          mat.needsUpdate = true;
+          this.trioBubble.position.set(pick.who.pos.x, pick.who.pos.y + 2.45, pick.who.pos.z);
+          this.trioBubble.visible = true;
+          this.trioBubbleTimer = 4.2;
+        }
+        continue;
+      }
+
       // Autonomous natural roaming across the schoolyard (or sports pitch during BED!) & corridors
       const activeWaypoints = s.mode === 'pe' ? s.peWaypoints : s.waypoints;
       const playerTalkingRange = d < 3.1 && sameFloor;
@@ -468,5 +574,35 @@ export class CommunityStudents {
         }
       }
     }
+    if (this.trioBubbleTimer > 0) {
+      this.trioBubbleTimer -= dt;
+      if (this.trioBubbleTimer <= 0) this.trioBubble.visible = false;
+    }
   }
+}
+
+function makeTrioBubbleTexture(speaker: string, text: string, accent: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 720;
+  c.height = 180;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = 'rgba(13, 18, 28, 0.94)';
+  roundRect(ctx, 8, 8, 704, 152, 22);
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.font = 'bold 28px Segoe UI, Arial, sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.fillText(speaker, 26, 20);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 26px Segoe UI, Arial, sans-serif';
+  ctx.fillText(text, 26, 66, 668);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

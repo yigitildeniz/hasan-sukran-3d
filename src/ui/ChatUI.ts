@@ -1,9 +1,11 @@
 import type { ChatMessageEvent } from '../systems/Multiplayer';
+import { getChatBanRemainingSec, moderateChatMessage } from '../systems/ChatModeration';
 
 export interface ChatUIOptions {
   initialName: string;
   onSend: (text: string) => void;
   onToggleOpen: (open: boolean) => void;
+  onBanned?: (banSec: number) => void;
 }
 
 /**
@@ -21,10 +23,12 @@ export class ChatUI {
   private feedEl: HTMLElement;
   private formEl: HTMLFormElement;
   private inputEl: HTMLInputElement;
+  private sendBtnEl: HTMLButtonElement;
   private nameBadgeEl: HTMLElement;
 
   open = false;
   private unreadCount = 0;
+  private banTickTimer = 0;
 
   constructor(container: HTMLElement, private opts: ChatUIOptions) {
     this.root = document.createElement('div');
@@ -60,6 +64,7 @@ export class ChatUI {
     this.feedEl = this.root.querySelector('.mp-feed')!;
     this.formEl = this.root.querySelector('.mp-form')!;
     this.inputEl = this.root.querySelector('.mp-input')!;
+    this.sendBtnEl = this.root.querySelector('.mp-send-btn')!;
     this.nameBadgeEl = this.root.querySelector('.mp-name-locked')!;
 
     this.toggleBtnEl.addEventListener('pointerdown', (e) => {
@@ -78,12 +83,30 @@ export class ChatUI {
       e.preventDefault();
       e.stopPropagation();
       const raw = this.inputEl.value.trim();
-      if (raw) {
-        this.opts.onSend(raw);
+      if (!raw) {
+        this.setOpen(false);
+        return;
       }
+      const mod = moderateChatMessage(raw);
+      if (!mod.allowed) {
+        this.inputEl.value = '';
+        this.addSystemWarning(
+          mod.newlyBanned
+            ? `🚫 Küfür tespit edildi! ${mod.banSec} saniye geçici sohbet banı aldın.`
+            : `⏳ Geçici sohbet banın sürüyor: ${mod.banSec} sn kaldı.`,
+        );
+        this.refreshBanUI();
+        this.opts.onBanned?.(mod.banSec);
+        return;
+      }
+      this.opts.onSend(raw);
       this.inputEl.value = '';
       this.setOpen(false);
     });
+
+    this.banTickTimer = window.setInterval(() => {
+      if (this.open) this.refreshBanUI();
+    }, 1000);
 
     this.inputEl.addEventListener('keydown', (e) => {
       e.stopPropagation();
@@ -129,6 +152,7 @@ export class ChatUI {
     if (open) {
       this.unreadCount = 0;
       this.unreadEl.hidden = true;
+      this.refreshBanUI();
       // Focus synchronously AND after pointerlockchange settles
       this.inputEl.focus();
       requestAnimationFrame(() => {
@@ -141,6 +165,34 @@ export class ChatUI {
       this.root.style.setProperty('--kb-offset', '0px');
       this.inputEl.blur();
     }
+  }
+
+  private refreshBanUI(): void {
+    const rem = getChatBanRemainingSec();
+    if (rem > 0) {
+      this.inputEl.disabled = true;
+      this.sendBtnEl.disabled = true;
+      this.inputEl.placeholder = `🚫 Sohbet banı: ${rem} sn kaldı...`;
+    } else {
+      this.inputEl.disabled = false;
+      this.sendBtnEl.disabled = false;
+      this.inputEl.placeholder = 'Mesaj yaz...';
+    }
+  }
+
+  private addSystemWarning(text: string): void {
+    const row = document.createElement('div');
+    row.className = 'mp-msg';
+    row.innerHTML = `<span class="mp-msg-name" style="color:#ff4757">Sistem:</span> <span class="mp-msg-text" style="color:#fecaca">${escapeHtml(text)}</span>`;
+    this.feedEl.appendChild(row);
+    while (this.feedEl.children.length > 18) {
+      this.feedEl.removeChild(this.feedEl.firstChild!);
+    }
+    this.feedEl.scrollTop = this.feedEl.scrollHeight;
+  }
+
+  dispose(): void {
+    if (this.banTickTimer) clearInterval(this.banTickTimer);
   }
 
   setOnlineCount(count: number): void {

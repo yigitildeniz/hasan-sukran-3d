@@ -85,11 +85,7 @@ export class ElevatorModal {
       `;
       btn.addEventListener('click', () => {
         this.setOpen(false);
-        this.fadeEl.classList.add('active');
-        setTimeout(() => {
-          this.cb.onSelectFloor(f.floor);
-          setTimeout(() => this.fadeEl.classList.remove('active'), 160);
-        }, 140);
+        this.cb.onSelectFloor(f.floor);
       });
       this.listEl.appendChild(btn);
     }

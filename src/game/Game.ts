@@ -722,15 +722,11 @@ export class Game {
     });
 
     this.elevatorModal = new ElevatorModal(hudHost, {
-      getCurrentFloor: () => this.player.currentFloor,
+      getCurrentFloor: () => this.schoolSpots.elevator.currentFloor,
       onSelectFloor: (floor) => {
-        const dest = this.schoolSpots.elevatorSpots[floor - 1];
-        if (!dest) return;
-        this.schoolSpots.classrooms.setVisibleFloor(floor);
-        this.schoolSpots.classrooms.syncSmartBoards(this.schedule.dayIndex, this.schedule.minutesOfDay, floor);
-        this.player.teleport(dest, 0, this.world.collision);
-        this.camera.position.set(this.player.pos.x, this.player.pos.y + CONFIG.player.eye, this.player.pos.z);
-        this.audio.elevatorDing();
+        const elev = this.schoolSpots.elevator;
+        elev.selectFloor(floor);
+        this.audio.interact();
         const floorDescriptions: Record<1 | 2 | 3 | 4 | 5, string> = {
           1: '1. Kat (Zemin • 6/G, 7/F, 8/A, 8/N, Kantin & İdare)',
           2: '2. Kat (5. Sınıflar • 5/A – 5/M)',
@@ -738,7 +734,7 @@ export class Game {
           4: '4. Kat (6/N ve 7. Sınıflar • 7/A – 7/M)',
           5: '5. Kat (7/N ve 8. Sınıflar • 8/B – 8/M)',
         };
-        this.hud.showToast(`🛗 ${floor}. Kata Geldin`, floorDescriptions[floor], 'green', 3.0);
+        this.hud.showToast(`🛗 Asansör Hareket Ediyor → ${floor}. Kat`, floorDescriptions[floor], 'green', 2.8);
       },
       onToggleOpen: (open) => {
         if (open) {
@@ -817,6 +813,10 @@ export class Game {
         if (this.multiplayer.sendChat(text)) {
           this.audio.interact();
         }
+      },
+      onBanned: (banSec) => {
+        this.audio.alert();
+        this.hud.showToast('🚫 Sohbet Banı', `Küfür nedeniyle ${banSec} saniye geçici sohbet banı aldın!`, 'red', 3.8);
       },
       onToggleOpen: (open) => {
         if (open) {
@@ -1012,6 +1012,7 @@ export class Game {
     win.startManifestConcertNow = () => this.worldState.triggerManifestConcert(3);
     win.stopManifestConcert = () => this.worldState.stopManifestConcert();
     win.startEnesEvent = (durationSec = 45) => this.worldState.triggerEnesEvent(durationSec);
+    win.callAmbulance = () => this.emergency.triggerAmbulanceVisit();
 
     // Frame-0 synchronous hydration from localStorage + async Firebase RTDB reconciliation (race-condition safe)
     this.applyLoadedSave(this.save.snapshot);
@@ -1735,9 +1736,47 @@ export class Game {
                   'gold',
                   4.2,
                 );
-              } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
+              } else if (
+                !this.player.vehicle &&
+                !this.schoolSpots.classrooms.radiator8I.fixed &&
+                this.player.currentFloor === 5 &&
+                Math.hypot(
+                  this.player.pos.x - this.schoolSpots.classrooms.radiator8I.pos.x,
+                  this.player.pos.z - this.schoolSpots.classrooms.radiator8I.pos.z,
+                ) <= 2.9
+              ) {
+                this.schoolSpots.classrooms.radiator8I.setFixed(true);
+                this.audio.missionComplete();
+                this.missions.score += 300;
+                this.shops.addMoney(75);
+                this.persistProgress();
+                this.hud.showToast(
+                  '🔧 8/I Petek Görevi Tamamlandı!',
+                  'Mehmet Efe Coşkun: "Kanka hayatımı kurtardın, müdür görmeden peteği tamir ettik!" (+300 Puan, +₺75)',
+                  'green',
+                  5.2,
+                );
+              } else if (!this.player.vehicle && this.emergency.isNearParamedic(this.player.pos)) {
+                this.audio.pickup();
+                this.player.stamina = CONFIG.player.staminaMax;
+                this.hud.showToast(
+                  '🚑 112 Paramedik Selin',
+                  '"112 Acil Sağlık kontrolü tamam! Enerjin %100 yenilendi, okulda dikkatli olun gençler!"',
+                  'green',
+                  4.5,
+                );
+              } else if (!this.player.vehicle && this.schoolSpots.elevator.isInsideCabin(this.player.pos)) {
                 this.audio.interact();
                 this.elevatorModal.setOpen(true);
+              } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
+                this.audio.interact();
+                this.schoolSpots.elevator.callToFloor(this.player.currentFloor);
+                this.hud.showToast(
+                  '🛗 Asansör Çağrıldı',
+                  'Kapı açılınca kabinin içine girip [E] ile 1–5. kat tuşlarına basabilirsin!',
+                  'green',
+                  3.2,
+                );
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
@@ -1866,6 +1905,28 @@ export class Game {
           this.camera,
           this.thirdPersonVehicle,
         );
+
+        // Update real walk-in 3D elevator cabin, sliding doors & smooth vertical player ride AFTER player gravity!
+        const prevElevState = this.schoolSpots.elevator.state;
+        this.schoolSpots.elevator.update(dt, this.player.pos, !!this.player.vehicle, (passFloor) => {
+          this.player.currentFloor = passFloor;
+          this.schoolSpots.classrooms.setVisibleFloor(passFloor);
+          this.schoolSpots.classrooms.syncSmartBoards(this.schedule.dayIndex, this.schedule.minutesOfDay, passFloor);
+        });
+        if (!this.player.vehicle && this.schoolSpots.elevator.isInsideCabin(this.player.pos)) {
+          this.player.vel.y = 0;
+          this.player.grounded = true;
+          this.player.groundY = this.schoolSpots.elevator.cabinY;
+          this.camera.position.y = this.player.pos.y + (this.player.crouching ? CONFIG.player.crouchEye : CONFIG.player.eye);
+        }
+        if (prevElevState === 'moving' && this.schoolSpots.elevator.state === 'opening') {
+          const arrF = this.schoolSpots.elevator.currentFloor;
+          this.player.currentFloor = arrF;
+          this.schoolSpots.classrooms.setVisibleFloor(arrF);
+          this.schoolSpots.classrooms.syncSmartBoards(this.schedule.dayIndex, this.schedule.minutesOfDay, arrF);
+          this.audio.elevatorDing();
+          this.hud.showToast(`🛗 ${arrF}. Kata Gelindi`, 'Kapılar açılıyor, koridora çıkabilirsin!', 'green', 2.4);
+        }
         if (stepSound) {
           this.audio.footstep(this.player.sprinting, surfaceAt(this.player.pos.x, this.player.pos.z).kind);
         }
@@ -2193,8 +2254,26 @@ export class Game {
           : `${this.multiplayer.getPlayerName()} — Kendi Sırana Otur`
         : null;
     const nearestChatNpc = !this.player.vehicle ? this.findNearestChatTarget(this.player.pos, 3.6) : null;
-    const elevatorPrompt = !this.player.vehicle && this.isNearElevator(this.player.pos)
-      ? `🛗 Okul Asansörü (${this.player.currentFloor}. Kat • Kat Seç)`
+    const radiatorPrompt =
+      !this.player.vehicle &&
+      !this.schoolSpots.classrooms.radiator8I.fixed &&
+      this.player.currentFloor === 5 &&
+      Math.hypot(
+        this.player.pos.x - this.schoolSpots.classrooms.radiator8I.pos.x,
+        this.player.pos.z - this.schoolSpots.classrooms.radiator8I.pos.z,
+      ) <= 2.9
+        ? '🔧 8/I Patlak Peteği Tamir Et (Mehmet Efe Görevi)'
+        : null;
+    const paramedicPrompt =
+      !this.player.vehicle && this.emergency.isNearParamedic(this.player.pos)
+        ? '🚑 112 Paramedik Selin ile Konuş (+Enerji)'
+        : null;
+    const elevatorPrompt = !this.player.vehicle
+      ? this.schoolSpots.elevator.isInsideCabin(this.player.pos)
+        ? `🛗 Asansör Tuş Paneli (Kat ${this.schoolSpots.elevator.currentFloor} • Kat Seç)`
+        : this.isNearElevator(this.player.pos)
+          ? '🛗 Asansörü Çağır / Kapıyı Aç'
+          : null
       : null;
     const chessPrompt = !this.player.vehicle &&
       Math.hypot(this.player.pos.x - this.schoolSpots.chessTable.x, this.player.pos.z - this.schoolSpots.chessTable.z) <= 2.6
@@ -2206,6 +2285,8 @@ export class Game {
     const emergPrompt = this.emergency.getPrompt(this.player.pos, !!this.player.vehicle);
     const shopState = this.shops.hudState();
     const interactPrompt =
+      radiatorPrompt ??
+      paramedicPrompt ??
       memorialFlowerPrompt ??
       pickupPrompt ??
       missionPrompt ??
@@ -2541,9 +2622,7 @@ export class Game {
   }
 
   private isNearElevator(p: THREE.Vector3): boolean {
-    return this.schoolSpots.elevatorSpots.some(
-      (s) => Math.hypot(p.x - s.x, p.z - s.z) <= 2.4 && Math.abs(p.y - s.y) < 1.3,
-    );
+    return this.schoolSpots.elevator.isNearCallButton(p);
   }
 
   dispose(): void {

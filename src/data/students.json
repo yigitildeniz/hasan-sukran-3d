@@ -1208,11 +1208,11 @@
     "fileSlug": "Mezun-yigit-efe-mor",
     "name": "Yiğit Efe Mor",
     "className": "Mezun",
-    "roleTag": "Mezun • Atatürk Köşesi",
+    "roleTag": "Mezun • Mezunlar Bölümü",
     "gender": "M",
     "accent": "#eab308",
     "pos": [
-      -21.6,
+      -21.8,
       0,
       -9.2
     ],
@@ -1225,10 +1225,10 @@
     "specialNote": "Hasan Şükran Saruhan Ortaokulu mezunu; Atatürk Köşesi'nin yanında okulu ziyarete gelmiş."
   },
   {
-    "id": "7g_tugba",
-    "fileSlug": "7G-tugba",
+    "id": "7n_tugba",
+    "fileSlug": "7N-tugba",
     "name": "Tuğba",
-    "className": "7/G",
+    "className": "7/N",
     "gender": "F",
     "accent": "#ec4899",
     "pos": [
@@ -1242,25 +1242,6 @@
     "top": "#db2777",
     "topStyle": "sweater",
     "accessory": "book"
-  },
-  {
-    "id": "7d_kerem",
-    "fileSlug": "7D-kerem",
-    "name": "Kerem",
-    "className": "7/D",
-    "gender": "M",
-    "accent": "#14b8a6",
-    "pos": [
-      -14.2,
-      0,
-      17.8
-    ],
-    "yaw": 3,
-    "hairStyle": "parted",
-    "hair": "#1e1916",
-    "top": "#0f766e",
-    "topStyle": "hoodie",
-    "accessory": "basketball"
   },
   {
     "id": "8g_hira",
@@ -1801,5 +1782,1434 @@
       -1.96
     ],
     "classYaw": -1.5708
+  },
+  {
+    "id": "5_e_efe",
+    "fileSlug": "5E-efe",
+    "name": "Efe",
+    "className": "5/E",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -31.5,
+      0,
+      -4.5
+    ],
+    "yaw": -3.14,
+    "hairStyle": "parted",
+    "hair": "#1e1815",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "accessory": "book"
+  },
+  {
+    "id": "6_c_duhan",
+    "fileSlug": "6C-duhan",
+    "name": "Duhan",
+    "className": "6/C",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -25.7,
+      0,
+      -4.5
+    ],
+    "yaw": -1.77,
+    "hairStyle": "curly",
+    "hair": "#2b1e16",
+    "top": "#0f766e",
+    "topStyle": "hoodie",
+    "accessory": "phone"
+  },
+  {
+    "id": "6_d_berat",
+    "fileSlug": "6D-berat",
+    "name": "Berat",
+    "className": "6/D",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -19.9,
+      0,
+      -4.5
+    ],
+    "yaw": -0.4,
+    "hairStyle": "short",
+    "hair": "#3c2619",
+    "top": "#ea580c",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "6_n_ege_pak",
+    "fileSlug": "6N-ege-pak",
+    "name": "Ege Pak",
+    "className": "6/N",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -14.1,
+      0,
+      -4.5
+    ],
+    "yaw": 0.97,
+    "hairStyle": "cap",
+    "hair": "#4a3121",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "accessory": "coffee"
+  },
+  {
+    "id": "7_a_halil_cinar",
+    "fileSlug": "7A-halil-cinar",
+    "name": "Halil Çınar",
+    "className": "7/A",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -8.3,
+      0,
+      -4.5
+    ],
+    "yaw": 2.34,
+    "hairStyle": "parted",
+    "hair": "#1a1715",
+    "top": "#16a34a",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "7_a_furkan",
+    "fileSlug": "7A-furkan",
+    "name": "Furkan",
+    "className": "7/A",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -2.5,
+      0,
+      -4.5
+    ],
+    "yaw": -2.57,
+    "hairStyle": "curly",
+    "hair": "#5a3922",
+    "top": "#dc2626",
+    "topStyle": "hoodie",
+    "accessory": "book",
+    "specialNote": "7/D sınıfından Hamza Emir ve Buğra sürekli yan yana gezer; sen şakacı şekilde onların arasını bozmaya, onları ayırıp kendi yanına çekmeye çalışırsın!"
+  },
+  {
+    "id": "7_b_kubra",
+    "fileSlug": "7B-kubra",
+    "name": "Kübra",
+    "className": "7/B",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      3.3,
+      0,
+      -4.5
+    ],
+    "yaw": -1.2,
+    "hairStyle": "bun",
+    "hair": "#1e1815",
+    "top": "#f59e0b",
+    "topStyle": "sweater",
+    "accessory": "phone"
+  },
+  {
+    "id": "7_b_asli",
+    "fileSlug": "7B-asli",
+    "name": "Aslı",
+    "className": "7/B",
+    "gender": "F",
+    "accent": "#a78bfa",
+    "pos": [
+      9.1,
+      0,
+      -4.5
+    ],
+    "yaw": 0.17,
+    "hairStyle": "long",
+    "hair": "#2b1e16",
+    "top": "#e11d48",
+    "topStyle": "jacket",
+    "accessory": "basketball"
+  },
+  {
+    "id": "7_c_yaren",
+    "fileSlug": "7C-yaren",
+    "name": "Yaren",
+    "className": "7/C",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -30.1,
+      0,
+      -0.1
+    ],
+    "yaw": 1.54,
+    "hairStyle": "wavy_long",
+    "hair": "#3c2619",
+    "top": "#22c55e",
+    "topStyle": "sweater",
+    "accessory": "coffee"
+  },
+  {
+    "id": "7_c_muhammed_yusuf",
+    "fileSlug": "7C-muhammed-yusuf",
+    "name": "Muhammed Yusuf",
+    "className": "7/C",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -24.3,
+      0,
+      -0.1
+    ],
+    "yaw": 2.91,
+    "hairStyle": "curly",
+    "hair": "#4a3121",
+    "top": "#2563eb",
+    "topStyle": "jacket"
+  },
+  {
+    "id": "7_d_oguzhan",
+    "fileSlug": "7D-oguzhan",
+    "name": "Oğuzhan",
+    "className": "7/D",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -18.5,
+      0,
+      -0.1
+    ],
+    "yaw": -2,
+    "hairStyle": "short",
+    "hair": "#1a1715",
+    "top": "#0f766e",
+    "topStyle": "hoodie",
+    "accessory": "book"
+  },
+  {
+    "id": "7_d_hamza_emir",
+    "fileSlug": "7D-hamza-emir",
+    "name": "Hamza Emir",
+    "className": "7/D",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -12.7,
+      0,
+      -0.1
+    ],
+    "yaw": -0.63,
+    "hairStyle": "cap",
+    "hair": "#5a3922",
+    "top": "#ea580c",
+    "topStyle": "hoodie",
+    "accessory": "phone",
+    "specialNote": "7/D sınıfından Buğra ile en yakın kankasınız ve teneffüslerde hep yan yana gezersiniz. 7/A sınıfından Furkan bazen aranızı bozmaya çalışır ama ayrılmazsınız!"
+  },
+  {
+    "id": "7_d_bugra",
+    "fileSlug": "7D-bugra",
+    "name": "Buğra",
+    "className": "7/D",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -6.9,
+      0,
+      -0.1
+    ],
+    "yaw": 0.74,
+    "hairStyle": "parted",
+    "hair": "#1e1815",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "accessory": "basketball",
+    "specialNote": "7/D sınıfından Hamza Emir ile en yakın kankasınız ve hep yan yana gezersiniz. 7/A sınıfından Furkan aranızı bozmaya çalışınca ona takılırsınız!"
+  },
+  {
+    "id": "7_d_ozmus",
+    "fileSlug": "7D-ozmus",
+    "name": "Özmüş",
+    "className": "7/D",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -1.1,
+      0,
+      -0.1
+    ],
+    "yaw": 2.11,
+    "hairStyle": "curly",
+    "hair": "#2b1e16",
+    "top": "#16a34a",
+    "topStyle": "hoodie",
+    "accessory": "coffee"
+  },
+  {
+    "id": "7_e_ahmet",
+    "fileSlug": "7E-ahmet",
+    "name": "Ahmet",
+    "className": "7/E",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      4.7,
+      0,
+      -0.1
+    ],
+    "yaw": -2.8,
+    "hairStyle": "short",
+    "hair": "#3c2619",
+    "top": "#dc2626",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "7_h_mert",
+    "fileSlug": "7H-mert",
+    "name": "Mert",
+    "className": "7/H",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      10.5,
+      0,
+      -0.1
+    ],
+    "yaw": -1.43,
+    "hairStyle": "cap",
+    "hair": "#4a3121",
+    "top": "#0284c7",
+    "topStyle": "jacket",
+    "accessory": "book"
+  },
+  {
+    "id": "7_k_elif",
+    "fileSlug": "7K-elif",
+    "name": "Elif",
+    "className": "7/K",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -31.5,
+      0,
+      4.3
+    ],
+    "yaw": -0.06,
+    "hairStyle": "wavy_long",
+    "hair": "#1a1715",
+    "top": "#e11d48",
+    "topStyle": "sweater",
+    "accessory": "phone"
+  },
+  {
+    "id": "7_k_yagiz",
+    "fileSlug": "7K-yagiz",
+    "name": "Yağız",
+    "className": "7/K",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -25.7,
+      0,
+      4.3
+    ],
+    "yaw": 1.31,
+    "hairStyle": "curly",
+    "hair": "#5a3922",
+    "top": "#b45309",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "7_l_esra",
+    "fileSlug": "7L-esra",
+    "name": "Esra",
+    "className": "7/L",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -19.9,
+      0,
+      4.3
+    ],
+    "yaw": 2.68,
+    "hairStyle": "bun",
+    "hair": "#1e1815",
+    "top": "#ec4899",
+    "topStyle": "sweater",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_a_emre",
+    "fileSlug": "8A-emre",
+    "name": "Emre",
+    "className": "8/A",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -14.1,
+      0,
+      4.3
+    ],
+    "yaw": -2.23,
+    "hairStyle": "cap",
+    "hair": "#2b1e16",
+    "top": "#0f766e",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "8_a_eren",
+    "fileSlug": "8A-eren",
+    "name": "Eren",
+    "className": "8/A",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -8.3,
+      0,
+      4.3
+    ],
+    "yaw": -0.86,
+    "hairStyle": "parted",
+    "hair": "#3c2619",
+    "top": "#ea580c",
+    "topStyle": "hoodie",
+    "accessory": "book"
+  },
+  {
+    "id": "8_a_uras",
+    "fileSlug": "8A-uras",
+    "name": "Uras",
+    "className": "8/A",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -2.5,
+      0,
+      4.3
+    ],
+    "yaw": 0.51,
+    "hairStyle": "curly",
+    "hair": "#4a3121",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_b_meryem",
+    "fileSlug": "8B-meryem",
+    "name": "Meryem",
+    "className": "8/B",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      3.3,
+      0,
+      4.3
+    ],
+    "yaw": 1.88,
+    "hairStyle": "bun",
+    "hair": "#1a1715",
+    "top": "#14b8a6",
+    "topStyle": "sweater",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_b_anil",
+    "fileSlug": "8B-anil",
+    "name": "Anıl",
+    "className": "8/B",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      9.1,
+      0,
+      4.3
+    ],
+    "yaw": -3.03,
+    "hairStyle": "cap",
+    "hair": "#5a3922",
+    "top": "#dc2626",
+    "topStyle": "hoodie",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_b_tugra",
+    "fileSlug": "8B-tugra",
+    "name": "Tuğra",
+    "className": "8/B",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -30.1,
+      0,
+      8.7
+    ],
+    "yaw": -1.66,
+    "hairStyle": "parted",
+    "hair": "#1e1815",
+    "top": "#0284c7",
+    "topStyle": "jacket"
+  },
+  {
+    "id": "8_b_eren",
+    "fileSlug": "8B-eren",
+    "name": "Eren",
+    "className": "8/B",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -24.3,
+      0,
+      8.7
+    ],
+    "yaw": -0.29,
+    "hairStyle": "curly",
+    "hair": "#2b1e16",
+    "top": "#334155",
+    "topStyle": "hoodie",
+    "accessory": "book"
+  },
+  {
+    "id": "8_c_ceyda",
+    "fileSlug": "8C-ceyda",
+    "name": "Ceyda",
+    "className": "8/C",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -18.5,
+      0,
+      8.7
+    ],
+    "yaw": 1.08,
+    "hairStyle": "bun",
+    "hair": "#3c2619",
+    "top": "#22c55e",
+    "topStyle": "sweater",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_c_ismail",
+    "fileSlug": "8C-ismail",
+    "name": "İsmail",
+    "className": "8/C",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -12.7,
+      0,
+      8.7
+    ],
+    "yaw": 2.45,
+    "hairStyle": "cap",
+    "hair": "#4a3121",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_c_elif",
+    "fileSlug": "8C-elif",
+    "name": "Elif",
+    "className": "8/C",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -6.9,
+      0,
+      8.7
+    ],
+    "yaw": -2.46,
+    "hairStyle": "wavy_long",
+    "hair": "#1a1715",
+    "top": "#a855f7",
+    "topStyle": "sweater",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_c_cihan",
+    "fileSlug": "8C-cihan",
+    "name": "Cihan",
+    "className": "8/C",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -1.1,
+      0,
+      8.7
+    ],
+    "yaw": -1.09,
+    "hairStyle": "curly",
+    "hair": "#5a3922",
+    "top": "#ea580c",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "8_c_elif_zeynep",
+    "fileSlug": "8C-elif-zeynep",
+    "name": "Elif Zeynep",
+    "className": "8/C",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      4.7,
+      0,
+      8.7
+    ],
+    "yaw": 0.28,
+    "hairStyle": "bun",
+    "hair": "#1e1815",
+    "top": "#f43f5e",
+    "topStyle": "sweater",
+    "accessory": "book"
+  },
+  {
+    "id": "8_d_asya",
+    "fileSlug": "8D-asya",
+    "name": "Asya",
+    "className": "8/D",
+    "gender": "F",
+    "accent": "#a78bfa",
+    "pos": [
+      10.5,
+      0,
+      8.7
+    ],
+    "yaw": 1.65,
+    "hairStyle": "long",
+    "hair": "#2b1e16",
+    "top": "#14b8a6",
+    "topStyle": "jacket",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_d_adin",
+    "fileSlug": "8D-adin",
+    "name": "Adin",
+    "className": "8/D",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -31.5,
+      0,
+      13.1
+    ],
+    "yaw": 3.02,
+    "hairStyle": "parted",
+    "hair": "#3c2619",
+    "top": "#dc2626",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_d_asli",
+    "fileSlug": "8D-asli",
+    "name": "Aslı",
+    "className": "8/D",
+    "gender": "F",
+    "accent": "#38bdf8",
+    "pos": [
+      -25.7,
+      0,
+      13.1
+    ],
+    "yaw": -1.89,
+    "hairStyle": "ponytail",
+    "hair": "#4a3121",
+    "top": "#f59e0b",
+    "topStyle": "jacket",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_d_ahmed",
+    "fileSlug": "8D-ahmed",
+    "name": "Ahmed",
+    "className": "8/D",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -19.9,
+      0,
+      13.1
+    ],
+    "yaw": -0.52,
+    "hairStyle": "short",
+    "hair": "#1a1715",
+    "top": "#334155",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "8_d_hilal_zeynep",
+    "fileSlug": "8D-hilal-zeynep",
+    "name": "Hilal Zeynep",
+    "className": "8/D",
+    "gender": "F",
+    "accent": "#a78bfa",
+    "pos": [
+      -14.1,
+      0,
+      13.1
+    ],
+    "yaw": 0.85,
+    "hairStyle": "long",
+    "hair": "#5a3922",
+    "top": "#22c55e",
+    "topStyle": "jacket",
+    "accessory": "book"
+  },
+  {
+    "id": "8_d_emir",
+    "fileSlug": "8D-emir",
+    "name": "Emir",
+    "className": "8/D",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -8.3,
+      0,
+      13.1
+    ],
+    "yaw": 2.22,
+    "hairStyle": "parted",
+    "hair": "#1e1815",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_e_ela",
+    "fileSlug": "8E-ela",
+    "name": "Ela",
+    "className": "8/E",
+    "gender": "F",
+    "accent": "#38bdf8",
+    "pos": [
+      -2.5,
+      0,
+      13.1
+    ],
+    "yaw": -2.69,
+    "hairStyle": "ponytail",
+    "hair": "#2b1e16",
+    "top": "#a855f7",
+    "topStyle": "jacket",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_f_ece",
+    "fileSlug": "8F-ece",
+    "name": "Ece",
+    "className": "8/F",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      3.3,
+      0,
+      13.1
+    ],
+    "yaw": -1.32,
+    "hairStyle": "bun",
+    "hair": "#3c2619",
+    "top": "#06b6d4",
+    "topStyle": "sweater",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_f_baris",
+    "fileSlug": "8F-baris",
+    "name": "Barış",
+    "className": "8/F",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      9.1,
+      0,
+      13.1
+    ],
+    "yaw": 0.05,
+    "hairStyle": "cap",
+    "hair": "#4a3121",
+    "top": "#4f46e5",
+    "topStyle": "jacket"
+  },
+  {
+    "id": "8_f_eda",
+    "fileSlug": "8F-eda",
+    "name": "Eda",
+    "className": "8/F",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -30.1,
+      0,
+      17.5
+    ],
+    "yaw": 1.42,
+    "hairStyle": "wavy_long",
+    "hair": "#1a1715",
+    "top": "#14b8a6",
+    "topStyle": "sweater",
+    "accessory": "book"
+  },
+  {
+    "id": "8_f_ayse",
+    "fileSlug": "8F-ayse",
+    "name": "Ayşe",
+    "className": "8/F",
+    "gender": "F",
+    "accent": "#38bdf8",
+    "pos": [
+      -24.3,
+      0,
+      17.5
+    ],
+    "yaw": 2.79,
+    "hairStyle": "ponytail",
+    "hair": "#5a3922",
+    "top": "#8b5cf6",
+    "topStyle": "jacket",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_g_basak",
+    "fileSlug": "8G-basak",
+    "name": "Başak",
+    "className": "8/G",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -18.5,
+      0,
+      17.5
+    ],
+    "yaw": -2.12,
+    "hairStyle": "bun",
+    "hair": "#1e1815",
+    "top": "#f59e0b",
+    "topStyle": "sweater",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_g_aras",
+    "fileSlug": "8G-aras",
+    "name": "Aras",
+    "className": "8/G",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -12.7,
+      0,
+      17.5
+    ],
+    "yaw": -0.75,
+    "hairStyle": "cap",
+    "hair": "#2b1e16",
+    "top": "#334155",
+    "topStyle": "hoodie",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_g_irmak",
+    "fileSlug": "8G-irmak",
+    "name": "Irmak",
+    "className": "8/G",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -6.9,
+      0,
+      17.5
+    ],
+    "yaw": 0.62,
+    "hairStyle": "wavy_long",
+    "hair": "#3c2619",
+    "top": "#22c55e",
+    "topStyle": "sweater"
+  },
+  {
+    "id": "8_h_yusuf",
+    "fileSlug": "8H-yusuf",
+    "name": "Yusuf",
+    "className": "8/H",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -1.1,
+      0,
+      17.5
+    ],
+    "yaw": 1.99,
+    "hairStyle": "curly",
+    "hair": "#4a3121",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "accessory": "book"
+  },
+  {
+    "id": "8_h_eren",
+    "fileSlug": "8H-eren",
+    "name": "Eren",
+    "className": "8/H",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      4.7,
+      0,
+      17.5
+    ],
+    "yaw": -2.92,
+    "hairStyle": "short",
+    "hair": "#1a1715",
+    "top": "#0f766e",
+    "topStyle": "hoodie",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_h_doruk",
+    "fileSlug": "8H-doruk",
+    "name": "Doruk",
+    "className": "8/H",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      10.5,
+      0,
+      17.5
+    ],
+    "yaw": -1.55,
+    "hairStyle": "cap",
+    "hair": "#5a3922",
+    "top": "#ea580c",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_h_onur",
+    "fileSlug": "8H-onur",
+    "name": "Onur",
+    "className": "8/H",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -31.5,
+      0,
+      -4.5
+    ],
+    "yaw": -0.18,
+    "hairStyle": "parted",
+    "hair": "#1e1815",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_h_yagmur",
+    "fileSlug": "8H-yagmur",
+    "name": "Yağmur",
+    "className": "8/H",
+    "gender": "F",
+    "accent": "#38bdf8",
+    "pos": [
+      -25.7,
+      0,
+      -4.5
+    ],
+    "yaw": 1.19,
+    "hairStyle": "ponytail",
+    "hair": "#2b1e16",
+    "top": "#14b8a6",
+    "topStyle": "jacket"
+  },
+  {
+    "id": "8_h_yavuz",
+    "fileSlug": "8H-yavuz",
+    "name": "Yavuz",
+    "className": "8/H",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -19.9,
+      0,
+      -4.5
+    ],
+    "yaw": 2.56,
+    "hairStyle": "short",
+    "hair": "#3c2619",
+    "top": "#dc2626",
+    "topStyle": "hoodie",
+    "accessory": "book"
+  },
+  {
+    "id": "8_i_kaan",
+    "fileSlug": "8I-kaan",
+    "name": "Kaan",
+    "className": "8/I",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -14.1,
+      0,
+      -4.5
+    ],
+    "yaw": -2.35,
+    "hairStyle": "cap",
+    "hair": "#4a3121",
+    "top": "#0284c7",
+    "topStyle": "jacket",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_i_fatih",
+    "fileSlug": "8I-fatih",
+    "name": "Fatih",
+    "className": "8/I",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -8.3,
+      0,
+      -4.5
+    ],
+    "yaw": -0.98,
+    "hairStyle": "parted",
+    "hair": "#1a1715",
+    "top": "#334155",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_i_erdem_demirci",
+    "fileSlug": "8I-erdem-demirci",
+    "name": "Erdem Demirci",
+    "className": "8/I",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -2.5,
+      0,
+      -4.5
+    ],
+    "yaw": 0.39,
+    "hairStyle": "curly",
+    "hair": "#5a3922",
+    "top": "#b45309",
+    "topStyle": "hoodie",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_i_mehmet_efe_coskun",
+    "fileSlug": "8I-mehmet-efe-coskun",
+    "name": "Mehmet Efe Coşkun",
+    "className": "8/I",
+    "roleTag": "8/I • Petek Görevi 🔧",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      3.3,
+      0,
+      -4.5
+    ],
+    "yaw": 1.76,
+    "hairStyle": "short",
+    "hair": "#1e1815",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "specialNote": "Daha önce sınıfta yanlışlıkla kalorifer peteğini patlatmış efsane öğrencisin! Oyuncudan 8/I sınıfındaki su sızdıran peteğin vanasını [E] ile kapatıp tamir etmesini istersin."
+  },
+  {
+    "id": "8_k_eymen",
+    "fileSlug": "8K-eymen",
+    "name": "Eymen",
+    "className": "8/K",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      9.1,
+      0,
+      -4.5
+    ],
+    "yaw": 3.13,
+    "hairStyle": "cap",
+    "hair": "#2b1e16",
+    "top": "#0f766e",
+    "topStyle": "hoodie",
+    "accessory": "book"
+  },
+  {
+    "id": "8_k_damla",
+    "fileSlug": "8K-damla",
+    "name": "Damla",
+    "className": "8/K",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -30.1,
+      0,
+      -0.1
+    ],
+    "yaw": -1.78,
+    "hairStyle": "wavy_long",
+    "hair": "#3c2619",
+    "top": "#06b6d4",
+    "topStyle": "sweater",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_k_atakan",
+    "fileSlug": "8K-atakan",
+    "name": "Atakan",
+    "className": "8/K",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -24.3,
+      0,
+      -0.1
+    ],
+    "yaw": -0.41,
+    "hairStyle": "curly",
+    "hair": "#4a3121",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_k_furkan",
+    "fileSlug": "8K-furkan",
+    "name": "Furkan",
+    "className": "8/K",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -18.5,
+      0,
+      -0.1
+    ],
+    "yaw": 0.96,
+    "hairStyle": "short",
+    "hair": "#1a1715",
+    "top": "#16a34a",
+    "topStyle": "hoodie",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_k_arda",
+    "fileSlug": "8K-arda",
+    "name": "Arda",
+    "className": "8/K",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -12.7,
+      0,
+      -0.1
+    ],
+    "yaw": 2.33,
+    "hairStyle": "cap",
+    "hair": "#5a3922",
+    "top": "#dc2626",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "8_k_cansu",
+    "fileSlug": "8K-cansu",
+    "name": "Cansu",
+    "className": "8/K",
+    "gender": "F",
+    "accent": "#22d3ee",
+    "pos": [
+      -6.9,
+      0,
+      -0.1
+    ],
+    "yaw": -2.58,
+    "hairStyle": "wavy_long",
+    "hair": "#1e1815",
+    "top": "#f59e0b",
+    "topStyle": "sweater",
+    "accessory": "book"
+  },
+  {
+    "id": "8_k_ahat",
+    "fileSlug": "8K-ahat",
+    "name": "Ahat",
+    "className": "8/K",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -1.1,
+      0,
+      -0.1
+    ],
+    "yaw": -1.21,
+    "hairStyle": "curly",
+    "hair": "#2b1e16",
+    "top": "#334155",
+    "topStyle": "hoodie",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_k_efe",
+    "fileSlug": "8K-efe",
+    "name": "Efe",
+    "className": "8/K",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      4.7,
+      0,
+      -0.1
+    ],
+    "yaw": 0.16,
+    "hairStyle": "short",
+    "hair": "#3c2619",
+    "top": "#b45309",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "8_l_yavuz_selim",
+    "fileSlug": "8L-yavuz-selim",
+    "name": "Yavuz Selim",
+    "className": "8/L",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      10.5,
+      0,
+      -0.1
+    ],
+    "yaw": 1.53,
+    "hairStyle": "cap",
+    "hair": "#4a3121",
+    "top": "#2563eb",
+    "topStyle": "jacket",
+    "accessory": "coffee"
+  },
+  {
+    "id": "8_l_emir_efe",
+    "fileSlug": "8L-emir-efe",
+    "name": "Emir Efe",
+    "className": "8/L",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -31.5,
+      0,
+      4.3
+    ],
+    "yaw": 2.9,
+    "hairStyle": "parted",
+    "hair": "#1a1715",
+    "top": "#0f766e",
+    "topStyle": "hoodie"
+  },
+  {
+    "id": "8_l_akif",
+    "fileSlug": "8L-akif",
+    "name": "Akif",
+    "className": "8/L",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -25.7,
+      0,
+      4.3
+    ],
+    "yaw": -2.01,
+    "hairStyle": "curly",
+    "hair": "#5a3922",
+    "top": "#ea580c",
+    "topStyle": "hoodie",
+    "accessory": "book"
+  },
+  {
+    "id": "8_m_ali",
+    "fileSlug": "8M-ali",
+    "name": "Ali",
+    "className": "8/M",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -19.9,
+      0,
+      4.3
+    ],
+    "yaw": -0.64,
+    "hairStyle": "short",
+    "hair": "#1e1815",
+    "top": "#4f46e5",
+    "topStyle": "jacket",
+    "accessory": "phone"
+  },
+  {
+    "id": "8_m_tarik_efe",
+    "fileSlug": "8M-tarik-efe",
+    "name": "Tarık Efe",
+    "className": "8/M",
+    "gender": "M",
+    "accent": "#a78bfa",
+    "pos": [
+      -14.1,
+      0,
+      4.3
+    ],
+    "yaw": 0.73,
+    "hairStyle": "cap",
+    "hair": "#2b1e16",
+    "top": "#16a34a",
+    "topStyle": "hoodie",
+    "accessory": "basketball"
+  },
+  {
+    "id": "mezun_kagan_baytar",
+    "fileSlug": "Mezun-kagan-baytar",
+    "name": "Kağan Baytar",
+    "className": "Mezun",
+    "roleTag": "Mezun • Eski 8/D",
+    "gender": "M",
+    "accent": "#22d3ee",
+    "pos": [
+      -23.8,
+      0,
+      -9.1
+    ],
+    "yaw": 0.25,
+    "hairStyle": "parted",
+    "hair": "#3c2619",
+    "top": "#dc2626",
+    "topStyle": "hoodie",
+    "accessory": "coffee",
+    "specialNote": "Hasan Şükran Saruhan Ortaokulu eski 8/D mezunusun! Atatürk Köşesi yanındaki Mezunlar Bölümü’nde eski okul günlerini anıyorsun."
+  },
+  {
+    "id": "mezun_berrak_turkmen",
+    "fileSlug": "Mezun-berrak-turkmen",
+    "name": "Berrak Türkmen",
+    "className": "Mezun",
+    "roleTag": "Mezun • Mezunlar Bölümü",
+    "gender": "F",
+    "accent": "#38bdf8",
+    "pos": [
+      -20.1,
+      0,
+      -9.1
+    ],
+    "yaw": -0.25,
+    "hairStyle": "ponytail",
+    "hair": "#4a3121",
+    "top": "#f59e0b",
+    "topStyle": "jacket",
+    "specialNote": "Hasan Şükran Saruhan Ortaokulu mezunusun! Atatürk Köşesi yanındaki Mezunlar Bölümü’nde arkadaşlarınla buluşup okulu ziyaret ediyorsun."
+  },
+  {
+    "id": "mezun_nisa_9e",
+    "fileSlug": "Mezun-nisa",
+    "name": "Nisa",
+    "className": "Mezun",
+    "roleTag": "Mezun • 9/E",
+    "gender": "F",
+    "accent": "#34d399",
+    "pos": [
+      -25.1,
+      0,
+      -9.3
+    ],
+    "yaw": 0.35,
+    "hairStyle": "bun",
+    "hair": "#1a1715",
+    "top": "#e11d48",
+    "topStyle": "sweater",
+    "accessory": "book",
+    "specialNote": "Ortaokuldan mezun olup liseye (9/E) geçtin ama Hasan Şükran’ı özleyip Atatürk Köşesi yanındaki Mezunlar Bölümü’ne uğradın."
+  },
+  {
+    "id": "mezun_zulal_9i",
+    "fileSlug": "Mezun-zulal",
+    "name": "Zülal",
+    "className": "Mezun",
+    "roleTag": "Mezun • 9/I",
+    "gender": "F",
+    "accent": "#a78bfa",
+    "pos": [
+      -18.9,
+      0,
+      -9.3
+    ],
+    "yaw": -0.35,
+    "hairStyle": "long",
+    "hair": "#5a3922",
+    "top": "#22c55e",
+    "topStyle": "jacket",
+    "accessory": "phone",
+    "specialNote": "Ortaokuldan mezun olup 9/I’ya geçtin, Atatürk Köşesi yanındaki Mezunlar Bölümü’nde eski arkadaşlarla hasret gideriyorsun."
+  },
+  {
+    "id": "bahce_levent_kucukkoy",
+    "fileSlug": "Bahçe-levent-kucukkoy",
+    "name": "Levent Küçükköy",
+    "className": "Bahçe",
+    "roleTag": "Okul Abisi • Bahçe",
+    "gender": "M",
+    "accent": "#f59e0b",
+    "pos": [
+      -7.5,
+      0,
+      5.2
+    ],
+    "yaw": 0.15,
+    "hairStyle": "parted",
+    "hair": "#1e1815",
+    "top": "#111827",
+    "topStyle": "jacket",
+    "accessory": "basketball",
+    "specialNote": "Hasan Şükran Saruhan Ortaokulu’nun sevilen Okul Abisi sensin! Bahçede Kadir Şeker ve Furkan Aras Özdemir ile takılır, küçüklere abilik yaparsın."
+  },
+  {
+    "id": "bahce_kadir_seker",
+    "fileSlug": "Bahçe-kadir-seker",
+    "name": "Kadir Şeker",
+    "className": "Bahçe",
+    "roleTag": "Bahçe • Öğrenci",
+    "gender": "M",
+    "accent": "#38bdf8",
+    "pos": [
+      -5.8,
+      0,
+      5.8
+    ],
+    "yaw": -0.4,
+    "hairStyle": "curly",
+    "hair": "#2b1e16",
+    "top": "#1d4ed8",
+    "topStyle": "hoodie",
+    "accessory": "coffee",
+    "specialNote": "Okul bahçesinde Levent Küçükköy (Okul Abisi) ve Furkan Aras Özdemir ile birlikte takılan samimi bir arkadaşsın."
+  },
+  {
+    "id": "bahce_furkan_aras_ozdemir",
+    "fileSlug": "Bahçe-furkan-aras-ozdemir",
+    "name": "Furkan Aras Özdemir",
+    "className": "Bahçe",
+    "roleTag": "Bahçe • Öğrenci",
+    "gender": "M",
+    "accent": "#34d399",
+    "pos": [
+      -9.1,
+      0,
+      5.9
+    ],
+    "yaw": 0.45,
+    "hairStyle": "short",
+    "hair": "#3c2619",
+    "top": "#0f766e",
+    "topStyle": "hoodie",
+    "specialNote": "Okul bahçesinde Levent Küçükköy (Okul Abisi) ve Kadir Şeker ile birlikte takılıp sohbet ediyorsun."
   }
 ]

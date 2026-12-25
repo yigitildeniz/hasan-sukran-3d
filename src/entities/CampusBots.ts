@@ -340,32 +340,91 @@ export class CampusBots {
     const yellowMat = new THREE.MeshStandardMaterial({ color: '#f5b81d', roughness: 0.42, metalness: 0.15 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 });
     const darkMat = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.65 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.15, metalness: 0.6, transparent: true, opacity: 0.72 });
     const redMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#7f1d1d', emissiveIntensity: 0.7 });
     const headlightMat = new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fde047', emissiveIntensity: 1.8 });
 
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.25, 2.25), yellowMat);
-    lower.position.set(0, 1.0, 0);
-    lower.castShadow = true;
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.76, 2.3), yellowMat);
+    lower.position.set(0, 0.76, 0);
     lower.receiveShadow = true;
     bus.add(lower);
 
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.05, 2.15), whiteMat);
-    upper.position.set(-0.1, 2.1, 0);
-    upper.castShadow = true;
-    bus.add(upper);
+    // Real Hollow Walk-In / Sit-In Interior Bus Cabin!
+    const interiorFloor = new THREE.Mesh(
+      new THREE.BoxGeometry(6.0, 0.08, 2.12),
+      new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.85 }),
+    );
+    interiorFloor.position.set(0, 1.14, 0);
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.14, 2.28), whiteMat);
+    roofCap.position.set(0, 2.66, 0);
+    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.48, 2.24), yellowMat);
+    rearWall.position.set(-3.13, 1.88, 0);
+    const frontDash = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 2.1), darkMat);
+    frontDash.position.set(2.75, 1.44, 0);
+    const steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 14), darkMat);
+    steerWheel.position.set(2.42, 1.72, -0.52);
+    steerWheel.rotation.y = Math.PI / 2;
+    steerWheel.rotation.x = 0.35;
+    bus.add(interiorFloor, roofCap, rearWall, frontDash, steerWheel);
 
-    const sideWin = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.72, 2.2), glassMat);
-    sideWin.position.set(-0.2, 2.12, 0);
-    bus.add(sideWin);
-    const windShield = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, 1.92), glassMat);
-    windShield.position.set(2.86, 2.02, 0);
-    bus.add(windShield);
+    // Side structural window pillars + clear panoramic glass so you see right inside/outside!
+    const clearGlassMat = new THREE.MeshStandardMaterial({
+      color: '#bae6fd',
+      roughness: 0.12,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.28,
+    });
+    const pillarGeo = new THREE.BoxGeometry(0.12, 1.46, 0.08);
+    for (const px of [-3.0, -1.6, -0.2, 1.2, 2.95]) {
+      for (const pz of [-1.09, 1.09]) {
+        const pil = new THREE.Mesh(pillarGeo, whiteMat);
+        pil.position.set(px, 1.88, pz);
+        bus.add(pil);
+      }
+    }
+    const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(5.85, 1.18), clearGlassMat);
+    leftGlass.position.set(-0.05, 1.94, 1.1);
+    const rightGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.18), clearGlassMat);
+    rightGlass.position.set(-0.78, 1.94, -1.1);
+    rightGlass.rotation.y = Math.PI;
+    const windShield = new THREE.Mesh(new THREE.PlaneGeometry(2.08, 1.18), clearGlassMat);
+    windShield.position.set(3.04, 1.98, 0);
+    windShield.rotation.y = Math.PI / 2;
+    bus.add(leftGlass, rightGlass, windShield);
+
+    // Boarding steps at open right-front side doorway (x: 1.4..2.4, z: -1.14)
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.32), darkMat);
+    step1.position.set(1.9, 0.42, -1.22);
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.32), darkMat);
+    step2.position.set(1.9, 0.78, -1.04);
+    bus.add(step1, step2);
+
+    // 4 Rows of Cushioned School Bus Passenger Seats + Overhead Grab Rails
+    const seatCushMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.72 });
+    const seatFrameMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.3, metalness: 0.7 });
+    const sBaseGeo = new THREE.BoxGeometry(0.44, 0.12, 0.68);
+    const sBackGeo = new THREE.BoxGeometry(0.1, 0.62, 0.68);
+    for (const sx of [-2.4, -1.35, -0.3, 0.75]) {
+      for (const sz of [-0.66, 0.66]) {
+        const sb = new THREE.Mesh(sBaseGeo, seatCushMat);
+        sb.position.set(sx, 1.42, sz);
+        const bk = new THREE.Mesh(sBackGeo, seatCushMat);
+        bk.position.set(sx - 0.19, 1.72, sz);
+        bus.add(sb, bk);
+      }
+    }
+    // Overhead silver handrails running along the bus aisle
+    for (const rz of [-0.32, 0.32]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 4.9, 8), seatFrameMat);
+      rail.rotation.z = Math.PI / 2;
+      rail.position.set(-0.3, 2.48, rz);
+      bus.add(rail);
+    }
 
     // Headlights (glow nicely in the evening!)
     for (const hz of [-0.72, 0.72]) {
       const hl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.34), headlightMat);
-      hl.position.set(3.12, 0.92, hz);
+      hl.position.set(3.22, 0.92, hz);
       bus.add(hl);
     }
 
@@ -381,7 +440,7 @@ export class CampusBots {
     });
     for (const s of [-1, 1]) {
       const sideSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.56), busSignMat);
-      sideSign.position.set(-0.2, 1.15, s * 1.14);
+      sideSign.position.set(-0.3, 0.88, s * 1.16);
       if (s < 0) sideSign.rotation.y = Math.PI;
       bus.add(sideSign);
     }
@@ -391,12 +450,12 @@ export class CampusBots {
         map: signTexture(['OKUL TAŞITI'], { w: 380, h: 80, bg: '#111827', fg: '#facc15' }),
       }),
     );
-    frontSign.position.set(2.88, 2.55, 0);
+    frontSign.position.set(3.16, 2.55, 0);
     frontSign.rotation.y = Math.PI / 2;
     bus.add(frontSign);
 
     const stopSign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.55), redMat);
-    stopSign.position.set(-3.12, 1.35, 0);
+    stopSign.position.set(-3.22, 1.35, 0);
     bus.add(stopSign);
 
     const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.28, 14);

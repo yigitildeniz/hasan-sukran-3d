@@ -178,6 +178,11 @@ export interface ClassroomRegistry {
   orderedList: ClassroomRuntime[];
   floorInteriorGroups: Record<SchoolFloorNumber, THREE.Group>;
   elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  radiator8I: {
+    pos: THREE.Vector3;
+    fixed: boolean;
+    setFixed: (fixed: boolean) => void;
+  };
   get: (rawClassName: string) => ClassroomRuntime | undefined;
   syncSmartBoards: (dayIndex: number, minutesOfDay: number, activeFloor?: SchoolFloorNumber) => void;
   setVisibleFloor: (floor: SchoolFloorNumber) => void;
@@ -342,57 +347,8 @@ export function buildModular52Classrooms(
     polygonOffsetUnits: -2,
   });
 
-  const elevDoorMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.72 });
-  const elevFrameMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.65 });
-  const elevBtnMat = new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#16a34a', emissiveIntensity: 1.4 });
-
-  const buildElevatorFront = (fy: number, floorNum: SchoolFloorNumber, parent: THREE.Object3D) => {
-    const { elevX, elevZ } = opts;
-    boxMM(ctx, elevX - 1.08, elevX + 1.08, fy, fy + 2.55, elevZ - 0.14, elevZ + 0.04, elevFrameMat, {
-      collide: false,
-      cast: false,
-      parent,
-    });
-    boxMM(ctx, elevX - 0.92, elevX - 0.02, fy + 0.02, fy + 2.42, elevZ - 0.16, elevZ - 0.08, elevDoorMat, {
-      collide: false,
-      cast: false,
-      parent,
-    });
-    boxMM(ctx, elevX + 0.02, elevX + 0.92, fy + 0.02, fy + 2.42, elevZ - 0.16, elevZ - 0.08, elevDoorMat, {
-      collide: false,
-      cast: false,
-      parent,
-    });
-    const led = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.05, 0.38),
-      new THREE.MeshStandardMaterial({
-        map: signTexture([`ASANSÖR • ${floorNum}. KAT`], {
-          w: 512,
-          h: 96,
-          bg: '#0f172a',
-          fg: '#38bdf8',
-          border: '#22c55e',
-        }),
-        emissive: '#082f49',
-        emissiveIntensity: 0.55,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      }),
-    );
-    led.position.set(elevX, fy + 2.76, elevZ - 0.165);
-    led.rotation.y = Math.PI;
-    parent.add(led);
-
-    boxMM(ctx, elevX + 1.14, elevX + 1.32, fy + 1.05, fy + 1.48, elevZ - 0.14, elevZ - 0.04, elevFrameMat, {
-      collide: false,
-      cast: false,
-      parent,
-    });
-    const callBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), elevBtnMat);
-    callBtn.position.set(elevX + 1.23, fy + 1.26, elevZ - 0.15);
-    parent.add(callBtn);
-  };
+  // Real walk-in 3D elevator fronts & sliding doors are built by RealElevator.ts!
+  const buildElevatorFront = (_fy: number, _floorNum: SchoolFloorNumber, _parent: THREE.Object3D) => {};
 
   // ---------------------------------------------------------------- 1. KAT (Ground Floor: 6/G, 8/N, 7/F, 8/A)
   buildElevatorFront(SCHOOL_FLOOR_Y[1], 1, ctx.root);
@@ -986,6 +942,62 @@ export function buildModular52Classrooms(
     }
   });
 
+  // Special Quest Prop: Mehmet Efe Coşkun's burst radiator (Kalorifer Peteği) in 8/I (5. Kat)!
+  const room8I = rooms.get('8/I');
+  const radPos = new THREE.Vector3(
+    room8I ? room8I.bounds.maxX - 0.35 : 33.2,
+    SCHOOL_FLOOR_Y[5],
+    room8I ? room8I.bounds.minZ + 1.8 : -27.8,
+  );
+  const radGroup = new THREE.Group();
+  radGroup.position.copy(radPos);
+  const radBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.68, 1.35),
+    new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.3 }),
+  );
+  radBody.position.set(0.12, 0.52, 0);
+  const valveMat = new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 0.9 });
+  const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10), valveMat);
+  valve.rotation.z = Math.PI / 2;
+  valve.position.set(0.02, 0.72, 0.72);
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    roughness: 0.12,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.75,
+  });
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), puddleMat);
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.position.set(-0.25, 0.02, 0.1);
+  const steamMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.65 });
+  const steamA = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), steamMat);
+  steamA.position.set(-0.04, 0.92, 0.65);
+  const steamB = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), steamMat);
+  steamB.position.set(-0.12, 1.18, 0.58);
+  radGroup.add(radBody, valve, puddle, steamA, steamB);
+  floorInteriorGroups[5].add(radGroup);
+
+  const radiator8I = {
+    pos: radPos,
+    fixed: false,
+    setFixed: (fixed: boolean) => {
+      radiator8I.fixed = fixed;
+      puddle.visible = !fixed;
+      steamA.visible = !fixed;
+      steamB.visible = !fixed;
+      valveMat.color.set(fixed ? '#22c55e' : '#ef4444');
+      valveMat.emissive.set(fixed ? '#16a34a' : '#dc2626');
+    },
+  };
+
+  ctx.updaters.push((t) => {
+    if (!radiator8I.fixed && floorInteriorGroups[5].visible) {
+      steamA.position.y = 0.88 + ((t * 0.7) % 0.45);
+      steamB.position.y = 1.02 + (((t * 0.7) + 0.22) % 0.45);
+    }
+  });
+
   const elevStandZ = -17.75;
   const elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] = [
     new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[1], elevStandZ),
@@ -1000,6 +1012,7 @@ export function buildModular52Classrooms(
     orderedList,
     floorInteriorGroups,
     elevatorSpots,
+    radiator8I,
     get: (rawClassName: string) => rooms.get(normalizeClassKey(rawClassName)) ?? rooms.get(rawClassName.trim()),
     syncSmartBoards,
     setVisibleFloor,

@@ -95,6 +95,19 @@ export class EmergencyServices {
   private fireModel: CharacterModel;
   private fireTag: THREE.Sprite;
 
+  // Periodic 112 Acil Ambulans & Paramedik Selin visiting the school gate!
+  private ambGroup = new THREE.Group();
+  private ambWheels: THREE.Object3D[] = [];
+  private ambPos = new THREE.Vector3(64, 0, 29.8);
+  private ambPhase: 'idle' | 'arriving' | 'parked' | 'leaving' = 'idle';
+  private ambTimer = 42; // first school visit ~42s after start, then every ~155s
+  private ambSirenAccum = 0;
+  private paramedicModel: CharacterModel;
+  private paramedicTag: THREE.Sprite;
+  private paramedicPos = new THREE.Vector3(-4.2, 0, 27.6);
+  private ambBlueMat: THREE.MeshStandardMaterial;
+  private ambRedMat: THREE.MeshStandardMaterial;
+
   private policeBlueMat: THREE.MeshStandardMaterial;
   private policeRedMat: THREE.MeshStandardMaterial;
   private fireRedMat: THREE.MeshStandardMaterial;
@@ -121,12 +134,45 @@ export class EmergencyServices {
     this.policeRedMat = new THREE.MeshStandardMaterial({ color: '#991b1b', emissive: '#ef4444', emissiveIntensity: 0.2 });
     this.fireRedMat = new THREE.MeshStandardMaterial({ color: '#991b1b', emissive: '#ef4444', emissiveIntensity: 2.4 });
     this.fireAmberMat = new THREE.MeshStandardMaterial({ color: '#b45309', emissive: '#f59e0b', emissiveIntensity: 0.2 });
+    this.ambBlueMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', emissive: '#3b82f6', emissiveIntensity: 2.2 });
+    this.ambRedMat = new THREE.MeshStandardMaterial({ color: '#991b1b', emissive: '#ef4444', emissiveIntensity: 0.2 });
 
     this.policeCarHome.copy(this.spots.policeCar);
     this.policeCarPos.copy(this.spots.policeCar);
     this.buildPoliceCar(this.spots.policeCar, collision);
     this.buildFireTruck(this.spots.fireTruck, collision);
     this.buildFireHydrant(this.spots.hydrant, collision);
+    this.buildAmbulance();
+
+    // Paramedik Selin (steps out when 112 Ambulance parks at the school gate)
+    this.paramedicModel = new CharacterModel({
+      skin: '#ecc5a7',
+      hair: '#3a2216',
+      hairStyle: 'ponytail',
+      top: '#0284c7',
+      topStyle: 'vest',
+      shirt: '#ffffff',
+      accent: '#ef4444',
+      bottom: '#1e293b',
+      shoes: '#f8fafc',
+      scale: 0.96,
+      build: 'regular',
+      expression: 'warm',
+      accessory: 'radio',
+    });
+    this.paramedicModel.root.position.copy(this.paramedicPos);
+    this.paramedicModel.root.visible = false;
+    this.paramedicTag = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: nameTagTexture('112 Paramedik Selin', 'Acil Sağlık • [E]', '#ef4444'),
+        transparent: true,
+        depthTest: false,
+      }),
+    );
+    this.paramedicTag.scale.set(1.72, 0.42, 1);
+    this.paramedicTag.position.set(0, 2.12, 0);
+    this.paramedicModel.root.add(this.paramedicTag);
+    this.root.add(this.paramedicModel.root);
 
     // Police Officer Serkan
     this.policeModel = new CharacterModel(POLICE_LOOK);
@@ -499,6 +545,143 @@ export class EmergencyServices {
     if (dPol < 25) this.policeModel.update(dt, 0, { wave: dPol < 5.0 && dPol > 1.8 });
     if (dFire < 25) this.fireModel.update(dt, 0, { wave: dFire < 5.0 && dFire > 1.8 });
 
+    // Periodic 112 Acil Ambulans school visit loop
+    this.updateAmbulance(dt, playerPos, onSirenPulse);
+
     return { busted, escaped };
+  }
+
+  /** Trigger an immediate 112 Ambulance school visit (console / Mod Menu helper). */
+  triggerAmbulanceVisit(): void {
+    this.ambPhase = 'arriving';
+    this.ambPos.set(58, 0, 29.8);
+    this.ambGroup.position.copy(this.ambPos);
+    this.ambGroup.visible = true;
+    this.paramedicModel.root.visible = false;
+  }
+
+  private buildAmbulance(): void {
+    const g = this.ambGroup;
+    const white = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.35, metalness: 0.12 });
+    const red = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65 });
+    const glass = new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.15, metalness: 0.55 });
+    const rim = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.72 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.92, 2.15), white);
+    body.position.set(0, 1.38, 0);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.96, 2.08), white);
+    hood.position.set(-2.95, 0.96, 0);
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 1.86), glass);
+    wind.position.set(-2.54, 1.72, 0);
+    wind.rotation.z = -0.22;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(5.24, 0.24, 2.18), red);
+    stripe.position.set(0, 1.15, 0);
+    g.add(body, hood, wind, stripe);
+
+    const sideTex = signTexture(['112 ACİL • AMBULANS', 'T.C. SAĞLIK BAKANLIĞI'], {
+      w: 640,
+      h: 136,
+      bg: '#ffffff',
+      fg: '#dc2626',
+      border: '#dc2626',
+    });
+    const sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.45 });
+    for (const s of [-1, 1]) {
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.72), sideMat);
+      panel.position.set(0.15, 1.72, s * 1.085);
+      if (s < 0) panel.rotation.y = Math.PI;
+      g.add(panel);
+    }
+
+    // Flashing roof lightbar (emissive — zero PointLights!)
+    const barB = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.52), this.ambBlueMat);
+    barB.position.set(-1.6, 2.42, -0.35);
+    const barR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.52), this.ambRedMat);
+    barR.position.set(-1.6, 2.42, 0.35);
+    g.add(barB, barR);
+
+    const wGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 12);
+    wGeo.rotateX(Math.PI / 2);
+    const hGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.28, 8);
+    hGeo.rotateX(Math.PI / 2);
+    for (const wx of [-2.15, 1.55]) {
+      for (const wz of [-1.02, 1.02]) {
+        const wg = new THREE.Group();
+        wg.position.set(wx, 0.38, wz);
+        wg.add(new THREE.Mesh(wGeo, dark), new THREE.Mesh(hGeo, rim));
+        this.ambWheels.push(wg);
+        g.add(wg);
+      }
+    }
+
+    g.position.copy(this.ambPos);
+    g.visible = false;
+    this.root.add(g);
+  }
+
+  private updateAmbulance(dt: number, playerPos: THREE.Vector3, onSiren?: () => void): void {
+    const ambOn = Math.floor(this.flashTimer * 1.35) % 2 === 0;
+    this.ambBlueMat.emissiveIntensity = ambOn ? 3.0 : 0.15;
+    this.ambRedMat.emissiveIntensity = ambOn ? 0.15 : 3.0;
+
+    if (this.ambPhase === 'idle') {
+      this.ambTimer -= dt;
+      if (this.ambTimer <= 0) {
+        this.triggerAmbulanceVisit();
+      }
+      return;
+    }
+
+    if (this.ambPhase === 'arriving') {
+      const spd = 9.2;
+      this.ambPos.x -= spd * dt;
+      for (const w of this.ambWheels) w.rotation.z += (spd * dt) / 0.38;
+      this.ambGroup.position.copy(this.ambPos);
+      this.ambSirenAccum += dt;
+      if (this.ambSirenAccum >= 3.2 && Math.hypot(playerPos.x - this.ambPos.x, playerPos.z - this.ambPos.z) < 55) {
+        this.ambSirenAccum = 0;
+        onSiren?.();
+      }
+      if (this.ambPos.x <= -4.5) {
+        this.ambPos.x = -4.5;
+        this.ambGroup.position.copy(this.ambPos);
+        this.ambPhase = 'parked';
+        this.ambTimer = 26;
+        this.paramedicPos.set(-4.2, 0, 27.6);
+        this.paramedicModel.root.position.copy(this.paramedicPos);
+        this.paramedicModel.root.visible = true;
+      }
+    } else if (this.ambPhase === 'parked') {
+      this.ambTimer -= dt;
+      const dPara = Math.hypot(playerPos.x - this.paramedicPos.x, playerPos.z - this.paramedicPos.z);
+      this.paramedicTag.visible = dPara < 6.0;
+      if (dPara < 25) {
+        this.paramedicModel.update(dt, 0, { wave: dPara < 6.0 && dPara > 1.8 });
+      }
+      if (this.ambTimer <= 0) {
+        this.paramedicModel.root.visible = false;
+        this.ambPhase = 'leaving';
+      }
+    } else if (this.ambPhase === 'leaving') {
+      const spd = 10.5;
+      this.ambPos.x -= spd * dt;
+      for (const w of this.ambWheels) w.rotation.z += (spd * dt) / 0.38;
+      this.ambGroup.position.copy(this.ambPos);
+      if (this.ambPos.x <= -62) {
+        this.ambGroup.visible = false;
+        this.ambPhase = 'idle';
+        this.ambTimer = 155;
+      }
+    }
+  }
+
+  /** Check if player is near Paramedik Selin while 112 Ambulance is parked at school gate. */
+  isNearParamedic(playerPos: THREE.Vector3): boolean {
+    return (
+      this.ambPhase === 'parked' &&
+      Math.abs(playerPos.y) < 1.5 &&
+      Math.hypot(playerPos.x - this.paramedicPos.x, playerPos.z - this.paramedicPos.z) <= 3.2
+    );
   }
 }

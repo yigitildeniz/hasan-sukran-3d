@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { CONFIG } from '../game/config';
 import { buildModular52Classrooms, type ClassroomRegistry } from './ClassroomTemplate';
+import { RealElevator } from './RealElevator';
 import { materials } from './materials';
 import { createDynamicBlackboard, flagTexture, signTexture, worldUVBox, yardTexture, type DynamicBlackboard } from './textures';
 import { boxMM, groundPlane, type WorldContext } from './types';
@@ -26,6 +27,7 @@ export interface SchoolSpots {
   chessTable: THREE.Vector3;
   footballCenter: THREE.Vector3;
   elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  elevator: RealElevator;
   classrooms: ClassroomRegistry;
   detention: THREE.Vector3;
   pages: THREE.Vector3[];
@@ -88,7 +90,10 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   // exterior walls ( +x=0, -x=1, +z=4, -z=5 ) — corners trimmed cleanly so zero walls overlap
   const doorA = { x0: -13, x1: -7 };
   wall(A.x0, doorA.x0, A.z1 - W, A.z1, 4);
-  wall(doorA.x1, A.x1, A.z1 - W, A.z1, 4);
+  // Leave clean 2.0m walk-in Elevator shaft doorway (x: 11.6..13.6) on south wall!
+  wall(doorA.x1, 11.6, A.z1 - W, A.z1, 4);
+  wall(13.6, A.x1, A.z1 - W, A.z1, 4);
+  boxMM(ctx, 11.6, 13.6, 3.12, GF_TOP, A.z1 - W, A.z1, faces(4), { collide: false });
   wall(A.x0, A.x1, A.z0, A.z0 + W, 5);
   wall(A.x0, A.x0 + W, A.z0 + W, -20.5, 1);
   wall(A.x0, A.x0 + W, -17.5, A.z1 - W, 1);
@@ -903,9 +908,11 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     };
 
     // 6 non-overlapping outer walls forming the continuous L-shaped 5-storey school block
+    // (South Wing A wall splits cleanly around the panoramic elevator shaft x: 11.6..13.6!)
     upperWall(A.x0, B.x1, A.z0, A.z0 + W, [0, 1, 5]); // North wall (-40..34)
     upperWall(A.x0, A.x0 + W, A.z0 + W + 0.002, A.z1 - W - 0.002, [1]); // Wing A West wall
-    upperWall(A.x0, B.x0 + W, A.z1 - W, A.z1, [1, 4]); // Wing A South wall
+    upperWall(A.x0, 11.6, A.z1 - W, A.z1, [1, 4]); // Wing A South wall (west of elevator)
+    upperWall(13.6, B.x0 + W, A.z1 - W, A.z1, [4]); // Wing A South wall (east of elevator)
     upperWall(B.x0, B.x0 + W, A.z1 + 0.002, B.z1 - W - 0.002, [1]); // Wing B West wall
     upperWall(B.x0, B.x1, B.z1 - W, B.z1, [0, 1, 4]); // Wing B South wall
     upperWall(B.x1 - W, B.x1, B.z0 + W + 0.002, B.z1 - W - 0.002, [0]); // Wing B East wall
@@ -1026,9 +1033,10 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     buildInst(gfSeatGeo, M.chairBlue, gfChairs, (p, out) => out.set(p.x, p.y + 0.44, p.z));
   }
 
-  // ---------------------------------------------------------------- Active 5-Floor Elevator + All 52 Modular Classrooms (6/G Template)
+  // ---------------------------------------------------------------- Active 5-Floor Walk-In Elevator + All 52 Modular Classrooms
   const ELEV_X = 12.6;
   const ELEV_Z = A.z1 - W - 0.04; // flush against south corridor wall (-16.34)
+  const elevator = new RealElevator(ctx);
   const classrooms = buildModular52Classrooms(ctx, M, {
     elevX: ELEV_X,
     elevZ: ELEV_Z,
@@ -1911,6 +1919,28 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
   indoorAtaturk.position.set(-8.6, 2.42, CZ + 0.19);
   ctx.root.add(indoorAtaturk);
 
+  // Mezunlar Bölümü (right beside Atatürk Köşesi!) — gold-bordered plaque & bench for all alumni
+  {
+    const mzSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 0.72),
+      new THREE.MeshStandardMaterial({
+        map: signTexture(['MEZUNLAR BÖLÜMÜ', 'Hasan Şükran Saruhan Ortaokulu'], {
+          w: 640,
+          h: 180,
+          bg: '#1c2a44',
+          fg: '#fde68a',
+          border: '#d4af37',
+        }),
+        roughness: 0.55,
+      }),
+    );
+    mzSign.position.set(-25.8, 1.65, -10.8);
+    ctx.root.add(mzSign);
+    boxMM(ctx, -26.85, -26.75, 0, 1.35, -10.86, -10.76, M.metalDark, { collide: false });
+    boxMM(ctx, -24.85, -24.75, 0, 1.35, -10.86, -10.76, M.metalDark, { collide: false });
+    ctx.props.addBench(-25.8, -9.85, 0);
+  }
+
   // trees, bushes, benches
   for (let x = LOT.x0 + 3; x < LOT.x1 - 2; x += 7) {
     if (x > -17 && x < 1) continue;
@@ -1966,6 +1996,7 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
     chessTable: chessCenter,
     footballCenter: V(8, 0, 6),
     elevatorSpots: classrooms.elevatorSpots,
+    elevator,
     classrooms,
     detention: V(-10, FLOOR, -18.8),
     pages: [V(-22, 0, -35.5), V(39.5, 0, -18), V(-40.5, 0, 21.5)],
