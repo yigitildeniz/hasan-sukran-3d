@@ -79,17 +79,30 @@ export function speakNpcReply(text: string, profile: NpcProfile): void {
  * - Limits output to 1-2 short sentences (maxOutputTokens: 96).
  * - Never throws or freezes the game; falls back gracefully on any API/network error.
  */
+function buildScheduleFallback(userMsg: string, liveScheduleContext: string, fallback: string): string {
+  if (!liveScheduleContext) return fallback;
+  const q = userMsg.toLocaleLowerCase('tr-TR');
+  if (/(ders|hoca|öğretmen|teneffüs|öğle|program|saat|sonraki|beden|rehber|sınıf)/.test(q)) {
+    return liveScheduleContext.replace(/^Resmî Ders Programı Bilgisi[^:]*:\s*/, '');
+  }
+  return fallback;
+}
+
 export async function askGeminiAsNpc(
   profile: NpcProfile,
   userMessage: string,
   recentHistory: ChatTurn[] = [],
+  liveScheduleContext = '',
 ): Promise<GeminiReplyResult> {
   const cleanMsg = userMessage.trim().slice(0, 220);
   if (!cleanMsg) {
     return { text: profile.greeting, fromFallback: true };
   }
   if (!GEMINI_API_KEY) {
-    return { text: profile.greeting || DEFAULT_FALLBACK_REPLY, fromFallback: true };
+    return {
+      text: buildScheduleFallback(cleanMsg, liveScheduleContext, profile.greeting || DEFAULT_FALLBACK_REPLY),
+      fromFallback: true,
+    };
   }
 
   const waitMs = getGeminiCooldownMs();
@@ -113,11 +126,15 @@ export async function askGeminiAsNpc(
       parts: [{ text: t.text }],
     }));
 
+    const scheduleDirective = liveScheduleContext
+      ? ` ${liveScheduleContext} Oyuncu ders, öğretmen, sınıf öğretmeni, teneffüs veya sonraki ders hakkında sorarsa bu resmî bilgiyi doğru kullan.`
+      : '';
+
     const body = {
       systemInstruction: {
         parts: [
           {
-            text: `${profile.personality} Kurallar: Her zaman Türkçe konuş, cevabın kesinlikle 1 veya 2 kısa cümleyi geçmesin, doğal ve eğlenceli ol.`,
+            text: `${profile.personality}${scheduleDirective} Kurallar: Her zaman Türkçe konuş, cevabın kesinlikle 1 veya 2 kısa cümleyi geçmesin, doğal ve eğlenceli ol.`,
           },
         ],
       },
@@ -147,7 +164,7 @@ export async function askGeminiAsNpc(
 
     if (!res.ok) {
       return {
-        text: DEFAULT_FALLBACK_REPLY,
+        text: buildScheduleFallback(cleanMsg, liveScheduleContext, DEFAULT_FALLBACK_REPLY),
         fromFallback: true,
       };
     }

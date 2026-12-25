@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import studentsData from '../data/students.json';
 import { CONFIG } from '../game/config';
+import { getClassScheduleInfo } from '../systems/SchoolSchedule';
 import { nameTagTexture } from '../world/textures';
 import {
   CharacterModel,
@@ -200,9 +201,46 @@ export class CommunityStudents {
   }
 
   /**
-   * Switches 7/F and 8/A students between their classrooms (lesson time) and
-   * the school yard / corridor (recess time), matching the school bell cycle.
+   * Synchronizes 7/F and 8/A students with their real class timetable in `schedules.json`:
+   * - Regular lessons: seated inside their ground-floor classrooms (7/F or 8/A).
+   * - `BED` (Beden Eğitimi ve Spor) lessons: automatically go out to the schoolyard / sports court!
+   * - Recess / Öğle Arası / Outside school hours: roam across the corridor & schoolyard.
    */
+  applySchedule(dayIndex: number, minutesOfDay: number): void {
+    const statusCache = new Map<string, boolean>();
+    let anyOut = false;
+    for (const s of this.list) {
+      if (!s.classPos) continue;
+      let shouldBeOut = statusCache.get(s.def.className);
+      if (shouldBeOut === undefined) {
+        const info = getClassScheduleInfo(s.def.className, dayIndex, minutesOfDay);
+        // Out in yard/corridor if recess, lunch break, outside school hours, OR active `BED` (Beden Eğitimi) period!
+        shouldBeOut = !info || !info.isSchoolHours || info.isRecess || info.isPE;
+        statusCache.set(s.def.className, shouldBeOut);
+      }
+      if (shouldBeOut) {
+        anyOut = true;
+        if (s.inClass) {
+          s.inClass = false;
+          s.pos.copy(s.recessPos);
+          s.baseYaw = s.recessYaw;
+          s.model.root.position.copy(s.pos);
+          s.model.root.rotation.y = s.baseYaw;
+          s.tag.position.set(0, 2.02, 0);
+        }
+      } else if (!s.inClass) {
+        s.inClass = true;
+        s.pos.copy(s.classPos);
+        s.baseYaw = s.classYaw;
+        s.model.root.position.copy(s.pos);
+        s.model.root.rotation.y = s.baseYaw;
+        s.tag.position.set(0, 1.84, 0);
+      }
+    }
+    this.isRecess = anyOut;
+  }
+
+  /** Studio/helper override: force all classroom students out to recess or into their seats. */
   setRecess(isRecess: boolean): void {
     this.isRecess = isRecess;
     for (const s of this.list) {
@@ -269,9 +307,9 @@ export class CommunityStudents {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Keep 3D bodies visible from far away (250u) on matching elevation; roam & animate smoothly within 60u!
+    // Keep 3D bodies visible from far away (250u); pause animations & hide nameplates strictly beyond 45u!
     const cullDist = 250;
-    const animDist = CONFIG.graphics.isMobile ? 45 : 65;
+    const animDist = 45;
     for (const s of this.list) {
       if (s.claimedByPlayer) {
         s.model.root.visible = false;
@@ -293,14 +331,16 @@ export class CommunityStudents {
       }
 
       const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
-      s.tag.visible = d < 5.6 && sameFloor;
+      s.tag.visible = d < 5.6 && d <= animDist && sameFloor;
 
       // Classroom seated students sit naturally at their desks
       if (s.inClass) {
         s.model.root.position.copy(s.pos);
-        const diff = THREE.MathUtils.euclideanModulo(s.baseYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-        s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 3.5));
-        if (d < animDist) s.model.update(dt, 0, { sit: true });
+        if (d <= animDist) {
+          const diff = THREE.MathUtils.euclideanModulo(s.baseYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+          s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 3.5));
+          s.model.update(dt, 0, { sit: true });
+        }
         continue;
       }
 
@@ -314,7 +354,7 @@ export class CommunityStudents {
         s.model.update(dt, 0, { wave: d > 1.5 });
       } else if (s.pauseTimer > 0) {
         s.pauseTimer -= dt;
-        if (d < animDist) {
+        if (d <= animDist) {
           s.model.update(dt, 0, { wave: d < 5.2 && d > 1.6 });
         }
       } else if (s.waypoints.length > 1) {
@@ -325,7 +365,7 @@ export class CommunityStudents {
         if (dist < 0.35) {
           s.wpIdx = (s.wpIdx + 1) % s.waypoints.length;
           s.pauseTimer = 1.4 + ((s.wpIdx * 1.37 + Math.abs(s.recessPos.x)) % 2.4);
-          if (d < animDist) s.model.update(dt, 0, {});
+          if (d <= animDist) s.model.update(dt, 0, {});
         } else {
           const step = Math.min(dist, s.walkSpeed * dt);
           s.pos.x += (dx / dist) * step;
@@ -334,7 +374,7 @@ export class CommunityStudents {
           const walkYaw = Math.atan2(-dx, -dz);
           const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
           s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 5.5));
-          if (d < animDist) s.model.update(dt, s.walkSpeed, {});
+          if (d <= animDist) s.model.update(dt, s.walkSpeed, {});
         }
       }
     }

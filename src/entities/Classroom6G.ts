@@ -51,6 +51,7 @@ const ENTRANCE_OUT = new THREE.Vector3(-10.0, 0, -11.5);
 const KANTIN_DOOR = new THREE.Vector3(21.5, FLOOR_Y, -18.6);
 const TR_CORRIDOR = new THREE.Vector3(10.4, FLOOR_Y, -18.8);
 const TR_DOOR_IN = new THREE.Vector3(10.4, FLOOR_Y, -22.2);
+const PE_TEACHER_YARD_SPOT = new THREE.Vector3(-22.8, 0, 11.2);
 
 interface TeacherEntry {
   id: TeacherId;
@@ -382,22 +383,24 @@ export class Classroom6G {
     return new THREE.Vector3(cx + Math.cos(a) * 3.0, 0, cz + Math.sin(a) * 2.8);
   }
 
-  /** Called whenever the active course or lesson/recess phase changes. */
+  /** Called whenever the active course or lesson/recess/PE phase changes. */
   applySchedule(snap: ScheduleSnapshot): void {
-    const recessChanged = snap.isRecess !== this.isRecess;
+    const outNow = snap.isRecess || snap.isPE;
+    const recessChanged = outNow !== this.isRecess;
     this.activeSnap = snap;
-    this.isRecess = snap.isRecess;
+    this.isRecess = outNow;
 
-    // 1) Coordinate all 11 teachers between Öğretmenler Odası and 6-G classroom!
+    // 1) Coordinate all 11 teachers between Öğretmenler Odası, 6-G classroom, and schoolyard (for BED6)!
     const nextTeacherId = snap.teacher.id;
     const nextTeacher = this.teachers.get(nextTeacherId);
+    const activeDest = snap.isPE ? PE_TEACHER_YARD_SPOT : this.teacherSpot;
 
     if (!this.initializedTeachers) {
       this.initializedTeachers = true;
       if (nextTeacher && !snap.isRecess) {
-        nextTeacher.pos.copy(this.teacherSpot);
+        nextTeacher.pos.copy(activeDest);
         nextTeacher.heading = Math.PI;
-        nextTeacher.model.root.position.copy(this.teacherSpot);
+        nextTeacher.model.root.position.copy(activeDest);
         nextTeacher.model.root.rotation.y = Math.PI;
         nextTeacher.mode = 'in_class';
         nextTeacher.path = [];
@@ -405,12 +408,15 @@ export class Classroom6G {
         this.updateTeacherTag(nextTeacher, snap.course.name);
       }
     } else {
-      // Send any teacher who shouldn't be in 6-G back to Öğretmenler Odası
+      // Send any teacher who shouldn't be teaching 6-G right now back to Öğretmenler Odası
       for (const t of this.teachers.values()) {
         const shouldTeach = !snap.isRecess && t.id === nextTeacherId;
         if (!shouldTeach && (t.mode === 'in_class' || t.mode === 'to_class')) {
           t.mode = 'to_lounge';
-          if (t.outdoorHome) {
+          if (t.pos.y < 0.2) {
+            // Returning from outdoor PE yard spot into Öğretmenler Odası
+            t.path = [ENTRANCE_OUT, CORRIDOR_MAIN, TR_CORRIDOR, TR_DOOR_IN, t.loungeSeat];
+          } else if (t.outdoorHome) {
             t.path = [DOOR_IN, CORRIDOR_G6, CORRIDOR_MAIN, ENTRANCE_OUT, t.loungeSeat];
           } else if (t.loungeSit) {
             t.path =
@@ -424,12 +430,17 @@ export class Classroom6G {
           this.updateTeacherTag(t, TEACHERS[t.id].subjectLabel);
         }
       }
-      // Dispatch active period's teacher from Öğretmenler Odası / branch post to 6-G!
+      // Dispatch active period's teacher from Öğretmenler Odası to 6-G (or to the schoolyard for BED6!)
       if (nextTeacher && !snap.isRecess) {
         this.updateTeacherTag(nextTeacher, snap.course.name);
         if (nextTeacher.mode !== 'in_class' && nextTeacher.mode !== 'to_class') {
           nextTeacher.mode = 'to_class';
-          if (nextTeacher.outdoorHome && nextTeacher.pos.z > -15) {
+          if (snap.isPE) {
+            nextTeacher.path =
+              nextTeacher.pos.y < 0.2
+                ? [PE_TEACHER_YARD_SPOT]
+                : [TR_DOOR_IN, TR_CORRIDOR, CORRIDOR_MAIN, ENTRANCE_OUT, PE_TEACHER_YARD_SPOT];
+          } else if (nextTeacher.outdoorHome && nextTeacher.pos.z > -15) {
             nextTeacher.path = [ENTRANCE_OUT, CORRIDOR_MAIN, CORRIDOR_G6, DOOR_IN, this.teacherSpot];
           } else if (nextTeacher.pos.x > 8 && nextTeacher.pos.z < -20.5) {
             nextTeacher.path = [TR_DOOR_IN, TR_CORRIDOR, CORRIDOR_G6, DOOR_IN, this.teacherSpot];
@@ -441,7 +452,7 @@ export class Classroom6G {
       }
     }
 
-    // 2) Dispatch students out with staggered delays & corridor lanes so they never bunch up
+    // 2) Dispatch students out (for recess, lunch break, OR BED6 PE lesson!) with staggered delays
     if (recessChanged) {
       this.students.forEach((s, idx) => {
         const laneZ = -19.1 + (idx % 4) * 0.45; // spread across corridor width, away from DUYURULAR wall
@@ -449,25 +460,31 @@ export class Classroom6G {
         const corrMain = new THREE.Vector3(CORRIDOR_MAIN.x + ((idx % 3) - 1) * 0.8, FLOOR_Y, laneZ);
         const entOut = new THREE.Vector3(ENTRANCE_OUT.x + ((idx % 5) - 2) * 0.9, 0, ENTRANCE_OUT.z);
         const kDoor = new THREE.Vector3(KANTIN_DOOR.x, FLOOR_Y, laneZ);
+        const peYardSpot = new THREE.Vector3(
+          -20.5 + (idx % 6) * 2.1,
+          0,
+          5.5 + Math.floor(idx / 6) * 2.4,
+        );
+        const outHome = snap.isPE ? peYardSpot : s.recessHome;
 
         s.exitDelay = (idx % 8) * 0.24;
-        if (snap.isRecess) {
+        if (outNow) {
           s.seated = false;
-          s.recessTarget.copy(s.recessHome);
-          if (s.recessGroup === 'kantin') {
+          s.recessTarget.copy(outHome);
+          if (!snap.isPE && s.recessGroup === 'kantin') {
             if (s.pos.x > 20.5) {
-              s.path = [s.recessHome];
+              s.path = [outHome];
             } else if (s.pos.z > -20.5) {
-              s.path = [kDoor, s.recessHome];
+              s.path = [kDoor, outHome];
             } else {
-              s.path = [DOOR_IN, corrG6, kDoor, s.recessHome];
+              s.path = [DOOR_IN, corrG6, kDoor, outHome];
             }
           } else if (s.pos.z > -15.5) {
-            s.path = [s.recessHome];
+            s.path = [outHome];
           } else if (s.pos.z > -20.5) {
-            s.path = [corrMain, entOut, s.recessHome];
+            s.path = [corrMain, entOut, outHome];
           } else {
-            s.path = [DOOR_IN, corrG6, corrMain, entOut, s.recessHome];
+            s.path = [DOOR_IN, corrG6, corrMain, entOut, outHome];
           }
           s.pathIdx = 0;
         } else {
@@ -866,7 +883,7 @@ export class Classroom6G {
           s.heading = Math.atan2(-dx, -dz);
           s.model.root.position.copy(s.pos);
           s.model.root.rotation.y = s.heading;
-          if (sd < 55) s.model.update(dt, walkSpd, {});
+          if (sd < 45) s.model.update(dt, walkSpd, {});
         }
       } else if (this.isRecess) {
         // Soft separation from other students so nobody stacks on top of each other
@@ -897,7 +914,7 @@ export class Classroom6G {
           s.heading = Math.atan2(-dx, -dz);
           s.model.root.position.copy(s.pos);
           s.model.root.rotation.y = s.heading;
-          if (sd < 55) s.model.update(dt, playSpd, {});
+          if (sd < 45) s.model.update(dt, playSpd, {});
         } else {
           s.model.root.position.copy(s.pos);
           if (sd < 45) s.model.update(dt, 0, { wave: sd < 4.5 });

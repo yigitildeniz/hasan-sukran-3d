@@ -561,11 +561,17 @@ export class HUD {
         this.schedTeacherEl.textContent = 'Ali Kerem okul önünde!';
       } else {
         this.schedLessonEl.textContent = `${phaseIcon} ${sc.dayPhase} • Serbest Zaman`;
-        this.schedTeacherEl.textContent = 'Okul 08:30’da açılır';
+        this.schedTeacherEl.textContent = 'Dersler 08:40’ta başlar';
       }
+    } else if (sc.isLunchBreak) {
+      this.schedLessonEl.textContent = `🍽️ ÖĞLE ARASI (${sc.minutesLeft} dk)`;
+      this.schedTeacherEl.textContent = `13:00 Sonraki: ${sc.nextCourse.name}`;
     } else if (sc.isRecess) {
       this.schedLessonEl.textContent = `🔔 TENEFFÜS (${sc.minutesLeft} dk)`;
       this.schedTeacherEl.textContent = `Sonraki: ${sc.nextCourse.name}`;
+    } else if (sc.isPE) {
+      this.schedLessonEl.textContent = `🏃 ${sc.course.name} (Bahçe)`;
+      this.schedTeacherEl.textContent = `${sc.teacher.name} (${sc.minutesLeft} dk)`;
     } else {
       this.schedLessonEl.textContent = sc.course.name;
       this.schedTeacherEl.textContent = `${sc.teacher.name} (${sc.minutesLeft} dk)`;

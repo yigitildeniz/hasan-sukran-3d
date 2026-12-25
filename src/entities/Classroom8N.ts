@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getClassScheduleInfo } from '../systems/SchoolSchedule';
 import { CharacterModel, type CharacterLook } from './Character';
 import { nameTagTexture, roundRect, signTexture } from '../world/textures';
 
@@ -19,6 +20,12 @@ interface Student8NEntry {
   col: 0 | 1 | 2;
   look: CharacterLook;
   seatPos: THREE.Vector3;
+  pos: THREE.Vector3;
+  outWaypoints: THREE.Vector3[];
+  wpIdx: number;
+  walkSpeed: number;
+  pauseTimer: number;
+  inClass: boolean;
   model: CharacterModel;
   tag: THREE.Sprite;
   line: string;
@@ -162,12 +169,38 @@ export class Classroom8N {
       tag.visible = false;
       model.root.add(tag);
 
+      // Natural outdoor/corridor spots for 8/N during recess, lunch break, and BED8 PE lessons!
+      const inWestCorridor = idx < 6;
+      const outHome = inWestCorridor
+        ? new THREE.Vector3(-36.8 + idx * 2.4, FLOOR_Y, idx % 2 === 0 ? -18.3 : -19.1)
+        : new THREE.Vector3(
+            -42.0 + ((idx - 6) % 5) * 3.8,
+            0,
+            -1.0 + Math.floor((idx - 6) / 5) * 5.2,
+          );
+      const outWaypoints = inWestCorridor
+        ? [
+            outHome.clone(),
+            new THREE.Vector3(THREE.MathUtils.clamp(outHome.x + 2.8, -37.5, -20.5), FLOOR_Y, outHome.z),
+          ]
+        : [
+            outHome.clone(),
+            new THREE.Vector3(THREE.MathUtils.clamp(outHome.x + 2.6, -43.5, -23.5), 0, THREE.MathUtils.clamp(outHome.z + 2.2, -3.5, 22.0)),
+            new THREE.Vector3(THREE.MathUtils.clamp(outHome.x - 2.2, -43.5, -23.5), 0, THREE.MathUtils.clamp(outHome.z - 1.8, -3.5, 22.0)),
+          ];
+
       this.students.push({
         id: spec.id,
         displayName,
         col: spec.col,
         look: spec.look,
         seatPos,
+        pos: seatPos.clone(),
+        outWaypoints,
+        wpIdx: idx % outWaypoints.length,
+        walkSpeed: 1.2 + (idx % 5) * 0.14,
+        pauseTimer: (idx % 6) * 0.5,
+        inClass: true,
         model,
         tag,
         line: spec.line ?? DEFAULT_LINES[idx % DEFAULT_LINES.length],
@@ -245,8 +278,8 @@ export class Classroom8N {
     let bestDist = 2.4;
     for (const s of this.students) {
       if (s.claimedByPlayer) continue;
-      const d = Math.hypot(playerPos.x - s.seatPos.x, playerPos.z - s.seatPos.z);
-      if (d < bestDist && Math.abs(playerPos.y - s.seatPos.y) < 1.5) {
+      const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
+      if (d < bestDist && Math.abs(playerPos.y - s.pos.y) < 1.5) {
         best = s;
         bestDist = d;
       }
@@ -261,20 +294,63 @@ export class Classroom8N {
     return `${near.entry.displayName} (8/N) ile konuş`;
   }
 
-  /** Proximity lookup for Gemini AI chat across all 26 8/N students. */
+  /** Proximity lookup for Gemini AI chat across all 26 8/N students (tracks both desk & recess/PE yard positions!). */
   getNearestChatNpc(
     playerPos: THREE.Vector3,
     maxDist = 3.4,
   ): { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null {
     let best: { id: string; name: string; color: string; dist: number; getPos: () => THREE.Vector3 } | null = null;
     for (const s of this.students) {
-      if (s.claimedByPlayer || Math.abs(playerPos.y - s.seatPos.y) > 1.5) continue;
-      const d = Math.hypot(playerPos.x - s.seatPos.x, playerPos.z - s.seatPos.z);
+      if (s.claimedByPlayer || Math.abs(playerPos.y - s.pos.y) > 1.5) continue;
+      const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
       if (d <= maxDist && (!best || d < best.dist)) {
-        best = { id: s.id, name: `${s.displayName} (8/N)`, color: s.tagColor, dist: d, getPos: () => s.seatPos };
+        best = { id: s.id, name: `${s.displayName} (8/N)`, color: s.tagColor, dist: d, getPos: () => s.pos };
       }
     }
     return best;
+  }
+
+  /** Syncs 8/N students with 8/N's official schedule in `schedules.json` (recess, lunch break, and BED8 PE yard lessons). */
+  applySchedule(dayIndex: number, minutesOfDay: number): void {
+    const info = getClassScheduleInfo('8/N', dayIndex, minutesOfDay);
+    const shouldBeOut = !info || !info.isSchoolHours || info.isRecess || info.isPE;
+    for (let i = 0; i < this.students.length; i++) {
+      const s = this.students[i];
+      if (shouldBeOut && s.inClass) {
+        s.inClass = false;
+        // During BED8 (PE), even the 6 corridor students join the basketball/sports court in the yard!
+        const dest =
+          info?.isPE && s.outWaypoints[0].y > 0.2
+            ? new THREE.Vector3(-38.0 + (i % 6) * 2.2, 0, 4.0)
+            : s.outWaypoints[0];
+        s.pos.copy(dest);
+        s.model.root.position.copy(s.pos);
+        s.tag.position.set(0, 1.98, 0);
+      } else if (!shouldBeOut && !s.inClass) {
+        s.inClass = true;
+        s.pos.copy(s.seatPos);
+        s.model.root.position.copy(s.seatPos);
+        s.model.root.rotation.y = 0;
+        s.model.update(0.016, 0, { sit: true });
+        s.tag.position.set(0, 1.66, 0);
+      }
+    }
+  }
+
+  /** Gentle non-lethal separation when walking among 8/N students during recess or PE. */
+  separatePlayer(playerPos: THREE.Vector3): void {
+    const minR = 0.66;
+    for (const s of this.students) {
+      if (s.claimedByPlayer || s.inClass || Math.abs(playerPos.y - s.pos.y) > 1.2) continue;
+      const dx = playerPos.x - s.pos.x;
+      const dz = playerPos.z - s.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.001 && d < minR) {
+        const push = minR - d;
+        playerPos.x += (dx / d) * push;
+        playerPos.z += (dz / d) * push;
+      }
+    }
   }
 
   tryInteract(playerPos: THREE.Vector3, inVehicle: boolean): { speaker: string; line: string } | null {
@@ -290,7 +366,7 @@ export class Classroom8N {
       'Çıkışta Abla Fatma’nın kırtasiyesinden yeni test defteri alacağım!',
     ];
     const line = pool[this.lineCursor % pool.length];
-    this.showBubble(entry.seatPos, `${entry.displayName} • 8/N`, line, entry.tagColor);
+    this.showBubble(entry.pos, `${entry.displayName} • 8/N`, line, entry.tagColor);
     return { speaker: `${entry.displayName} (8/N)`, line };
   }
 
@@ -305,18 +381,70 @@ export class Classroom8N {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Indoor culling: hide 8/N room & 26 seated students while player is outside or far away
     const indoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
-    const roomDist = Math.hypot(playerPos.x - -34, playerPos.z - -25.5);
-    this.root.visible = indoors && roomDist < 42;
-    if (!this.root.visible) return;
+    const cullDist = 250;
+    const animDist = 45;
+    this.root.visible = true;
 
     for (const s of this.students) {
-      if (s.claimedByPlayer) continue;
-      const sd = Math.hypot(playerPos.x - s.seatPos.x, playerPos.z - s.seatPos.z);
-      s.tag.visible = sd < 2.8 && Math.abs(playerPos.y - s.seatPos.y) < 1.8;
-      if (sd < 28) {
-        s.model.update(dt, 0, { sit: true });
+      if (s.claimedByPlayer) {
+        s.model.root.visible = false;
+        s.tag.visible = false;
+        continue;
+      }
+      // Hide indoor seated/corridor students when player is outdoors; keep yard students visible up to 250u!
+      const studentIndoors = s.pos.y >= 0.3 && s.pos.z < -15.8;
+      if (studentIndoors && !indoors) {
+        s.model.root.visible = false;
+        s.tag.visible = false;
+        continue;
+      }
+      const sd = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
+      const visible = sd < cullDist;
+      s.model.root.visible = visible;
+      if (!visible) {
+        s.tag.visible = false;
+        continue;
+      }
+
+      const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
+      s.tag.visible = sd < 2.8 && sd <= animDist && sameFloor;
+
+      if (s.inClass) {
+        if (sd <= animDist) {
+          s.model.update(dt, 0, { sit: true });
+        }
+        continue;
+      }
+
+      // Roaming naturally in the yard / corridor during recess, lunch break, or BED8 PE!
+      if (sd < 3.0 && sameFloor) {
+        const targetYaw = Math.atan2(-(playerPos.x - s.pos.x), -(playerPos.z - s.pos.z));
+        const diff = THREE.MathUtils.euclideanModulo(targetYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+        s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 5.0));
+        s.model.update(dt, 0, { wave: sd > 1.4 });
+      } else if (s.pauseTimer > 0) {
+        s.pauseTimer -= dt;
+        if (sd <= animDist) s.model.update(dt, 0, { wave: sd < 4.5 });
+      } else if (s.outWaypoints.length > 1) {
+        const target = s.outWaypoints[s.wpIdx];
+        const dx = target.x - s.pos.x;
+        const dz = target.z - s.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.35) {
+          s.wpIdx = (s.wpIdx + 1) % s.outWaypoints.length;
+          s.pauseTimer = 1.5 + ((s.wpIdx * 1.3) % 2.2);
+          if (sd <= animDist) s.model.update(dt, 0, {});
+        } else {
+          const step = Math.min(dist, s.walkSpeed * dt);
+          s.pos.x += (dx / dist) * step;
+          s.pos.z += (dz / dist) * step;
+          s.model.root.position.copy(s.pos);
+          const walkYaw = Math.atan2(-dx, -dz);
+          const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+          s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 5.5));
+          if (sd <= animDist) s.model.update(dt, s.walkSpeed, {});
+        }
       }
     }
 

@@ -9,7 +9,16 @@ import { CollisionWorld } from '../systems/Collision';
 import { HeatSystem } from '../systems/HeatSystem';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ShopSystem } from '../systems/ShopSystem';
-import { SchoolSchedule, type ScheduleSnapshot } from '../systems/SchoolSchedule';
+import {
+  SchoolSchedule,
+  TEACHERS,
+  describeStudentScheduleForAi,
+  describeTeacherScheduleForAi,
+  getClassScheduleInfo,
+  getTeacherScheduleInfo,
+  type ScheduleSnapshot,
+  type TeacherId,
+} from '../systems/SchoolSchedule';
 import { StreetLifeSystem } from '../systems/StreetLife';
 import { WeatherSystem } from '../systems/WeatherSystem';
 import { EmergencyServices } from '../systems/EmergencyServices';
@@ -1316,16 +1325,36 @@ export class Game {
 
   private syncScheduleVisuals(snap: ScheduleSnapshot): void {
     this.classroom6G.applySchedule(snap);
-    this.communityStudents.setRecess(snap.isRecess);
-    if (snap.isRecess) {
+    this.classroom8N.applySchedule(this.schedule.dayIndex, this.schedule.minutesOfDay);
+    this.communityStudents.applySchedule(this.schedule.dayIndex, this.schedule.minutesOfDay);
+    if (snap.isLunchBreak) {
+      this.schoolSpots.blackboard.draw(
+        '6-G  •  🍽️ ÖĞLE ARASI',
+        `${snap.dayName} ${snap.timeText} (12:10–13:00)`,
+        [
+          'Öğrenciler öğle arasında bahçe, koridor ve kantinde!',
+          `5. Ders (13:00): ${snap.nextCourse.name}`,
+          'Sınıf Öğretmeni: Mehrican Kırçiçek Karlıdağ',
+        ],
+      );
+    } else if (snap.isRecess) {
       this.schoolSpots.blackboard.draw(
         '6-G  •  🔔 TENEFFÜS',
         `${snap.dayName} ${snap.timeText}`,
         [
           'Öğrenciler bahçe, koridor ve kantinde teneffüste!',
           `Sonraki Ders: ${snap.nextCourse.name}`,
-          'Zil çalınca herkes 6-G sırasına dönecek.',
+          'Zil çalınca herkes sınıfına dönecek.',
         ],
+      );
+    } else if (snap.isPE) {
+      this.schoolSpots.blackboard.draw(
+        `6-G  •  🏃 ${snap.course.name}`,
+        `${snap.teacher.name} (Bahçede / Sahada)`,
+        [
+          '6-G sınıfı Beden Eğitimi dersi için okul bahçesinde!',
+          ...snap.course.boardLines.slice(0, 2),
+        ] as [string, string, string],
       );
     } else {
       this.schoolSpots.blackboard.draw(
@@ -1342,17 +1371,37 @@ export class Game {
     this.syncScheduleVisuals(snap);
     if (tick.bellRang === 'recess') {
       this.audio.schoolBell();
-      this.hud.showToast(
-        '🔔 Teneffüs Zili Çaldı!',
-        `6-G, 7/F ve 8/A bahçeye ve koridora çıkıyor · Sonraki ders: ${snap.nextCourse.name}`,
-        'green',
-        4.2,
-      );
+      if (!snap.isSchoolHours) {
+        this.hud.showToast(
+          '🔔 Son Ders Zili Çaldı (15:30)!',
+          'Dersler bitti · Öğrenciler bahçeye ve okul çıkışına dağılıyor!',
+          'green',
+          4.2,
+        );
+      } else if (snap.isLunchBreak) {
+        this.hud.showToast(
+          '🍽️ Öğle Arası Başladı (12:10–13:00)!',
+          `Tüm sınıflar bahçe ve kantine çıkıyor · 13:00'te 5. ders: ${snap.nextCourse.name}`,
+          'green',
+          4.4,
+        );
+      } else {
+        this.hud.showToast(
+          '🔔 Teneffüs Zili Çaldı!',
+          `6-G, 7/F, 8/A ve 8/N bahçeye ve koridora çıkıyor · Sonraki: ${snap.nextCourse.name}`,
+          'green',
+          4.2,
+        );
+      }
     } else if (tick.bellRang === 'lesson') {
       this.audio.schoolBell();
+      const peClasses = ['6/G', '7/F', '8/A', '8/N'].filter(
+        (c) => getClassScheduleInfo(c, this.schedule.dayIndex, this.schedule.minutesOfDay)?.isPE,
+      );
+      const peNote = peClasses.length > 0 ? ` · 🏃 Beden Eğitimi bahçede: ${peClasses.join(', ')}` : '';
       this.hud.showToast(
-        `🔔 Ders Başladı: ${snap.course.name}`,
-        `Öğretmen: ${snap.teacher.name} · 6-G, 7/F ve 8/A sınıflarına dönüyor!`,
+        `🔔 ${snap.period}. Ders Başladı: ${snap.course.name}`,
+        `6-G: ${snap.teacher.name}${peNote}`,
         'gold',
         4.4,
       );
@@ -1913,6 +1962,7 @@ export class Game {
             }
           }
           this.campusBots.separatePlayerFromBots(this.player.pos);
+          this.classroom8N.separatePlayer(this.player.pos);
           this.communityStudents.separatePlayer(this.player.pos);
           this.schoolFaculty.separatePlayer(this.player.pos);
           this.streetLife.separatePlayerFromPedestrians(this.player.pos);
@@ -2138,12 +2188,59 @@ export class Game {
       getPosition: () => THREE.Vector3,
       actionLabel?: string,
       onAction?: () => void,
+      scheduleSpec?: { kind: 'student'; className: string } | { kind: 'teacher'; teacherName: string },
     ) => {
       if (dist <= bestDist) {
         bestDist = dist;
+        const getLiveContext = scheduleSpec
+          ? () =>
+              scheduleSpec.kind === 'student'
+                ? describeStudentScheduleForAi(scheduleSpec.className, this.schedule.dayIndex, this.schedule.minutesOfDay)
+                : describeTeacherScheduleForAi(scheduleSpec.teacherName, this.schedule.dayIndex, this.schedule.minutesOfDay)
+          : undefined;
+        const getLiveGreeting = scheduleSpec
+          ? () => {
+              if (scheduleSpec.kind === 'student') {
+                const st = getClassScheduleInfo(scheduleSpec.className, this.schedule.dayIndex, this.schedule.minutesOfDay);
+                if (!st) return null;
+                const shortName = name.replace(/\s*\(.*?\)\s*$/, '').trim();
+                if (!st.isSchoolHours) {
+                  return `Selam! Ben ${st.className}’den ${shortName}. Sınıf öğretmenimiz ${st.homeroomTeacher}; dersler bitti, sonraki ilk dersimiz ${st.nextSlot.subject}!`;
+                }
+                if (st.isLunchBreak) {
+                  return `Selam! Ben ${st.className}’den ${shortName}. Öğle arasındayız (12:10–13:00), 13:00’te ${st.nextSlot.subject} (${st.nextSlot.teacher}) dersimiz var!`;
+                }
+                if (st.isRecess) {
+                  return `Selam! Ben ${st.className}’den ${shortName}. Teneffüsteyiz, bir sonraki dersimiz ${st.nextSlot.subject} (${st.nextSlot.teacher}) — sınıf öğretmenimiz ${st.homeroomTeacher}!`;
+                }
+                const cur = st.currentSlot!;
+                return cur.isPE
+                  ? `Selam! Ben ${st.className}’den ${shortName}. Şu an ${cur.teacher} ile Beden Eğitimi dersindeyiz, o yüzden bahçedeyiz! Sonraki ders: ${st.nextSlot.subject}.`
+                  : `Selam! Ben ${st.className}’den ${shortName}. Şu an ${cur.period}. derste ${cur.subject} (${cur.teacher}) işliyoruz; sonraki dersimiz ${st.nextSlot.subject}!`;
+              }
+              const tc = getTeacherScheduleInfo(scheduleSpec.teacherName, this.schedule.dayIndex, this.schedule.minutesOfDay);
+              if (!tc) return null;
+              const hr = tc.homeroomClass ? ` (${tc.homeroomClass} sınıf öğretmeniyim)` : '';
+              if (tc.isSchoolHours && !tc.isRecess && tc.currentTeaching) {
+                const nxt = tc.nextTeaching ? `, sonraki dersim ${tc.nextTeaching.className}’ye ${tc.nextTeaching.subject}` : '';
+                return `Merhaba evladım! Ben ${tc.teacherName}${hr}. Şu an ${tc.currentTeaching.className} sınıfına ${tc.currentTeaching.subject} dersindeyim${nxt}.`;
+              }
+              if (tc.isLunchBreak) {
+                const nxt = tc.nextTeaching ? ` 13:00’te ${tc.nextTeaching.className} sınıfına ${tc.nextTeaching.subject} dersim var.` : '';
+                return `Merhaba evladım! Ben ${tc.teacherName}${hr}. Öğle arasındayız.${nxt}`;
+              }
+              if (tc.isRecess && tc.isSchoolHours) {
+                const nxt = tc.nextTeaching ? ` Bir sonraki dersim ${tc.nextTeaching.className} sınıfında ${tc.nextTeaching.subject}.` : '';
+                return `Merhaba evladım! Ben ${tc.teacherName}${hr}. Teneffüsteyiz.${nxt}`;
+              }
+              return null;
+            }
+          : undefined;
         best = {
           profile: getNpcProfile(id, name, color),
           getPosition,
+          getLiveContext,
+          getLiveGreeting,
           actionLabel,
           onAction,
         };
@@ -2213,23 +2310,68 @@ export class Game {
 
     // 4. 6-G Students & All 11 Teachers
     const c6g = this.classroom6G.getNearestChatNpc(playerPos, bestDist);
-    if (c6g) consider(c6g.dist, c6g.id, c6g.name, c6g.color, c6g.getPos);
+    if (c6g) {
+      const is6GTeacher = Object.prototype.hasOwnProperty.call(TEACHERS, c6g.id as TeacherId);
+      consider(
+        c6g.dist,
+        c6g.id,
+        c6g.name,
+        c6g.color,
+        c6g.getPos,
+        undefined,
+        undefined,
+        is6GTeacher ? { kind: 'teacher', teacherName: c6g.name } : { kind: 'student', className: '6/G' },
+      );
+    }
 
     // 5. 8/N Students (26 students), Community Students (students.json) & Distributed Campus Faculty
     const c8n = this.classroom8N.getNearestChatNpc(playerPos, bestDist);
-    if (c8n) consider(c8n.dist, c8n.id, c8n.name, c8n.color, c8n.getPos);
+    if (c8n) {
+      consider(c8n.dist, c8n.id, c8n.name, c8n.color, c8n.getPos, undefined, undefined, {
+        kind: 'student',
+        className: '8/N',
+      });
+    }
 
     const comm = this.communityStudents.getNearestChatNpc(playerPos, bestDist);
-    if (comm) consider(comm.dist, comm.id, comm.name, comm.color, comm.getPos);
+    if (comm) {
+      const clsMatch = comm.name.match(/\(([^)]+)\)\s*$/);
+      const clsKey = clsMatch ? clsMatch[1].trim() : '';
+      const isRealClass = /^[5678]\/[A-N]$/.test(clsKey) && comm.id !== 'student_7c_zeynep';
+      consider(
+        comm.dist,
+        comm.id,
+        comm.name,
+        comm.color,
+        comm.getPos,
+        undefined,
+        undefined,
+        isRealClass ? { kind: 'student', className: clsKey } : undefined,
+      );
+    }
 
     const fac = this.schoolFaculty.getNearestChatNpc(playerPos, bestDist);
-    if (fac) consider(fac.dist, fac.id, fac.name, fac.color, fac.getPos);
+    if (fac) {
+      consider(fac.dist, fac.id, fac.name, fac.color, fac.getPos, undefined, undefined, {
+        kind: 'teacher',
+        teacherName: fac.name,
+      });
+    }
 
-    // 6. Kardeş Payı Market Duo (Zümra & Nisa)
+    // 6. Kardeş Payı Market Duo (Zümra & Nisa — 6/G students)
     const dMarket = Math.hypot(playerPos.x - this.marketDuo.center.x, playerPos.z - this.marketDuo.center.z);
     if (dMarket <= bestDist && Math.abs(playerPos.y) < 1.6) {
       const isZumra = playerPos.z < 13.68;
-      consider(dMarket, isZumra ? 'zumra' : 'nisa', isZumra ? 'Zümra' : 'Nisa', isZumra ? '#ff8f5c' : '#e11d48', () => this.marketDuo.center);
+      consider(
+        dMarket,
+        isZumra ? 'zumra' : 'nisa',
+        isZumra ? 'Zümra' : 'Nisa',
+        isZumra ? '#ff8f5c' : '#e11d48',
+        () => this.marketDuo.center,
+        undefined,
+        undefined,
+        { kind: 'student', className: '6/G' },
+      );
     }
 
     // 7. Street Pedestrians

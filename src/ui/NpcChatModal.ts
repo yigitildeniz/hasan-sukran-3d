@@ -14,6 +14,8 @@ const TTS_PREF_KEY = 'hasan_sukran_npc_tts_v1';
 export interface ActiveNpcChatTarget {
   profile: NpcProfile;
   getPosition: () => THREE.Vector3;
+  getLiveContext?: () => string;
+  getLiveGreeting?: () => string | null;
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -171,8 +173,9 @@ export class NpcChatModal {
       this.actionBtn.hidden = true;
     }
 
-    // Rotate through fresh personality & time-of-day lines whenever opening (0 API calls on open!)
-    const freshGreeting = pickNpcGreeting(profile, phase);
+    // Rotate through fresh personality & live schedule lines whenever opening (0 API calls on open!)
+    const liveGreeting = target.getLiveGreeting?.();
+    const freshGreeting = liveGreeting || pickNpcGreeting(profile, phase);
     let turns = this.history.get(profile.id);
     if (!turns || turns.length <= 1) {
       turns = [{ role: 'model', text: freshGreeting }];
@@ -250,7 +253,8 @@ export class NpcChatModal {
     const token = ++this.requestToken;
     this.renderMessages(turns, profile, true);
 
-    const res = await askGeminiAsNpc(profile, text, priorHistory);
+    const liveCtx = this.activeTarget.getLiveContext?.() ?? '';
+    const res = await askGeminiAsNpc(profile, text, priorHistory, liveCtx);
     this.sendBtn.disabled = false;
 
     // If modal closed or switched to another NPC while waiting, ignore UI update safely
