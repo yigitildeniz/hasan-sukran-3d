@@ -381,7 +381,7 @@ export class Classroom8N {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    const indoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
+    const indoors = playerPos.y >= 0.3 && playerPos.y < 2.4 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
     const cullDist = 250;
     const animDist = 45;
     this.root.visible = true;

@@ -149,15 +149,17 @@ export class AuthorityNPC {
         ? CONFIG.npc.viewRange * 0.58
         : CONFIG.npc.viewRange;
 
+    const sameElevation = Math.abs(this.pos.y - player.pos.y) < 2.4;
     let visible = false;
-    if (dist < visRange && (dot > halfFovCos || dist < 2.6)) {
+    if (sameElevation && dist < visRange && (dot > halfFovCos || dist < 2.6)) {
       const eyeY = Math.max(this.pos.y, player.pos.y) + 1.35;
       visible = !collision.segmentBlocked(this.pos.x, this.pos.z, player.pos.x, player.pos.z, eyeY);
     }
 
     const heard =
-      (player.inVehicle && dist < CONFIG.npc.hearVehicle && player.inSchool) ||
-      (player.sprinting && dist < CONFIG.npc.hearSprint && player.inSchool);
+      sameElevation &&
+      ((player.inVehicle && dist < CONFIG.npc.hearVehicle && player.inSchool) ||
+        (player.sprinting && dist < CONFIG.npc.hearSprint && player.inSchool));
 
     this.seesPlayer = visible && (infraction || this.state === 'chase' || dist < 4.5);
 

@@ -341,7 +341,7 @@ export class Game {
 
     this.classroom6G = new Classroom6G(this.scene, this.schoolSpots.teacherSpot);
     this.classroom8N = new Classroom8N(this.scene);
-    this.communityStudents = new CommunityStudents(this.scene);
+    this.communityStudents = new CommunityStudents(this.scene, this.schoolSpots.classrooms);
     this.schoolFaculty = new SchoolFaculty(this.scene);
     this.manifestGroup = new ManifestGroup(this.scene, {
       onCountdownStart: () => {
@@ -459,12 +459,28 @@ export class Game {
                 5.0,
               );
             } else {
-              this.hud.showToast(
-                `👋 Hoş Geldin, ${appliedName}!`,
-                'Hasan Şükran 3D dünyasında keşfe hazırsın!',
-                'gold',
-                4.2,
-              );
+              const claimedComm = this.communityStudents.claimStudentByName(appliedName);
+              if (claimedComm) {
+                this.player.setLook(claimedComm.look);
+                if (claimedComm.seatPos) {
+                  this.schoolSpots.desk6G.copy(claimedComm.seatPos);
+                }
+                this.hud.showToast(
+                  `✨ ${claimedComm.name} (${claimedComm.className}) Olarak Başladın!`,
+                  claimedComm.seatPos
+                    ? `${claimedComm.className} sınıfındaki sıran hazır — asansör/koridorla sınıfına gidip [E] ile oturabilirsin!`
+                    : 'Hasan Şükran 3D dünyasında keşfe hazırsın!',
+                  'green',
+                  5.0,
+                );
+              } else {
+                this.hud.showToast(
+                  `👋 Hoş Geldin, ${appliedName}!`,
+                  'Hasan Şükran 3D dünyasında keşfe hazırsın!',
+                  'gold',
+                  4.2,
+                );
+              }
             }
           }
         }
@@ -717,19 +733,23 @@ export class Game {
     });
 
     this.elevatorModal = new ElevatorModal(hudHost, {
-      getCurrentFloor: () => (this.player.pos.y > 6.2 ? 3 : this.player.pos.y > 2.8 ? 2 : 1),
+      getCurrentFloor: () => this.player.currentFloor,
       onSelectFloor: (floor) => {
         const dest = this.schoolSpots.elevatorSpots[floor - 1];
         if (!dest) return;
-        this.player.teleport(dest, 0);
+        this.schoolSpots.classrooms.setVisibleFloor(floor);
+        this.schoolSpots.classrooms.syncSmartBoards(this.schedule.dayIndex, this.schedule.minutesOfDay, floor);
+        this.player.teleport(dest, 0, this.world.collision);
+        this.camera.position.set(this.player.pos.x, this.player.pos.y + CONFIG.player.eye, this.player.pos.z);
         this.audio.elevatorDing();
-        const desc =
-          floor === 1
-            ? '1. Kat (Zemin / Kantin, 6-G ve 8/N)'
-            : floor === 2
-              ? '2. Kat (7. Sınıflar · 7/F Sınıfı)'
-              : '3. Kat (8. Sınıflar · 8/A Sınıfı)';
-        this.hud.showToast(`🛗 ${floor}. Kata Geldin`, desc, 'green', 2.8);
+        const floorDescriptions: Record<1 | 2 | 3 | 4 | 5, string> = {
+          1: '1. Kat (Zemin • 6/G, 7/F, 8/A, 8/N, Kantin & İdare)',
+          2: '2. Kat (5. Sınıflar • 5/A – 5/M)',
+          3: '3. Kat (5/N ve 6. Sınıflar • 6/A – 6/M)',
+          4: '4. Kat (6/N ve 7. Sınıflar • 7/A – 7/M)',
+          5: '5. Kat (7/N ve 8. Sınıflar • 8/B – 8/M)',
+        };
+        this.hud.showToast(`🛗 ${floor}. Kata Geldin`, floorDescriptions[floor], 'green', 3.0);
       },
       onToggleOpen: (open) => {
         if (open) {
@@ -1054,28 +1074,106 @@ export class Game {
         return { id: s.def.id, fileSlug: s.def.fileSlug, name: s.def.name, className: s.def.className };
       };
 
-      const focusScene = (mode: '7f-ders' | '8a-ders' | 'teneffus-bahce') => {
+      const focusScene = (
+        mode:
+          | '7f-ders'
+          | '8a-ders'
+          | 'teneffus-bahce'
+          | '6g-sablon'
+          | '2kat-5a'
+          | '3kat-6m'
+          | '4kat-7g'
+          | '5kat-8g'
+          | 'asansor-5kat'
+          | 'beden-sahada',
+      ) => {
         this.scene.traverse((obj) => {
           if ((obj as THREE.Sprite).isSprite) obj.visible = false;
         });
+
+        const showClassInterior = (className: string, dayIdx = 0, minOfDay = 9 * 60) => {
+          const room = this.schoolSpots.classrooms.get(className);
+          if (!room) return;
+          this.schedule.syncExternal(dayIdx, minOfDay);
+          this.syncScheduleVisuals(this.schedule.snapshot());
+          this.schoolSpots.classrooms.setVisibleFloor(room.floor);
+          this.schoolSpots.classrooms.syncSmartBoards(dayIdx, minOfDay, room.floor);
+
+          if (room.facing === 'north') {
+            const cx = (room.bounds.minX + room.bounds.maxX) / 2;
+            this.camera.position.set(cx + 0.55, room.floorY + 2.02, room.bounds.maxZ - 0.55);
+            this.camera.lookAt(cx - 0.15, room.floorY + 1.38, room.bounds.minZ + 0.2);
+          } else {
+            const cz = (room.bounds.minZ + room.bounds.maxZ) / 2;
+            this.camera.position.set(room.bounds.minX + 0.75, room.floorY + 2.02, cz + 0.65);
+            this.camera.lookAt(room.bounds.maxX - 0.2, room.floorY + 1.38, cz - 0.15);
+          }
+          this.player.pos.copy(this.camera.position);
+          this.player.pos.y = room.floorY;
+          this.player.currentFloor = room.floor;
+          this.world.viewer.copy(this.camera.position);
+          this.classroom6G.update(0.016, this.player.pos);
+          this.classroom8N.update(0.016, this.player.pos);
+          this.communityStudents.update(0.016, this.player.pos);
+          // Show readable nameplates on up to 3 seated students clear of the center blackboard
+          let shownTags = 0;
+          for (const s of this.communityStudents.list) {
+            if (s.inClass && s.def.className === className) {
+              s.tag.visible = shownTags < 3;
+              if (s.tag.visible) shownTags += 1;
+            }
+          }
+        };
+
         if (mode === '7f-ders') {
-          this.communityStudents.setRecess(false);
-          this.player.pos.set(22.0, 0.6, -4.9);
-          this.communityStudents.update(0.016, this.player.pos);
-          this.camera.position.set(21.6, 2.35, -4.9);
-          this.camera.lookAt(28.5, 1.7, -4.9);
+          showClassInterior('7/F', 0, 9 * 60);
         } else if (mode === '8a-ders') {
-          this.communityStudents.setRecess(false);
-          this.player.pos.set(22.0, 0.6, 6.5);
+          showClassInterior('8/A', 0, 9 * 60);
+        } else if (mode === '6g-sablon') {
+          showClassInterior('6/G', 0, 9 * 60);
+        } else if (mode === '2kat-5a') {
+          // 2. Kat corridor showing 5/A..5/H door signs & open 5/A template room
+          this.schedule.syncExternal(0, 9 * 60);
+          this.syncScheduleVisuals(this.schedule.snapshot());
+          this.schoolSpots.classrooms.setVisibleFloor(2);
+          this.schoolSpots.classrooms.syncSmartBoards(0, 9 * 60, 2);
+          const fy = this.schoolSpots.elevatorSpots[1].y;
+          this.camera.position.set(-37.8, fy + 1.85, -18.2);
+          this.camera.lookAt(-18.0, fy + 1.75, -21.2);
+          this.player.pos.set(-37.8, fy, -18.2);
+          this.player.currentFloor = 2;
+          this.world.viewer.copy(this.camera.position);
+        } else if (mode === '3kat-6m') {
+          showClassInterior('6/M', 0, 9 * 60);
+        } else if (mode === '4kat-7g') {
+          showClassInterior('7/G', 0, 9 * 60);
+        } else if (mode === '5kat-8g') {
+          showClassInterior('8/G', 0, 9 * 60);
+        } else if (mode === 'asansor-5kat') {
+          this.schoolSpots.classrooms.setVisibleFloor(1);
+          this.camera.position.set(11.4, 2.15, -19.8);
+          this.camera.lookAt(12.6, 2.05, -16.4);
+          this.player.pos.set(11.4, 0.6, -19.8);
+          this.world.viewer.copy(this.camera.position);
+        } else if (mode === 'beden-sahada') {
+          // Pick a slot where BED is active so PE classes are on the concrete sports pitch!
+          this.schedule.syncExternal(0, 11 * 60);
+          this.syncScheduleVisuals(this.schedule.snapshot());
+          this.schoolSpots.classrooms.setVisibleFloor(1);
+          this.player.pos.set(-2.0, 0, 18.0);
+          this.classroom6G.update(0.016, this.player.pos);
+          this.classroom8N.update(0.016, this.player.pos);
           this.communityStudents.update(0.016, this.player.pos);
-          this.camera.position.set(21.6, 2.35, 6.5);
-          this.camera.lookAt(28.5, 1.7, 6.5);
+          this.camera.position.set(-2.5, 4.2, 20.5);
+          this.camera.lookAt(6.5, 1.2, 4.5);
+          this.world.viewer.copy(this.camera.position);
         } else {
           this.communityStudents.setRecess(true);
           this.player.pos.set(-10.0, 0, 22.0);
           this.communityStudents.update(0.016, this.player.pos);
           this.camera.position.set(-10.0, 4.5, 24.0);
           this.camera.lookAt(-12.0, 1.2, 6.0);
+          this.world.viewer.copy(this.camera.position);
         }
         this.env.update(this.player.pos);
         this.composer.render();
@@ -1235,9 +1333,16 @@ export class Game {
   }
 
   private currentZone(): Zone | null {
-    const { x, z } = this.player.pos;
+    const { x, y, z } = this.player.pos;
     for (const zone of this.world.zones) {
-      if (x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) {
+      if (
+        x >= zone.minX &&
+        x <= zone.maxX &&
+        z >= zone.minZ &&
+        z <= zone.maxZ &&
+        (zone.minY === undefined || y >= zone.minY) &&
+        (zone.maxY === undefined || y <= zone.maxY)
+      ) {
         return zone;
       }
     }
@@ -1327,6 +1432,11 @@ export class Game {
     this.classroom6G.applySchedule(snap);
     this.classroom8N.applySchedule(this.schedule.dayIndex, this.schedule.minutesOfDay);
     this.communityStudents.applySchedule(this.schedule.dayIndex, this.schedule.minutesOfDay);
+    this.schoolSpots.classrooms.syncSmartBoards(
+      this.schedule.dayIndex,
+      this.schedule.minutesOfDay,
+      this.player?.currentFloor ?? 1,
+    );
     if (snap.isLunchBreak) {
       this.schoolSpots.blackboard.draw(
         '6-G  •  🍽️ ÖĞLE ARASI',
@@ -1388,20 +1498,21 @@ export class Game {
       } else {
         this.hud.showToast(
           '🔔 Teneffüs Zili Çaldı!',
-          `6-G, 7/F, 8/A ve 8/N bahçeye ve koridora çıkıyor · Sonraki: ${snap.nextCourse.name}`,
+          `Tüm sınıflar bahçe ve koridora çıkıyor · Sonraki: ${snap.nextCourse.name}`,
           'green',
           4.2,
         );
       }
     } else if (tick.bellRang === 'lesson') {
       this.audio.schoolBell();
-      const peClasses = ['6/G', '7/F', '8/A', '8/N'].filter(
-        (c) => getClassScheduleInfo(c, this.schedule.dayIndex, this.schedule.minutesOfDay)?.isPE,
-      );
-      const peNote = peClasses.length > 0 ? ` · 🏃 Beden Eğitimi bahçede: ${peClasses.join(', ')}` : '';
+      const peClasses = this.schoolSpots.classrooms.orderedList
+        .map((r) => r.className)
+        .filter((c) => getClassScheduleInfo(c, this.schedule.dayIndex, this.schedule.minutesOfDay)?.isPE);
+      const peShown = peClasses.length > 5 ? `${peClasses.slice(0, 5).join(', ')} +${peClasses.length - 5}` : peClasses.join(', ');
+      const peNote = peClasses.length > 0 ? ` · 🏃 Sahada (BED): ${peShown}` : '';
       this.hud.showToast(
         `🔔 ${snap.period}. Ders Başladı: ${snap.course.name}`,
-        `6-G: ${snap.teacher.name}${peNote}`,
+        `6/G: ${snap.teacher.name}${peNote}`,
         'gold',
         4.4,
       );
@@ -1635,7 +1746,7 @@ export class Game {
                 );
               } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
                 this.audio.interact();
-                this.hud.showToast('🛗 Asansör Kapalı', 'Asansör şimdilik kullanılamıyor — 7/F ve 8/A zemin katta!', 'red', 2.8);
+                this.elevatorModal.setOpen(true);
               } else if (
                 !this.player.vehicle &&
                 Math.hypot(
@@ -1910,9 +2021,10 @@ export class Game {
         const concertLive = sharedClock.manifestPhase === 'live';
         const stepIndoors =
           !!zone &&
-          ['corridor', '6g', '8n', '7f', '8a', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
-            zone.id,
-          );
+          (!!zone.indoors ||
+            ['corridor', '6g', '8n', '7f', '8a', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
+              zone.id,
+            ));
         this.classroom6G.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
         this.campusBots.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
         this.classroom6G.setEnesEventTarget(
@@ -2041,9 +2153,10 @@ export class Game {
     const zone = this.currentZone();
     const indoors =
       !!zone &&
-      ['corridor', '6g', '8n', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
-        zone.id,
-      );
+      (!!zone.indoors ||
+        ['corridor', '6g', '8n', '7f', '8a', 'office', 'teachers', 'mind_games', 'kantin', 'kirtasiye', 'kardesler', 'komagene', 'pidekebab', 'camii', 'apt_lobby'].includes(
+          zone.id,
+        ));
     this.weather.update(dt, this.player.pos, indoors);
     const zoneLabel = zone
       ? zone.label
@@ -2084,7 +2197,7 @@ export class Game {
         : null;
     const nearestChatNpc = !this.player.vehicle ? this.findNearestChatTarget(this.player.pos, 3.6) : null;
     const elevatorPrompt = !this.player.vehicle && this.isNearElevator(this.player.pos)
-      ? '🛗 Asansör şimdilik kullanılamıyor'
+      ? `🛗 Okul Asansörü (${this.player.currentFloor}. Kat • Kat Seç)`
       : null;
     const chessPrompt = !this.player.vehicle &&
       Math.hypot(this.player.pos.x - this.schoolSpots.chessTable.x, this.player.pos.z - this.schoolSpots.chessTable.z) <= 2.6

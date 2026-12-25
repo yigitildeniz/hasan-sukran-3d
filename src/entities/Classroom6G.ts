@@ -762,8 +762,8 @@ export class Classroom6G {
   }
 
   update(dt: number, playerPos: THREE.Vector3): void {
-    // Keep outdoor yard/recess 6-G NPCs visible from afar (250u), hide indoor seated ones when player is outdoors
-    const playerIndoors = playerPos.y >= 0.3 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
+    // Keep outdoor yard/recess 6-G NPCs visible from afar (250u), hide indoor ground-floor ones when player is outdoors or upstairs
+    const playerIndoors = playerPos.y >= 0.3 && playerPos.y < 2.4 && playerPos.z < -15.5 && playerPos.x < 35 && playerPos.x > -42;
     const schoolDist = Math.hypot(playerPos.x + 6, playerPos.z + 10);
     this.root.visible = schoolDist < 260;
     if (!this.root.visible) return;

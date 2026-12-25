@@ -9,6 +9,9 @@ export interface Zone {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
+  maxY?: number;
+  indoors?: boolean;
   restricted?: boolean;
   /** Part of the school premises (sprinting / vehicles are infractions). */
   school?: boolean;

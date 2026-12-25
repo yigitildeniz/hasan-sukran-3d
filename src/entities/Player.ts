@@ -5,6 +5,7 @@ import type { CollisionWorld } from '../systems/Collision';
 import { assets } from '../systems/AssetLoader';
 import { CharacterModel, LOOKS, type CharacterLook } from './Character';
 import type { HideSpot } from '../world/types';
+import { resolveSchoolFloor, type SchoolFloorNumber } from '../world/ClassroomTemplate';
 import type { Vehicle } from './Vehicle';
 
 /**
@@ -29,6 +30,8 @@ export class Player {
   speed = 0;
   speedMultiplier = 1;
   vehicle: Vehicle | null = null;
+  groundY = 0;
+  currentFloor: SchoolFloorNumber = 1;
 
   private smoothYaw = 0;
   private smoothPitch = 0;
@@ -68,6 +71,8 @@ export class Player {
   sitAt(seatPos: THREE.Vector3, facingYaw = 0): void {
     if (this.vehicle) return;
     this.pos.copy(seatPos);
+    this.groundY = seatPos.y;
+    this.currentFloor = resolveSchoolFloor(seatPos.y);
     this.vel.set(0, 0, 0);
     this.grounded = true;
     this.crouching = false;
@@ -84,8 +89,13 @@ export class Player {
     this.sitting = false;
   }
 
-  teleport(target: THREE.Vector3, yaw?: number): void {
+  teleport(target: THREE.Vector3, yaw?: number, collision?: CollisionWorld): void {
     this.pos.copy(target);
+    if (collision) {
+      this.pos.y = collision.groundHeight(target.x, target.z, CONFIG.player.radius, target.y, CONFIG.player.stepHeight);
+    }
+    this.groundY = this.pos.y;
+    this.currentFloor = resolveSchoolFloor(this.pos.y);
     this.vel.set(0, 0, 0);
     this.grounded = true;
     this.crouching = false;
@@ -251,6 +261,8 @@ export class Player {
     collision.resolveCircle(this.pos, CONFIG.player.radius, h, CONFIG.player.stepHeight);
 
     const floorY = collision.groundHeight(this.pos.x, this.pos.z, CONFIG.player.radius, this.pos.y, CONFIG.player.stepHeight);
+    this.groundY = floorY;
+    this.currentFloor = resolveSchoolFloor(this.pos.y);
     this.pos.y += this.vel.y * dt;
     if (this.pos.y <= floorY) {
       this.pos.y = floorY;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import studentsData from '../data/students.json';
 import { CONFIG } from '../game/config';
 import { getClassScheduleInfo } from '../systems/SchoolSchedule';
+import type { ClassroomRegistry } from '../world/ClassroomTemplate';
 import { nameTagTexture } from '../world/textures';
 import {
   CharacterModel,
@@ -31,14 +32,19 @@ export interface CommunityStudentDef {
   specialNote?: string;
 }
 
+export type StudentActivityMode = 'class' | 'pe' | 'recess';
+
 export interface CommunityStudentRuntime {
   def: CommunityStudentDef;
   pos: THREE.Vector3;
   recessPos: THREE.Vector3;
   recessYaw: number;
+  pePos: THREE.Vector3;
+  peWaypoints: THREE.Vector3[];
   classPos: THREE.Vector3 | null;
   classYaw: number;
   baseYaw: number;
+  mode: StudentActivityMode;
   inClass: boolean;
   waypoints: THREE.Vector3[];
   wpIdx: number;
@@ -80,6 +86,22 @@ function makeStudentLook(def: CommunityStudentDef, idx: number): CharacterLook {
   };
 }
 
+function clampYardPoint(x: number, z: number): THREE.Vector3 {
+  let cx = THREE.MathUtils.clamp(x, -36.5, 18.5);
+  let cz = THREE.MathUtils.clamp(z, -10.5, 22.8);
+  const td = Math.hypot(cx - -17.2, cz - -2.2);
+  if (td < 3.4) {
+    const ang = Math.atan2(cz - -2.2, cx - -17.2);
+    cx = -17.2 + Math.cos(ang) * 3.5;
+    cz = -2.2 + Math.sin(ang) * 3.5;
+  }
+  const ad = Math.hypot(cx - -22.6, cz - -11.2);
+  if (ad < 2.6) {
+    cz = -8.4;
+  }
+  return new THREE.Vector3(cx, 0, cz);
+}
+
 /** Build a safe, obstacle-free natural roaming loop around each NPC's home area. */
 function makeWanderLoop(def: CommunityStudentDef, idx: number, home: THREE.Vector3): THREE.Vector3[] {
   const pts: THREE.Vector3[] = [home.clone()];
@@ -103,53 +125,67 @@ function makeWanderLoop(def: CommunityStudentDef, idx: number, home: THREE.Vecto
     return pts;
   }
 
-  // Outdoor yard students roam smoothly across open yard triangles (avoiding tree, pedestal & walls)
-  const clampYard = (x: number, z: number): THREE.Vector3 => {
-    let cx = THREE.MathUtils.clamp(x, -36.5, 18.5);
-    let cz = THREE.MathUtils.clamp(z, -10.5, 22.8);
-    // Keep clear of the Christmas tree at (-17.2, -2.2)
-    const td = Math.hypot(cx - -17.2, cz - -2.2);
-    if (td < 3.4) {
-      const ang = Math.atan2(cz - -2.2, cx - -17.2);
-      cx = -17.2 + Math.cos(ang) * 3.5;
-      cz = -2.2 + Math.sin(ang) * 3.5;
-    }
-    // Keep clear of Atatürk pedestal (-22.6, -11.2)
-    const ad = Math.hypot(cx - -22.6, cz - -11.2);
-    if (ad < 2.6) {
-      cz = -8.4;
-    }
-    return new THREE.Vector3(cx, 0, cz);
-  };
-
   const rad = 3.2 + (idx % 5) * 0.75;
   const a1 = seed % (Math.PI * 2);
   const a2 = a1 + 2.1;
   const a3 = a1 + 4.2;
   pts.push(
-    clampYard(home.x + Math.cos(a1) * rad, home.z + Math.sin(a1) * rad),
-    clampYard(home.x + Math.cos(a2) * rad, home.z + Math.sin(a2) * rad),
-    clampYard(home.x + Math.cos(a3) * (rad * 0.75), home.z + Math.sin(a3) * (rad * 0.75)),
+    clampYardPoint(home.x + Math.cos(a1) * rad, home.z + Math.sin(a1) * rad),
+    clampYardPoint(home.x + Math.cos(a2) * rad, home.z + Math.sin(a2) * rad),
+    clampYardPoint(home.x + Math.cos(a3) * (rad * 0.75), home.z + Math.sin(a3) * (rad * 0.75)),
   );
   return pts;
 }
 
+/** Dedicated outdoor sports-court / schoolyard loop used when a class has `BED` (Beden Eğitimi ve Spor)! */
+function makePeCourtSpot(idx: number): { pePos: THREE.Vector3; peWaypoints: THREE.Vector3[] } {
+  // Alternate between the concrete football pitch (x: 1.5..14.5, z: -2.0..14.5) and basketball court (x: -36..-25, z: 4..20)
+  const onFootballPitch = idx % 2 === 0;
+  const col = idx % 6;
+  const row = Math.floor(idx / 6) % 5;
+  const baseX = onFootballPitch ? 2.2 + col * 2.05 : -36.0 + col * 1.9;
+  const baseZ = onFootballPitch ? -1.4 + row * 3.3 : 5.2 + row * 3.1;
+  const pePos = clampYardPoint(baseX, baseZ);
+  const peWaypoints = [
+    pePos.clone(),
+    clampYardPoint(pePos.x + (idx % 2 === 0 ? 2.2 : -2.2), pePos.z + 1.8),
+    clampYardPoint(pePos.x + (idx % 3 === 0 ? -1.8 : 1.8), pePos.z - 1.8),
+  ];
+  return { pePos, peWaypoints };
+}
+
 /**
- * Dynamic community student NPC system loaded directly from `src/data/students.json`.
- * Preserves mobile FPS with shared CharacterModel geometry/materials and distance-aware animation.
+ * Dynamic community student NPC system loaded directly from `src/data/students.json`
+ * and automatically mapped into the 52-classroom registry (`1. Kat` .. `5. Kat`).
+ * Preserves mobile FPS with shared CharacterModel geometry/materials, floor culling, and 250u/45u distance culling.
  */
 export class CommunityStudents {
   readonly root = new THREE.Group();
   readonly list: CommunityStudentRuntime[] = [];
   private isRecess = true;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, classrooms?: ClassroomRegistry) {
     const defs = studentsData as CommunityStudentDef[];
     defs.forEach((def, idx) => {
       const look = makeStudentLook(def, idx);
       const model = new CharacterModel(look);
       const recessPos = new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]);
-      const classPos = def.classPos ? new THREE.Vector3(def.classPos[0], def.classPos[1], def.classPos[2]) : null;
+
+      // Map every enrolled student (except alumni / transferred 7c_zeynep) to their own door-signed classroom!
+      let classPos: THREE.Vector3 | null = def.classPos
+        ? new THREE.Vector3(def.classPos[0], def.classPos[1], def.classPos[2])
+        : null;
+      let classYaw = def.classYaw ?? 0;
+      if (!classPos && def.id !== '7c_zeynep' && def.id !== 'mezun_yigit_efe_mor' && classrooms) {
+        const room = classrooms.get(def.className);
+        if (room) {
+          const allocated = room.allocateSeat();
+          classPos = allocated.pos;
+          classYaw = allocated.yaw;
+        }
+      }
+
+      const { pePos, peWaypoints } = makePeCourtSpot(idx);
       const pos = recessPos.clone();
       model.root.position.copy(pos);
       model.root.rotation.y = def.yaw;
@@ -182,9 +218,12 @@ export class CommunityStudents {
         pos,
         recessPos,
         recessYaw: def.yaw,
+        pePos,
+        peWaypoints,
         classPos,
-        classYaw: def.classYaw ?? 0,
+        classYaw,
         baseYaw: def.yaw,
+        mode: 'recess',
         inClass: false,
         waypoints,
         wpIdx: idx % waypoints.length,
@@ -200,41 +239,86 @@ export class CommunityStudents {
     scene.add(this.root);
   }
 
+  /** Allow the player to claim any community student's identity & classroom desk on game start. */
+  claimStudentByName(rawName: string): {
+    name: string;
+    className: string;
+    look: CharacterLook;
+    seatPos: THREE.Vector3 | null;
+    seatYaw: number;
+  } | null {
+    const target = rawName.trim().toLocaleLowerCase('tr-TR');
+    if (!target) return null;
+    for (const s of this.list) {
+      s.claimedByPlayer = false;
+    }
+    const found = this.list.find((s) => s.def.name.toLocaleLowerCase('tr-TR') === target);
+    if (!found) return null;
+    found.claimedByPlayer = true;
+    found.model.root.visible = false;
+    found.tag.visible = false;
+    return {
+      name: found.def.name,
+      className: found.def.className,
+      look: { ...found.look },
+      seatPos: found.classPos ? found.classPos.clone() : null,
+      seatYaw: found.classYaw,
+    };
+  }
+
   /**
-   * Synchronizes 7/F and 8/A students with their real class timetable in `schedules.json`:
-   * - Regular lessons: seated inside their ground-floor classrooms (7/F or 8/A).
-   * - `BED` (Beden Eğitimi ve Spor) lessons: automatically go out to the schoolyard / sports court!
-   * - Recess / Öğle Arası / Outside school hours: roam across the corridor & schoolyard.
+   * Synchronizes every registered student across all 52 classes with `schedules.json`:
+   * - Regular lessons: seated inside their own door-signed classroom (`1. Kat` .. `5. Kat`).
+   * - `BED` (Beden Eğitimi ve Spor): automatically goes out to the schoolyard / concrete sports pitch!
+   * - Recess / Öğle Arası (12:10–13:00) / Outside school hours: roams across the corridor & schoolyard.
    */
   applySchedule(dayIndex: number, minutesOfDay: number): void {
-    const statusCache = new Map<string, boolean>();
+    const modeCache = new Map<string, StudentActivityMode>();
     let anyOut = false;
+
     for (const s of this.list) {
       if (!s.classPos) continue;
-      let shouldBeOut = statusCache.get(s.def.className);
-      if (shouldBeOut === undefined) {
+      let nextMode = modeCache.get(s.def.className);
+      if (!nextMode) {
         const info = getClassScheduleInfo(s.def.className, dayIndex, minutesOfDay);
-        // Out in yard/corridor if recess, lunch break, outside school hours, OR active `BED` (Beden Eğitimi) period!
-        shouldBeOut = !info || !info.isSchoolHours || info.isRecess || info.isPE;
-        statusCache.set(s.def.className, shouldBeOut);
-      }
-      if (shouldBeOut) {
-        anyOut = true;
-        if (s.inClass) {
-          s.inClass = false;
-          s.pos.copy(s.recessPos);
-          s.baseYaw = s.recessYaw;
-          s.model.root.position.copy(s.pos);
-          s.model.root.rotation.y = s.baseYaw;
-          s.tag.position.set(0, 2.02, 0);
+        if (!info || !info.isSchoolHours || info.isRecess) {
+          nextMode = 'recess';
+        } else if (info.isPE) {
+          nextMode = 'pe';
+        } else {
+          nextMode = 'class';
         }
-      } else if (!s.inClass) {
+        modeCache.set(s.def.className, nextMode);
+      }
+
+      if (nextMode !== 'class') anyOut = true;
+      if (s.mode === nextMode) continue;
+
+      s.mode = nextMode;
+      if (nextMode === 'class') {
         s.inClass = true;
         s.pos.copy(s.classPos);
         s.baseYaw = s.classYaw;
         s.model.root.position.copy(s.pos);
         s.model.root.rotation.y = s.baseYaw;
+        s.model.update(0.016, 0, { sit: true });
         s.tag.position.set(0, 1.84, 0);
+      } else if (nextMode === 'pe') {
+        s.inClass = false;
+        s.pos.copy(s.pePos);
+        s.baseYaw = s.recessYaw;
+        s.wpIdx = 0;
+        s.model.root.position.copy(s.pos);
+        s.model.root.rotation.y = s.baseYaw;
+        s.tag.position.set(0, 2.02, 0);
+      } else {
+        s.inClass = false;
+        s.pos.copy(s.recessPos);
+        s.baseYaw = s.recessYaw;
+        s.wpIdx = 0;
+        s.model.root.position.copy(s.pos);
+        s.model.root.rotation.y = s.baseYaw;
+        s.tag.position.set(0, 2.02, 0);
       }
     }
     this.isRecess = anyOut;
@@ -246,16 +330,19 @@ export class CommunityStudents {
     for (const s of this.list) {
       if (!s.classPos) continue;
       if (isRecess) {
+        s.mode = 'recess';
         s.inClass = false;
         s.pos.copy(s.recessPos);
         s.baseYaw = s.recessYaw;
       } else {
+        s.mode = 'class';
         s.inClass = true;
         s.pos.copy(s.classPos);
         s.baseYaw = s.classYaw;
       }
       s.model.root.position.copy(s.pos);
       s.model.root.rotation.y = s.baseYaw;
+      s.model.update(0.016, 0, { sit: s.inClass });
       s.tag.position.set(0, s.inClass ? 1.84 : 2.02, 0);
     }
   }
@@ -316,8 +403,8 @@ export class CommunityStudents {
         s.tag.visible = false;
         continue;
       }
-      // Upper-floor seated classroom students (y >= 3.5) only render when player is on that floor
-      if (s.pos.y >= 3.5 && Math.abs(playerPos.y - s.pos.y) > 2.2) {
+      // Floor-based interior culling: indoor students (y >= 0.3) only render when player is on the same floor!
+      if (s.pos.y >= 0.3 && Math.abs(playerPos.y - s.pos.y) > 2.0) {
         s.model.root.visible = false;
         s.tag.visible = false;
         continue;
@@ -331,7 +418,8 @@ export class CommunityStudents {
       }
 
       const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
-      s.tag.visible = d < 5.6 && d <= animDist && sameFloor;
+      const tagDist = s.inClass ? 2.65 : 4.8;
+      s.tag.visible = d < tagDist && d <= animDist && sameFloor;
 
       // Classroom seated students sit naturally at their desks
       if (s.inClass) {
@@ -344,10 +432,10 @@ export class CommunityStudents {
         continue;
       }
 
-      // Autonomous natural roaming across the schoolyard & corridors!
+      // Autonomous natural roaming across the schoolyard (or sports pitch during BED!) & corridors
+      const activeWaypoints = s.mode === 'pe' ? s.peWaypoints : s.waypoints;
       const playerTalkingRange = d < 3.1 && sameFloor;
       if (playerTalkingRange) {
-        // Politely pause & face the player when they come right up to talk!
         const targetYaw = Math.atan2(-(playerPos.x - s.pos.x), -(playerPos.z - s.pos.z));
         const diff = THREE.MathUtils.euclideanModulo(targetYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
         s.model.root.rotation.y += diff * (1 - Math.exp(-dt * 5.0));
@@ -357,13 +445,13 @@ export class CommunityStudents {
         if (d <= animDist) {
           s.model.update(dt, 0, { wave: d < 5.2 && d > 1.6 });
         }
-      } else if (s.waypoints.length > 1) {
-        const target = s.waypoints[s.wpIdx];
+      } else if (activeWaypoints.length > 1) {
+        const target = activeWaypoints[s.wpIdx % activeWaypoints.length];
         const dx = target.x - s.pos.x;
         const dz = target.z - s.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 0.35) {
-          s.wpIdx = (s.wpIdx + 1) % s.waypoints.length;
+          s.wpIdx = (s.wpIdx + 1) % activeWaypoints.length;
           s.pauseTimer = 1.4 + ((s.wpIdx * 1.37 + Math.abs(s.recessPos.x)) % 2.4);
           if (d <= animDist) s.model.update(dt, 0, {});
         } else {
