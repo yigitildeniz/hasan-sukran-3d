@@ -8,11 +8,10 @@ export interface ElevatorFloorOption {
 }
 
 const FLOORS: ElevatorFloorOption[] = [
-  { floor: 1, title: '1. Kat (Zemin)', desc: '6/G, 7/F, 8/A, 8/N • Okul Kantini, Müdür & Öğretmenler Odası', badge: 'ZEMİN' },
-  { floor: 2, title: '2. Kat', desc: '5. Sınıflar (5/A, 5/B, 5/C, 5/D, 5/E, 5/F, 5/G, 5/H, 5/I, 5/K, 5/L, 5/M)', badge: 'KAT 2' },
-  { floor: 3, title: '3. Kat', desc: '5/N ve 6. Sınıflar (6/A, 6/B, 6/C, 6/D, 6/E, 6/F, 6/H, 6/I, 6/K, 6/L, 6/M)', badge: 'KAT 3' },
-  { floor: 4, title: '4. Kat', desc: '6/N ve 7. Sınıflar (7/A, 7/B, 7/C, 7/D, 7/E, 7/G, 7/H, 7/I, 7/K, 7/L, 7/M)', badge: 'KAT 4' },
-  { floor: 5, title: '5. Kat', desc: '7/N ve 8. Sınıflar (8/B, 8/C, 8/D, 8/E, 8/F, 8/G, 8/H, 8/I, 8/K, 8/L, 8/M)', badge: 'KAT 5' },
+  { floor: 0, title: '0. Kat (Zemin)', desc: '6/G, 7/F, 8/A, 8/N • Okul Kantini, Müdür & Öğretmenler Odası', badge: 'ZEMİN' },
+  { floor: 1, title: '1. Kat', desc: '6. Sınıflar (6/A – 6/N)', badge: 'KAT 1' },
+  { floor: 2, title: '2. Kat', desc: '7. Sınıflar (7/A – 7/N)', badge: 'KAT 2' },
+  { floor: 3, title: '3. Kat', desc: '8. Sınıflar (8/B – 8/M)', badge: 'KAT 3' },
 ];
 
 export interface ElevatorModalCallbacks {

@@ -26,7 +26,7 @@ export interface SchoolSpots {
   kantin: THREE.Vector3;
   chessTable: THREE.Vector3;
   footballCenter: THREE.Vector3;
-  elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   elevator: RealElevator;
   classrooms: ClassroomRegistry;
   detention: THREE.Vector3;
@@ -37,11 +37,11 @@ export interface SchoolSpots {
 }
 
 // Building constants (metres)
-const FLOOR = 0.6; // ground-floor slab height (building sits on a plinth)
-const GF_TOP = 4.0; // top of ground floor
+const FLOOR = 0.6; // ground-floor slab height (0. Kat Zemin)
+const GF_TOP = 4.0; // top of 0. Kat
 const FLOOR_H = 3.4;
-const UPPER_FLOORS = 4; // => 5 storeys total
-const ROOF = GF_TOP + FLOOR_H * UPPER_FLOORS; // 17.6
+const UPPER_FLOORS = 3; // 1. Kat (6'lar), 2. Kat (7'ler), 3. Kat (8'ler) => 4 levels total (0..3)
+const ROOF = GF_TOP + FLOOR_H * UPPER_FLOORS; // 14.2
 const BAY = 3.6; // window bay width
 
 // Wing A (long wing, faces the yard to the south) and wing B (short wing, faces the yard to the west)
@@ -1961,16 +1961,16 @@ export function buildSchool(ctx: WorldContext): SchoolSpots {
 
   // ---------------------------------------------------------------- zones (elevation-bounded so ground-floor restricted rooms never trigger upstairs)
   ctx.zones.push(
-    { id: '8n', label: '8/N Sınıfı • 1. Kat', minX: -40, maxX: -28, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
+    { id: '8n', label: '8/N Sınıfı • 0. Kat', minX: -40, maxX: -28, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
     { id: 'office', label: 'Müdür Odası', minX: -16, maxX: -4, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, restricted: true, school: true },
     { id: 'mind_games', label: 'Akıl Oyunları Sınıfı', minX: -28, maxX: -16, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
     { id: 'teachers', label: 'Öğretmenler Odası', minX: 8, maxX: 34, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
-    { id: '6g', label: '6/G Sınıfı • 1. Kat', minX: -4, maxX: 8, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
+    { id: '6g', label: '6/G Sınıfı • 0. Kat', minX: -4, maxX: 8, minZ: A.z0, maxZ: CZ, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
     { id: 'kantin', label: 'Okul Kantini', minX: 20, maxX: 34, minZ: -21, maxZ: -10, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
-    { id: '7f', label: '7/F Sınıfı • 1. Kat', minX: 20, maxX: 34, minZ: -10, maxZ: 1, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
-    { id: '8a', label: '8/A Sınıfı • 1. Kat', minX: 20, maxX: 34, minZ: 1, maxZ: 12, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
+    { id: '7f', label: '7/F Sınıfı • 0. Kat', minX: 20, maxX: 34, minZ: -10, maxZ: 1, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
+    { id: '8a', label: '8/A Sınıfı • 0. Kat', minX: 20, maxX: 34, minZ: 1, maxZ: 12, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
     { id: 'memorial', label: 'Serap Güner Anıtı • Arka Bahçe', minX: -10.2, maxX: -1.8, minZ: -39.2, maxZ: -33.2, minY: -0.5, maxY: 3.0, school: true },
-    { id: 'corridor', label: '1. Kat Koridoru', minX: A.x0, maxX: A.x1, minZ: A.z0, maxZ: A.z1, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
+    { id: 'corridor', label: '0. Kat Koridoru', minX: A.x0, maxX: A.x1, minZ: A.z0, maxZ: A.z1, minY: -0.2, maxY: GF_TOP, indoors: true, school: true },
     { id: 'school', label: 'Okul Bahçesi', minX: LOT.x0, maxX: LOT.x1, minZ: LOT.z0, maxZ: LOT.z1, school: true },
   );
 

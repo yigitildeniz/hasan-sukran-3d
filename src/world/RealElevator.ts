@@ -5,10 +5,19 @@ import { boxMM, type WorldContext } from './types';
 
 export type ElevatorState = 'idle_closed' | 'opening' | 'open' | 'closing' | 'moving';
 
+export const FLOOR_LABELS: Record<SchoolFloorNumber, string> = {
+  0: '0. Kat (Zemin • Kantin, 6/G, 7/F, 8/A, 8/N)',
+  1: '1. Kat (6. Sınıflar)',
+  2: '2. Kat (7. Sınıflar)',
+  3: '3. Kat (8. Sınıflar)',
+};
+
+const ALL_FLOORS: readonly SchoolFloorNumber[] = [0, 1, 2, 3];
+
 /**
- * Real walk-in 5-floor 3D school elevator with panoramic glass shaft,
- * animated sliding double doors, glowing interior 1–5 button panel,
- * and smooth vertical cabin ride carrying the player between floors 1..5!
+ * Real walk-in 4-level (0, 1, 2, 3) 3D school elevator with panoramic glass shaft,
+ * animated sliding double doors, and crosshair-clickable physical 3D floor buttons inside the cabin!
+ * No popup modal needed — simply aim your center crosshair at 0 / 1 / 2 / 3 and Left-Click (or press E)!
  */
 export class RealElevator {
   readonly root = new THREE.Group();
@@ -21,12 +30,12 @@ export class RealElevator {
   readonly centerX = 12.6;
   readonly doorwayZ = -16.3;
 
-  currentFloor: SchoolFloorNumber = 1;
-  targetFloor: SchoolFloorNumber = 1;
-  cabinY: number = SCHOOL_FLOOR_Y[1];
+  currentFloor: SchoolFloorNumber = 0;
+  targetFloor: SchoolFloorNumber = 0;
+  cabinY: number = SCHOOL_FLOOR_Y[0];
   state: ElevatorState = 'idle_closed';
 
-  private doorOpen = 0; // 0 = closed, 1 = open
+  private doorOpen = 0;
   private doorHoldTimer = 0;
   private cabinDoorL: THREE.Mesh;
   private cabinDoorR: THREE.Mesh;
@@ -34,12 +43,19 @@ export class RealElevator {
     SchoolFloorNumber,
     { left: THREE.Mesh; right: THREE.Mesh }
   >;
+  private buttonMeshes: THREE.Mesh[] = [];
   private buttonMats: Record<SchoolFloorNumber, THREE.MeshStandardMaterial> = {} as Record<
     SchoolFloorNumber,
     THREE.MeshStandardMaterial
   >;
+  private buttonBaseX = 0.855;
+  private aimedFloor: SchoolFloorNumber | null = null;
+  private pressedFloor: SchoolFloorNumber | null = null;
+  private pressTimer = 0;
   private insideDisplayMat: THREE.MeshStandardMaterial;
-  private lastDisplayFloor = 1;
+  private lastDisplayFloor: SchoolFloorNumber = 0;
+  private raycaster = new THREE.Raycaster();
+  private screenCenter = new THREE.Vector2(0, 0);
 
   constructor(ctx: WorldContext, private onArrival?: (floor: SchoolFloorNumber) => void) {
     ctx.root.add(this.root);
@@ -62,30 +78,27 @@ export class RealElevator {
     });
     const railMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.25, metalness: 0.85 });
 
-    // 1) Exterior-backed 5-storey Panoramic Elevator Shaft (x: 11.35..13.85, z: -16.0..-13.6, y: 0..17.65)
-    boxMM(ctx, 11.35, 11.6, 0, 17.65, -16.0, -13.6, frameMat, { cast: false, parent: this.root }); // West shaft wall
-    boxMM(ctx, 13.6, 13.85, 0, 17.65, -16.0, -13.6, frameMat, { cast: false, parent: this.root }); // East shaft wall
-    // Panoramic south glass back + steel corner columns
+    // 1) Exterior-backed 4-level Panoramic Elevator Shaft (y: 0..14.3)
+    const shaftTop = 14.3;
+    boxMM(ctx, 11.35, 11.6, 0, shaftTop, -16.0, -13.6, frameMat, { cast: false, parent: this.root });
+    boxMM(ctx, 13.6, 13.85, 0, shaftTop, -16.0, -13.6, frameMat, { cast: false, parent: this.root });
     boxMM(ctx, 11.58, 13.62, 0, 0.65, -13.85, -13.6, frameMat, { cast: false, parent: this.root });
-    boxMM(ctx, 11.58, 13.62, 17.2, 17.8, -16.0, -13.6, frameMat, { cast: false, parent: this.root });
-    const shaftGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.02, 16.6), glassMat);
-    shaftGlass.position.set(this.centerX, 8.95, -13.72);
+    boxMM(ctx, 11.58, 13.62, shaftTop - 0.45, shaftTop + 0.1, -16.0, -13.6, frameMat, { cast: false, parent: this.root });
+    const shaftGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.02, shaftTop - 1.0), glassMat);
+    shaftGlass.position.set(this.centerX, shaftTop * 0.5, -13.72);
     this.root.add(shaftGlass);
-    // Solid invisible collider on back glass so player never walks out the back of the shaft
-    ctx.collision.addBox(11.35, 13.85, 0, 17.8, -13.86, -13.55);
+    ctx.collision.addBox(11.35, 13.85, 0, shaftTop + 0.2, -13.86, -13.55);
 
-    // 2) Landing Frames, Sliding Doors & Floor Signs on all 5 Floors
+    // 2) Landing Frames, Sliding Doors & Floor Signs on Floors 0, 1, 2, 3
     const doorGeo = new THREE.BoxGeometry(0.94, 2.38, 0.06);
     const callBtnMat = new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#16a34a', emissiveIntensity: 1.5 });
 
-    for (const fl of [1, 2, 3, 4, 5] as const) {
+    for (const fl of ALL_FLOORS) {
       const fy = SCHOOL_FLOOR_Y[fl];
-      // Steel frame around opening
       boxMM(ctx, 11.52, 11.66, fy, fy + 2.52, -16.36, -16.14, frameMat, { collide: false, cast: false, parent: this.root });
       boxMM(ctx, 13.54, 13.68, fy, fy + 2.52, -16.36, -16.14, frameMat, { collide: false, cast: false, parent: this.root });
       boxMM(ctx, 11.52, 13.68, fy + 2.42, fy + 2.56, -16.36, -16.14, frameMat, { collide: false, cast: false, parent: this.root });
 
-      // Animated landing double doors
       const dL = new THREE.Mesh(doorGeo, doorMat);
       dL.position.set(this.centerX - 0.48, fy + 1.2, -16.24);
       const dR = new THREE.Mesh(doorGeo, doorMat);
@@ -93,12 +106,13 @@ export class RealElevator {
       this.root.add(dL, dR);
       this.floorDoors[fl] = { left: dL, right: dR };
 
-      // Digital LED floor banner above doors
+      const ledLabel =
+        fl === 0 ? 'ASANSÖR • 0. KAT (ZEMİN)' : `ASANSÖR • ${fl}. KAT (${fl + 5}. SINIFLAR)`;
       const led = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.05, 0.36),
+        new THREE.PlaneGeometry(2.15, 0.36),
         new THREE.MeshStandardMaterial({
-          map: signTexture([`ASANSÖR • ${fl}. KAT`], {
-            w: 512,
+          map: signTexture([ledLabel], {
+            w: 540,
             h: 92,
             bg: '#0f172a',
             fg: '#38bdf8',
@@ -113,14 +127,13 @@ export class RealElevator {
       led.rotation.y = Math.PI;
       this.root.add(led);
 
-      // Call button box beside doorway
       boxMM(ctx, 13.72, 13.9, fy + 1.05, fy + 1.48, -16.36, -16.26, frameMat, { collide: false, cast: false, parent: this.root });
       const cBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), callBtnMat);
       cBtn.position.set(13.81, fy + 1.26, -16.37);
       this.root.add(cBtn);
     }
 
-    // 3) Moving 3D Elevator Cabin (walks inside & rides up/down!)
+    // 3) Moving 3D Elevator Cabin
     this.cabin.position.set(this.centerX, this.cabinY, -14.95);
     this.root.add(this.cabin);
 
@@ -142,37 +155,45 @@ export class RealElevator {
     backGlass.rotation.y = Math.PI;
     this.cabin.add(floorMesh, ceilMesh, ceilLed, wallW, wallE, backRail, backGlass);
 
-    // Cabin sliding doors (north face of cabin: local z = -1.06)
     this.cabinDoorL = new THREE.Mesh(doorGeo, doorMat);
     this.cabinDoorL.position.set(-0.48, 1.2, -1.06);
     this.cabinDoorR = new THREE.Mesh(doorGeo, doorMat);
     this.cabinDoorR.position.set(0.48, 1.2, -1.06);
     this.cabin.add(this.cabinDoorL, this.cabinDoorR);
 
-    // Inside 3D Illuminated 1–5 Button Control Panel (right cabin wall)
-    const panelBack = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.88, 0.34), frameMat);
-    panelBack.position.set(0.89, 1.34, -0.45);
+    // 4) Large, Easy-to-Aim 3D Clickable Button Panel (Right Cabin Wall: 0, 1, 2, 3!)
+    const panelBack = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.18, 0.62), frameMat);
+    panelBack.position.set(0.895, 1.42, -0.32);
     this.cabin.add(panelBack);
 
-    const btnGeo = new THREE.BoxGeometry(0.03, 0.1, 0.18);
-    for (const fl of [1, 2, 3, 4, 5] as const) {
+    const btnGeo = new THREE.BoxGeometry(0.05, 0.19, 0.5);
+    const btnLabels: Record<SchoolFloorNumber, [string, string]> = {
+      0: ['0. KAT', 'ZEMİN • KANTİN'],
+      1: ['1. KAT', '6. SINIFLAR'],
+      2: ['2. KAT', '7. SINIFLAR'],
+      3: ['3. KAT', '8. SINIFLAR'],
+    };
+
+    for (const fl of ALL_FLOORS) {
       const bm = new THREE.MeshStandardMaterial({
-        map: signTexture([`${fl}. KAT`], { w: 128, h: 64, bg: '#1e293b', fg: '#f8fafc', border: '#38bdf8' }),
-        emissive: fl === 1 ? '#22c55e' : '#0f172a',
-        emissiveIntensity: fl === 1 ? 0.9 : 0.25,
+        map: signTexture(btnLabels[fl], { w: 280, h: 112, bg: '#1e293b', fg: '#f8fafc', border: '#38bdf8' }),
+        emissive: fl === 0 ? '#22c55e' : '#0f172a',
+        emissiveIntensity: fl === 0 ? 0.65 : 0.15,
       });
       this.buttonMats[fl] = bm;
       const bMesh = new THREE.Mesh(btnGeo, bm);
-      bMesh.position.set(0.865, 1.02 + (fl - 1) * 0.15, -0.45);
+      bMesh.position.set(this.buttonBaseX, 0.98 + fl * 0.23, -0.32);
+      bMesh.userData.elevatorFloor = fl;
       this.cabin.add(bMesh);
+      this.buttonMeshes.push(bMesh);
     }
 
     // Inside digital floor display above buttons
     this.insideDisplayMat = new THREE.MeshStandardMaterial({
-      map: signTexture(['KAT: 1'], { w: 192, h: 72, bg: '#090d16', fg: '#38bdf8', border: '#38bdf8' }),
+      map: signTexture(['KAT: 0 (ZEMİN)'], { w: 256, h: 72, bg: '#090d16', fg: '#38bdf8', border: '#38bdf8' }),
     });
-    const insideDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.12), this.insideDisplayMat);
-    insideDisp.position.set(0.86, 1.84, -0.45);
+    const insideDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.15), this.insideDisplayMat);
+    insideDisp.position.set(0.865, 1.92, -0.32);
     insideDisp.rotation.y = -Math.PI / 2;
     this.cabin.add(insideDisp);
   }
@@ -195,7 +216,31 @@ export class RealElevator {
     );
   }
 
-  /** Call elevator to the player's current floor (opens immediately if already here, or rides to player). */
+  /**
+   * Raycast from the center crosshair (`(0, 0)`) to detect which physical 3D elevator button
+   * the player is looking at inside the cabin! Highlights the aimed button cleanly.
+   */
+  raycastAimedButton(camera: THREE.Camera, playerPos: THREE.Vector3): { floor: SchoolFloorNumber; label: string } | null {
+    if (!this.isInsideCabin(playerPos)) {
+      if (this.aimedFloor !== null) {
+        this.aimedFloor = null;
+        this.refreshButtonGlow();
+      }
+      return null;
+    }
+    this.raycaster.setFromCamera(this.screenCenter, camera);
+    this.raycaster.far = 2.6;
+    const hits = this.raycaster.intersectObjects(this.buttonMeshes, false);
+    const nextFloor: SchoolFloorNumber | null =
+      hits.length > 0 ? (hits[0].object.userData.elevatorFloor as SchoolFloorNumber) : null;
+
+    if (nextFloor !== this.aimedFloor) {
+      this.aimedFloor = nextFloor;
+      this.refreshButtonGlow();
+    }
+    return nextFloor !== null ? { floor: nextFloor, label: FLOOR_LABELS[nextFloor] } : null;
+  }
+
   callToFloor(floor: SchoolFloorNumber): void {
     this.targetFloor = floor;
     if (Math.abs(this.cabinY - SCHOOL_FLOOR_Y[floor]) < 0.06) {
@@ -209,9 +254,10 @@ export class RealElevator {
     this.refreshButtonGlow();
   }
 
-  /** Ride inside the cabin to a destination floor (1..5). */
   selectFloor(floor: SchoolFloorNumber): void {
     this.targetFloor = floor;
+    this.pressedFloor = floor;
+    this.pressTimer = 0.22;
     if (Math.abs(this.cabinY - SCHOOL_FLOOR_Y[floor]) < 0.06) {
       this.state = 'opening';
       this.doorHoldTimer = 6.0;
@@ -222,17 +268,20 @@ export class RealElevator {
   }
 
   private refreshButtonGlow(): void {
-    for (const fl of [1, 2, 3, 4, 5] as const) {
+    for (const fl of ALL_FLOORS) {
       const m = this.buttonMats[fl];
-      if (fl === this.targetFloor && this.state === 'moving') {
+      if (fl === this.aimedFloor) {
+        m.emissive.set('#38bdf8');
+        m.emissiveIntensity = 1.25;
+      } else if (fl === this.targetFloor && this.state === 'moving') {
         m.emissive.set('#f59e0b');
-        m.emissiveIntensity = 1.1;
+        m.emissiveIntensity = 1.05;
       } else if (fl === this.currentFloor) {
         m.emissive.set('#22c55e');
-        m.emissiveIntensity = 0.85;
+        m.emissiveIntensity = 0.7;
       } else {
         m.emissive.set('#0f172a');
-        m.emissiveIntensity = 0.2;
+        m.emissiveIntensity = 0.15;
       }
     }
   }
@@ -242,7 +291,7 @@ export class RealElevator {
     this.cabinDoorL.position.x = -0.48 - slide;
     this.cabinDoorR.position.x = 0.48 + slide;
 
-    for (const fl of [1, 2, 3, 4, 5] as const) {
+    for (const fl of ALL_FLOORS) {
       const fd = this.floorDoors[fl];
       const here = Math.abs(this.cabinY - SCHOOL_FLOOR_Y[fl]) < 0.14;
       const flSlide = here ? slide : 0;
@@ -251,20 +300,24 @@ export class RealElevator {
     }
   }
 
-  /**
-   * Steps door animation & smooth vertical cabin ride.
-   * Safely carries the player vertically while inside the cabin and prevents walking into closed shafts!
-   */
   update(
     dt: number,
     playerPos: THREE.Vector3,
     inVehicle: boolean,
     onFloorPass?: (floor: SchoolFloorNumber) => void,
   ): void {
+    // Animate physical 3D button press inward
+    if (this.pressTimer > 0) {
+      this.pressTimer = Math.max(0, this.pressTimer - dt);
+      for (const bm of this.buttonMeshes) {
+        const isPressed = this.pressTimer > 0 && bm.userData.elevatorFloor === this.pressedFloor;
+        bm.position.x = isPressed ? this.buttonBaseX + 0.022 : this.buttonBaseX;
+      }
+    }
+
     const inside = !inVehicle && this.isInsideCabin(playerPos);
     const nearOutside = !inVehicle && this.isNearCallButton(playerPos);
 
-    // Auto-open doors smoothly when walking right up to the elevator on its parked floor!
     if (nearOutside && this.state === 'idle_closed') {
       const pFloor = resolveSchoolFloor(playerPos.y);
       if (pFloor === this.currentFloor) {
@@ -312,13 +365,10 @@ export class RealElevator {
         this.lastDisplayFloor = passFloor;
         this.currentFloor = passFloor;
         this.insideDisplayMat.map?.dispose();
-        this.insideDisplayMat.map = signTexture([`KAT: ${passFloor}`], {
-          w: 192,
-          h: 72,
-          bg: '#090d16',
-          fg: '#38bdf8',
-          border: '#38bdf8',
-        });
+        this.insideDisplayMat.map = signTexture(
+          [passFloor === 0 ? 'KAT: 0 (ZEMİN)' : `KAT: ${passFloor}`],
+          { w: 256, h: 72, bg: '#090d16', fg: '#38bdf8', border: '#38bdf8' },
+        );
         this.insideDisplayMat.needsUpdate = true;
         onFloorPass?.(passFloor);
       }
@@ -336,7 +386,6 @@ export class RealElevator {
 
     this.updateDoorsVisual();
 
-    // Player cabin floor ride & closed-door safety barrier
     if (inside) {
       playerPos.y = this.cabinY;
       if (this.doorOpen < 0.72 || this.state === 'moving' || this.state === 'closing') {
@@ -344,7 +393,6 @@ export class RealElevator {
         playerPos.z = THREE.MathUtils.clamp(playerPos.z, this.shaftMinZ + 0.36, this.shaftMaxZ - 0.34);
       }
     } else if (!inVehicle) {
-      // Prevent walking through closed landing doors into an empty shaft
       const inDoorX = playerPos.x > this.shaftMinX - 0.25 && playerPos.x < this.shaftMaxX + 0.25;
       const pFloor = resolveSchoolFloor(playerPos.y);
       const cabinHereAndOpen = Math.abs(this.cabinY - SCHOOL_FLOOR_Y[pFloor]) < 0.2 && this.doorOpen > 0.65;

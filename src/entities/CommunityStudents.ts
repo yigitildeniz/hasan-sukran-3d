@@ -46,6 +46,7 @@ export interface CommunityStudentRuntime {
   baseYaw: number;
   mode: StudentActivityMode;
   inClass: boolean;
+  recessOutdoorEligible: boolean;
   waypoints: THREE.Vector3[];
   wpIdx: number;
   walkSpeed: number;
@@ -186,6 +187,10 @@ export class CommunityStudents {
 
   constructor(scene: THREE.Scene, classrooms?: ClassroomRegistry) {
     const defs = studentsData as CommunityStudentDef[];
+    const perClassOutdoorCount = new Map<string, number>();
+    const ALWAYS_OUTDOOR_RECESS = new Set(['7d_hamza_emir', '7d_bugra', '7a_furkan']);
+    const MAX_OUTDOOR_PER_CLASS = 2; // Cap to 2-3 students per class outside during recess for silky-smooth FPS!
+
     defs.forEach((def, idx) => {
       const look = makeStudentLook(def, idx);
       const model = new CharacterModel(look);
@@ -238,6 +243,22 @@ export class CommunityStudents {
       model.root.add(tag);
 
       const waypoints = makeWanderLoop(def, idx, recessPos);
+      // Decide whether this student goes outside during recess (max 2 per class, plus 7/D-7/A trio!)
+      let recessOutdoorEligible = true;
+      if (classPos) {
+        if (ALWAYS_OUTDOOR_RECESS.has(def.id)) {
+          recessOutdoorEligible = true;
+        } else {
+          const curCnt = perClassOutdoorCount.get(def.className) ?? 0;
+          if (curCnt < MAX_OUTDOOR_PER_CLASS) {
+            perClassOutdoorCount.set(def.className, curCnt + 1);
+            recessOutdoorEligible = true;
+          } else {
+            recessOutdoorEligible = false;
+          }
+        }
+      }
+
       this.root.add(model.root);
       this.list.push({
         def,
@@ -251,6 +272,7 @@ export class CommunityStudents {
         baseYaw: def.yaw,
         mode: 'recess',
         inClass: false,
+        recessOutdoorEligible,
         waypoints,
         wpIdx: idx % waypoints.length,
         walkSpeed: 1.15 + (idx % 6) * 0.14,
@@ -329,11 +351,15 @@ export class CommunityStudents {
         modeCache.set(s.def.className, nextMode);
       }
 
-      if (nextMode !== 'class') anyOut = true;
-      if (s.mode === nextMode) continue;
+      // Cap outdoor recess students to 2-3 per class so the schoolyard never lags!
+      const effectiveMode: StudentActivityMode =
+        nextMode === 'recess' && !s.recessOutdoorEligible ? 'class' : nextMode;
 
-      s.mode = nextMode;
-      if (nextMode === 'class') {
+      if (effectiveMode !== 'class') anyOut = true;
+      if (s.mode === effectiveMode) continue;
+
+      s.mode = effectiveMode;
+      if (effectiveMode === 'class') {
         s.inClass = true;
         s.pos.copy(s.classPos);
         s.baseYaw = s.classYaw;
@@ -341,7 +367,7 @@ export class CommunityStudents {
         s.model.root.rotation.y = s.baseYaw;
         s.model.update(0.016, 0, { sit: true });
         s.tag.position.set(0, 1.84, 0);
-      } else if (nextMode === 'pe') {
+      } else if (effectiveMode === 'pe') {
         s.inClass = false;
         s.pos.copy(s.pePos);
         s.baseYaw = s.recessYaw;

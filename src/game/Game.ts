@@ -727,12 +727,11 @@ export class Game {
         const elev = this.schoolSpots.elevator;
         elev.selectFloor(floor);
         this.audio.interact();
-        const floorDescriptions: Record<1 | 2 | 3 | 4 | 5, string> = {
-          1: '1. Kat (Zemin • 6/G, 7/F, 8/A, 8/N, Kantin & İdare)',
-          2: '2. Kat (5. Sınıflar • 5/A – 5/M)',
-          3: '3. Kat (5/N ve 6. Sınıflar • 6/A – 6/M)',
-          4: '4. Kat (6/N ve 7. Sınıflar • 7/A – 7/M)',
-          5: '5. Kat (7/N ve 8. Sınıflar • 8/B – 8/M)',
+        const floorDescriptions: Record<0 | 1 | 2 | 3, string> = {
+          0: '0. Kat (Zemin • 6/G, 7/F, 8/A, 8/N, Kantin & İdare)',
+          1: '1. Kat (6. Sınıflar • 6/A – 6/N)',
+          2: '2. Kat (7. Sınıflar • 7/A – 7/N)',
+          3: '3. Kat (8. Sınıflar • 8/B – 8/M)',
         };
         this.hud.showToast(`🛗 Asansör Hareket Ediyor → ${floor}. Kat`, floorDescriptions[floor], 'green', 2.8);
       },
@@ -1123,16 +1122,15 @@ export class Game {
         } else if (mode === '6g-sablon') {
           showClassInterior('6/G', 0, 9 * 60);
         } else if (mode === '2kat-5a') {
-          // 2. Kat corridor showing 5/A..5/H door signs & open 5/A template room
           this.schedule.syncExternal(0, 9 * 60);
           this.syncScheduleVisuals(this.schedule.snapshot());
-          this.schoolSpots.classrooms.setVisibleFloor(2);
-          this.schoolSpots.classrooms.syncSmartBoards(0, 9 * 60, 2);
+          this.schoolSpots.classrooms.setVisibleFloor(1);
+          this.schoolSpots.classrooms.syncSmartBoards(0, 9 * 60, 1);
           const fy = this.schoolSpots.elevatorSpots[1].y;
           this.camera.position.set(-37.8, fy + 1.85, -18.2);
           this.camera.lookAt(-18.0, fy + 1.75, -21.2);
           this.player.pos.set(-37.8, fy, -18.2);
-          this.player.currentFloor = 2;
+          this.player.currentFloor = 1;
           this.world.viewer.copy(this.camera.position);
         } else if (mode === '3kat-6m') {
           showClassInterior('6/M', 0, 9 * 60);
@@ -1141,16 +1139,15 @@ export class Game {
         } else if (mode === '5kat-8g') {
           showClassInterior('8/G', 0, 9 * 60);
         } else if (mode === 'asansor-5kat') {
-          this.schoolSpots.classrooms.setVisibleFloor(1);
+          this.schoolSpots.classrooms.setVisibleFloor(0);
           this.camera.position.set(11.4, 2.15, -19.8);
           this.camera.lookAt(12.6, 2.05, -16.4);
           this.player.pos.set(11.4, 0.6, -19.8);
           this.world.viewer.copy(this.camera.position);
         } else if (mode === 'beden-sahada') {
-          // Pick a slot where BED is active so PE classes are on the concrete sports pitch!
           this.schedule.syncExternal(0, 11 * 60);
           this.syncScheduleVisuals(this.schedule.snapshot());
-          this.schoolSpots.classrooms.setVisibleFloor(1);
+          this.schoolSpots.classrooms.setVisibleFloor(0);
           this.player.pos.set(-2.0, 0, 18.0);
           this.classroom6G.update(0.016, this.player.pos);
           this.classroom8N.update(0.016, this.player.pos);
@@ -1427,7 +1424,7 @@ export class Game {
     this.schoolSpots.classrooms.syncSmartBoards(
       this.schedule.dayIndex,
       this.schedule.minutesOfDay,
-      this.player?.currentFloor ?? 1,
+      this.player?.currentFloor ?? 0,
     );
     if (snap.isLunchBreak) {
       this.schoolSpots.blackboard.draw(
@@ -1618,9 +1615,16 @@ export class Game {
           this.hud.showToast('⚽ Futbol Topu', 'Top beton sahanın ortasına (santraya) alındı!', 'green', 2.2);
         }
       }
-      // Left-click shoots the football when standing near it on foot
+      // Left-click: press aimed 3D elevator button inside cabin (crosshair raycast!), or shoot the football!
+      const aimedElevBtn = !this.player.vehicle
+        ? this.schoolSpots.elevator.raycastAimedButton(this.camera, this.player.pos)
+        : null;
       if (this.input.wasPressed('Mouse0')) {
-        if (
+        if (aimedElevBtn) {
+          this.schoolSpots.elevator.selectFloor(aimedElevBtn.floor);
+          this.audio.interact();
+          this.hud.showToast(`🛗 Asansör → ${aimedElevBtn.floor}. Kat`, aimedElevBtn.label, 'green', 2.4);
+        } else if (
           this.football.tryShootNear(
             this.player.pos,
             this.player.yaw,
@@ -1739,7 +1743,7 @@ export class Game {
               } else if (
                 !this.player.vehicle &&
                 !this.schoolSpots.classrooms.radiator8I.fixed &&
-                this.player.currentFloor === 5 &&
+                this.player.currentFloor === 3 &&
                 Math.hypot(
                   this.player.pos.x - this.schoolSpots.classrooms.radiator8I.pos.x,
                   this.player.pos.z - this.schoolSpots.classrooms.radiator8I.pos.z,
@@ -1765,15 +1769,16 @@ export class Game {
                   'green',
                   4.5,
                 );
-              } else if (!this.player.vehicle && this.schoolSpots.elevator.isInsideCabin(this.player.pos)) {
+              } else if (!this.player.vehicle && aimedElevBtn) {
+                this.schoolSpots.elevator.selectFloor(aimedElevBtn.floor);
                 this.audio.interact();
-                this.elevatorModal.setOpen(true);
+                this.hud.showToast(`🛗 Asansör → ${aimedElevBtn.floor}. Kat`, aimedElevBtn.label, 'green', 2.4);
               } else if (!this.player.vehicle && this.isNearElevator(this.player.pos)) {
                 this.audio.interact();
                 this.schoolSpots.elevator.callToFloor(this.player.currentFloor);
                 this.hud.showToast(
                   '🛗 Asansör Çağrıldı',
-                  'Kapı açılınca kabinin içine girip [E] ile 1–5. kat tuşlarına basabilirsin!',
+                  'İçeri girip sağ duvardaki 0–3 tuşlarına imleçle bakıp Sol Tıkla!',
                   'green',
                   3.2,
                 );
@@ -2257,7 +2262,7 @@ export class Game {
     const radiatorPrompt =
       !this.player.vehicle &&
       !this.schoolSpots.classrooms.radiator8I.fixed &&
-      this.player.currentFloor === 5 &&
+      this.player.currentFloor === 3 &&
       Math.hypot(
         this.player.pos.x - this.schoolSpots.classrooms.radiator8I.pos.x,
         this.player.pos.z - this.schoolSpots.classrooms.radiator8I.pos.z,
@@ -2268,12 +2273,17 @@ export class Game {
       !this.player.vehicle && this.emergency.isNearParamedic(this.player.pos)
         ? '🚑 112 Paramedik Selin ile Konuş (+Enerji)'
         : null;
+    const hudAimedElevBtn = !this.player.vehicle
+      ? this.schoolSpots.elevator.raycastAimedButton(this.camera, this.player.pos)
+      : null;
     const elevatorPrompt = !this.player.vehicle
-      ? this.schoolSpots.elevator.isInsideCabin(this.player.pos)
-        ? `🛗 Asansör Tuş Paneli (Kat ${this.schoolSpots.elevator.currentFloor} • Kat Seç)`
-        : this.isNearElevator(this.player.pos)
-          ? '🛗 Asansörü Çağır / Kapıyı Aç'
-          : null
+      ? hudAimedElevBtn
+        ? `🛗 ${hudAimedElevBtn.label} — Sol Tıkla veya [E]`
+        : this.schoolSpots.elevator.isInsideCabin(this.player.pos)
+          ? '🛗 Sağ duvardaki 0–3 kat tuşlarına imleçle bakıp Sol Tıkla!'
+          : this.isNearElevator(this.player.pos)
+            ? '🛗 Asansörü Çağır / Kapıyı Aç'
+            : null
       : null;
     const chessPrompt = !this.player.vehicle &&
       Math.hypot(this.player.pos.x - this.schoolSpots.chessTable.x, this.player.pos.z - this.schoolSpots.chessTable.z) <= 2.6

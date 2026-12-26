@@ -4,24 +4,22 @@ import type { materials } from './materials';
 import { signTexture } from './textures';
 import { boxMM, type WorldContext } from './types';
 
-export type SchoolFloorNumber = 1 | 2 | 3 | 4 | 5;
+export type SchoolFloorNumber = 0 | 1 | 2 | 3;
 
-/** Exact floor walking elevations across the 5-storey school building (14–16cm solid slab gaps prevent all z-fighting). */
+/** Exact floor walking elevations across the 4-level school (0. Kat Zemin + 1..3. Katlar). */
 export const SCHOOL_FLOOR_Y: Record<SchoolFloorNumber, number> = {
-  1: 0.6,
-  2: 4.16,
-  3: 7.56,
-  4: 10.96,
-  5: 14.36,
+  0: 0.6,
+  1: 4.16,
+  2: 7.56,
+  3: 10.96,
 };
 
-/** Resolve which school floor (1..5) a world Y coordinate belongs to. */
+/** Resolve which school floor (0..3) a world Y coordinate belongs to. */
 export function resolveSchoolFloor(y: number): SchoolFloorNumber {
-  if (y >= 12.6) return 5;
-  if (y >= 9.2) return 4;
-  if (y >= 5.8) return 3;
-  if (y >= 2.4) return 2;
-  return 1;
+  if (y >= 9.2) return 3;
+  if (y >= 5.8) return 2;
+  if (y >= 2.4) return 1;
+  return 0;
 }
 
 export interface SmartClassBoard {
@@ -177,7 +175,7 @@ export interface ClassroomRegistry {
   rooms: Map<string, ClassroomRuntime>;
   orderedList: ClassroomRuntime[];
   floorInteriorGroups: Record<SchoolFloorNumber, THREE.Group>;
-  elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
   radiator8I: {
     pos: THREE.Vector3;
     fixed: boolean;
@@ -190,7 +188,7 @@ export interface ClassroomRegistry {
 
 interface UpperClassroomSpec {
   className: string;
-  floor: 2 | 3 | 4 | 5;
+  floor: 1 | 2 | 3;
   facing: 'north' | 'east';
   x0: number;
   x1: number;
@@ -201,38 +199,32 @@ interface UpperClassroomSpec {
 }
 
 /**
- * Exact distribution of the 48 upper-floor classrooms (12 per floor x 4 upper floors),
- * combining with the 4 ground-floor classrooms (`6/G`, `8/N`, `7/F`, `8/A`) for all 52 official classes!
+ * Clean 3-upper-floor distribution (0. Kat Zemin + 1. Kat 6'lar + 2. Kat 7'ler + 3. Kat 8'ler).
+ * 5th-grade floor removed for crisp organization and maximum FPS!
  */
 export const UPPER_FLOOR_CLASS_ROSTER: Array<{
-  floor: 2 | 3 | 4 | 5;
+  floor: 1 | 2 | 3;
   badge: string;
   wingA: [string, string, string, string, string, string, string, string];
   wingB: [string, string, string, string];
 }> = [
   {
+    floor: 1,
+    badge: '1. KAT • 6. SINIFLAR (6/A – 6/N)',
+    wingA: ['6/A', '6/B', '6/C', '6/D', '6/E', '6/F', '6/H', '6/I'],
+    wingB: ['6/K', '6/L', '6/M', '6/N'],
+  },
+  {
     floor: 2,
-    badge: '2. KAT • 5. SINIFLAR (5/A – 5/M)',
-    wingA: ['5/A', '5/B', '5/C', '5/D', '5/E', '5/F', '5/G', '5/H'],
-    wingB: ['5/I', '5/K', '5/L', '5/M'],
+    badge: '2. KAT • 7. SINIFLAR (7/A – 7/N)',
+    wingA: ['7/A', '7/B', '7/C', '7/D', '7/E', '7/G', '7/H', '7/I'],
+    wingB: ['7/K', '7/L', '7/M', '7/N'],
   },
   {
     floor: 3,
-    badge: '3. KAT • 5/N VE 6. SINIFLAR (6/A – 6/M)',
-    wingA: ['5/N', '6/A', '6/B', '6/C', '6/D', '6/E', '6/F', '6/H'],
-    wingB: ['6/I', '6/K', '6/L', '6/M'],
-  },
-  {
-    floor: 4,
-    badge: '4. KAT • 6/N VE 7. SINIFLAR (7/A – 7/M)',
-    wingA: ['6/N', '7/A', '7/B', '7/C', '7/D', '7/E', '7/G', '7/H'],
-    wingB: ['7/I', '7/K', '7/L', '7/M'],
-  },
-  {
-    floor: 5,
-    badge: '5. KAT • 7/N VE 8. SINIFLAR (8/B – 8/M)',
-    wingA: ['7/N', '8/B', '8/C', '8/D', '8/E', '8/F', '8/G', '8/H'],
-    wingB: ['8/I', '8/K', '8/L', '8/M'],
+    badge: '3. KAT • 8. SINIFLAR (8/B – 8/M)',
+    wingA: ['8/B', '8/C', '8/D', '8/E', '8/F', '8/G', '8/H', '8/I'],
+    wingB: ['8/K', '8/L', '8/M', 'ETÜT'],
   },
 ];
 
@@ -299,15 +291,14 @@ export function buildModular52Classrooms(
   const orderedList: ClassroomRuntime[] = [];
 
   const floorInteriorGroups: Record<SchoolFloorNumber, THREE.Group> = {
+    0: new THREE.Group(),
     1: new THREE.Group(),
     2: new THREE.Group(),
     3: new THREE.Group(),
-    4: new THREE.Group(),
-    5: new THREE.Group(),
   };
-  for (const f of [1, 2, 3, 4, 5] as const) {
+  for (const f of [0, 1, 2, 3] as const) {
     floorInteriorGroups[f].name = `school-floor-${f}-interiors`;
-    floorInteriorGroups[f].visible = f === 1;
+    floorInteriorGroups[f].visible = f === 0;
     ctx.root.add(floorInteriorGroups[f]);
   }
 
@@ -350,13 +341,13 @@ export function buildModular52Classrooms(
   // Real walk-in 3D elevator fronts & sliding doors are built by RealElevator.ts!
   const buildElevatorFront = (_fy: number, _floorNum: SchoolFloorNumber, _parent: THREE.Object3D) => {};
 
-  // ---------------------------------------------------------------- 1. KAT (Ground Floor: 6/G, 8/N, 7/F, 8/A)
-  buildElevatorFront(SCHOOL_FLOOR_Y[1], 1, ctx.root);
+  // ---------------------------------------------------------------- 0. KAT (Ground Floor: 6/G, 8/N, 7/F, 8/A)
+  buildElevatorFront(SCHOOL_FLOOR_Y[0], 0, ctx.root);
 
   const makeSeatAllocator = (seats: THREE.Vector3[], yaw: number) => {
     let cursor = 0;
     return () => {
-      const pos = seats.length > 0 ? seats[cursor % seats.length].clone() : new THREE.Vector3(0, SCHOOL_FLOOR_Y[1], -25);
+      const pos = seats.length > 0 ? seats[cursor % seats.length].clone() : new THREE.Vector3(0, SCHOOL_FLOOR_Y[0], -25);
       cursor += 1;
       return { pos, yaw };
     };
@@ -365,12 +356,12 @@ export function buildModular52Classrooms(
   // 6/G (uses existing special dynamic blackboard & 26 named students in Classroom6G.ts)
   registerRoom({
     className: '6/G',
-    floor: 1,
-    floorY: SCHOOL_FLOOR_Y[1],
+    floor: 0,
+    floorY: SCHOOL_FLOOR_Y[0],
     facing: 'north',
     bounds: { minX: -4, maxX: 8, minZ: -30, maxZ: -21 },
-    doorFrontPos: new THREE.Vector3(5.6, SCHOOL_FLOOR_Y[1], -20.1),
-    teacherSpot: new THREE.Vector3(-1.1, SCHOOL_FLOOR_Y[1], -28.5),
+    doorFrontPos: new THREE.Vector3(5.6, SCHOOL_FLOOR_Y[0], -20.1),
+    teacherSpot: new THREE.Vector3(-1.1, SCHOOL_FLOOR_Y[0], -28.5),
     seatPositions: opts.ground6GSeats,
     seatYaw: 0,
     board: null,
@@ -386,7 +377,7 @@ export function buildModular52Classrooms(
     rotY: number,
     addPortrait: boolean,
   ): SmartClassBoard => {
-    const sb = createClassSmartBoard(className, 1);
+    const sb = createClassSmartBoard(className, 0);
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(4.4, 1.5),
       new THREE.MeshStandardMaterial({
@@ -399,13 +390,13 @@ export function buildModular52Classrooms(
     );
     mesh.position.set(x, y, z);
     mesh.rotation.y = rotY;
-    floorInteriorGroups[1].add(mesh);
+    floorInteriorGroups[0].add(mesh);
 
     if (addPortrait) {
       const p = new THREE.Mesh(portraitPlaneGeo, sharedPortraitMat);
       p.position.set(x, y + 1.24, z);
       p.rotation.y = rotY;
-      floorInteriorGroups[1].add(p);
+      floorInteriorGroups[0].add(p);
     }
     return sb;
   };
@@ -416,12 +407,12 @@ export function buildModular52Classrooms(
 
   registerRoom({
     className: '8/N',
-    floor: 1,
-    floorY: SCHOOL_FLOOR_Y[1],
+    floor: 0,
+    floorY: SCHOOL_FLOOR_Y[0],
     facing: 'north',
     bounds: { minX: -40, maxX: -28, minZ: -30, maxZ: -21 },
-    doorFrontPos: new THREE.Vector3(-37.6, SCHOOL_FLOOR_Y[1], -20.1),
-    teacherSpot: new THREE.Vector3(-30.0, SCHOOL_FLOOR_Y[1], -28.5),
+    doorFrontPos: new THREE.Vector3(-37.6, SCHOOL_FLOOR_Y[0], -20.1),
+    teacherSpot: new THREE.Vector3(-30.0, SCHOOL_FLOOR_Y[0], -28.5),
     seatPositions: opts.ground8NSeats,
     seatYaw: 0,
     board: board8N,
@@ -430,12 +421,12 @@ export function buildModular52Classrooms(
 
   registerRoom({
     className: '7/F',
-    floor: 1,
-    floorY: SCHOOL_FLOOR_Y[1],
+    floor: 0,
+    floorY: SCHOOL_FLOOR_Y[0],
     facing: 'east',
     bounds: { minX: 20, maxX: 34, minZ: -10, maxZ: 1 },
-    doorFrontPos: new THREE.Vector3(21.8, SCHOOL_FLOOR_Y[1], -4.9),
-    teacherSpot: new THREE.Vector3(32.0, SCHOOL_FLOOR_Y[1], -7.4),
+    doorFrontPos: new THREE.Vector3(21.8, SCHOOL_FLOOR_Y[0], -4.9),
+    teacherSpot: new THREE.Vector3(32.0, SCHOOL_FLOOR_Y[0], -7.4),
     seatPositions: opts.ground7FSeats,
     seatYaw: -Math.PI / 2,
     board: board7F,
@@ -444,12 +435,12 @@ export function buildModular52Classrooms(
 
   registerRoom({
     className: '8/A',
-    floor: 1,
-    floorY: SCHOOL_FLOOR_Y[1],
+    floor: 0,
+    floorY: SCHOOL_FLOOR_Y[0],
     facing: 'east',
     bounds: { minX: 20, maxX: 34, minZ: 1, maxZ: 12 },
-    doorFrontPos: new THREE.Vector3(21.8, SCHOOL_FLOOR_Y[1], 6.5),
-    teacherSpot: new THREE.Vector3(32.0, SCHOOL_FLOOR_Y[1], 3.6),
+    doorFrontPos: new THREE.Vector3(21.8, SCHOOL_FLOOR_Y[0], 6.5),
+    teacherSpot: new THREE.Vector3(32.0, SCHOOL_FLOOR_Y[0], 3.6),
     seatPositions: opts.ground8ASeats,
     seatYaw: -Math.PI / 2,
     board: board8A,
@@ -903,7 +894,7 @@ export function buildModular52Classrooms(
     buildRotatedInstanced(lightPanelGeo, M.lightPanel, lightPanelItems, fGroup);
   }
 
-  let currentVisibleFloor: SchoolFloorNumber = 1;
+  let currentVisibleFloor: SchoolFloorNumber = 0;
   let lastDayIdx = 0;
   let lastMinutes = 9 * 60;
 
@@ -913,7 +904,7 @@ export function buildModular52Classrooms(
     const targetFloor = activeFloor ?? currentVisibleFloor;
     for (const r of orderedList) {
       if (!r.board) continue;
-      if (r.floor === targetFloor || r.floor === 1) {
+      if (r.floor === targetFloor || r.floor === 0) {
         r.board.sync(dayIndex, minutesOfDay);
       }
     }
@@ -922,10 +913,10 @@ export function buildModular52Classrooms(
   const setVisibleFloor = (floor: SchoolFloorNumber) => {
     if (currentVisibleFloor === floor) return;
     currentVisibleFloor = floor;
-    for (const f of [1, 2, 3, 4, 5] as const) {
+    for (const f of [0, 1, 2, 3] as const) {
       floorInteriorGroups[f].visible = f === floor;
     }
-    // Immediately refresh the newly entered floor's 12 smart blackboards!
+    // Immediately refresh the newly entered floor's smart blackboards!
     for (const r of orderedList) {
       if (r.floor === floor && r.board) {
         r.board.sync(lastDayIdx, lastMinutes);
@@ -934,7 +925,7 @@ export function buildModular52Classrooms(
   };
 
   // Initial draw of ground-floor smart boards + lazy floor culling updater
-  syncSmartBoards(0, 9 * 60, 1);
+  syncSmartBoards(0, 9 * 60, 0);
   ctx.updaters.push(() => {
     const f = resolveSchoolFloor(ctx.viewer.y);
     if (f !== currentVisibleFloor) {
@@ -942,11 +933,11 @@ export function buildModular52Classrooms(
     }
   });
 
-  // Special Quest Prop: Mehmet Efe Coşkun's burst radiator (Kalorifer Peteği) in 8/I (5. Kat)!
+  // Special Quest Prop: Mehmet Efe Coşkun's burst radiator (Kalorifer Peteği) in 8/I (3. Kat)!
   const room8I = rooms.get('8/I');
   const radPos = new THREE.Vector3(
-    room8I ? room8I.bounds.maxX - 0.35 : 33.2,
-    SCHOOL_FLOOR_Y[5],
+    room8I ? room8I.bounds.maxX - 0.35 : 19.3,
+    SCHOOL_FLOOR_Y[3],
     room8I ? room8I.bounds.minZ + 1.8 : -27.8,
   );
   const radGroup = new THREE.Group();
@@ -976,7 +967,7 @@ export function buildModular52Classrooms(
   const steamB = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), steamMat);
   steamB.position.set(-0.12, 1.18, 0.58);
   radGroup.add(radBody, valve, puddle, steamA, steamB);
-  floorInteriorGroups[5].add(radGroup);
+  floorInteriorGroups[3].add(radGroup);
 
   const radiator8I = {
     pos: radPos,
@@ -992,19 +983,18 @@ export function buildModular52Classrooms(
   };
 
   ctx.updaters.push((t) => {
-    if (!radiator8I.fixed && floorInteriorGroups[5].visible) {
+    if (!radiator8I.fixed && floorInteriorGroups[3].visible) {
       steamA.position.y = 0.88 + ((t * 0.7) % 0.45);
       steamB.position.y = 1.02 + (((t * 0.7) + 0.22) % 0.45);
     }
   });
 
   const elevStandZ = -17.75;
-  const elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] = [
+  const elevatorSpots: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] = [
+    new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[0], elevStandZ),
     new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[1], elevStandZ),
     new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[2], elevStandZ),
     new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[3], elevStandZ),
-    new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[4], elevStandZ),
-    new THREE.Vector3(opts.elevX, SCHOOL_FLOOR_Y[5], elevStandZ),
   ];
 
   return {

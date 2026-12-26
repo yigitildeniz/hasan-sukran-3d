@@ -31,7 +31,7 @@ export class Player {
   speedMultiplier = 1;
   vehicle: Vehicle | null = null;
   groundY = 0;
-  currentFloor: SchoolFloorNumber = 1;
+  currentFloor: SchoolFloorNumber = 0;
 
   private smoothYaw = 0;
   private smoothPitch = 0;

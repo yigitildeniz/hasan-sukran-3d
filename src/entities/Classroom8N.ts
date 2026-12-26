@@ -311,13 +311,15 @@ export class Classroom8N {
     return best;
   }
 
-  /** Syncs 8/N students with 8/N's official schedule in `schedules.json` (recess, lunch break, and BED8 PE yard lessons). */
+  /** Syncs 8/N students with 8/N's official schedule in `schedules.json` (max 3 outside during recess for high FPS!). */
   applySchedule(dayIndex: number, minutesOfDay: number): void {
     const info = getClassScheduleInfo('8/N', dayIndex, minutesOfDay);
     const shouldBeOut = !info || !info.isSchoolHours || info.isRecess || info.isPE;
+    const isPE = !!info?.isPE;
     for (let i = 0; i < this.students.length; i++) {
       const s = this.students[i];
-      if (shouldBeOut && s.inClass) {
+      const studentOut = shouldBeOut && (isPE || i < 3);
+      if (studentOut && s.inClass) {
         s.inClass = false;
         // During BED8 (PE), even the 6 corridor students join the basketball/sports court in the yard!
         const dest =
