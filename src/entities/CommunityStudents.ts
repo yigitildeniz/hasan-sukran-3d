@@ -43,14 +43,16 @@ export interface CommunityStudentRuntime {
   peWaypoints: THREE.Vector3[];
   classPos: THREE.Vector3 | null;
   classYaw: number;
+  roomFloor: number;
+  roomFacing: 'north' | 'east';
   doorInsidePos: THREE.Vector3 | null;
   doorFrontPos: THREE.Vector3 | null;
   pathQueue: THREE.Vector3[];
   pathIdx: number;
+  exitDelay: number;
   baseYaw: number;
   mode: StudentActivityMode;
   inClass: boolean;
-  recessOutdoorEligible: boolean;
   waypoints: THREE.Vector3[];
   wpIdx: number;
   walkSpeed: number;
@@ -192,9 +194,6 @@ export class CommunityStudents {
 
   constructor(scene: THREE.Scene, classrooms?: ClassroomRegistry) {
     const defs = studentsData as CommunityStudentDef[];
-    const perClassOutdoorCount = new Map<string, number>();
-    const ALWAYS_OUTDOOR_RECESS = new Set(['7d_hamza_emir', '7d_bugra', '7a_furkan']);
-    const MAX_OUTDOOR_PER_CLASS = 2; // Cap to 2-3 students per class outside during recess for silky-smooth FPS!
 
     defs.forEach((def, idx) => {
       const look = makeStudentLook(def, idx);
@@ -256,65 +255,29 @@ export class CommunityStudents {
       tag.visible = false;
       model.root.add(tag);
 
-      // Build corridor-safe recess waypoints for upper-floor classes (so students NEVER walk through walls!)
-      let waypoints: THREE.Vector3[];
-      if (roomFloor >= 1 && doorFrontPos) {
-        const fy = doorFrontPos.y;
-        if (roomFacing === 'north') {
-          const xMin = THREE.MathUtils.clamp(doorFrontPos.x - 4.5, -36.5, 19.2);
-          const xMax = THREE.MathUtils.clamp(doorFrontPos.x + 4.5, -36.5, 19.2);
-          waypoints = [
-            new THREE.Vector3(doorFrontPos.x, fy, -18.5),
-            new THREE.Vector3(xMin, fy, -18.2),
-            new THREE.Vector3(xMax, fy, -18.8),
-          ];
-        } else {
-          const zMin = THREE.MathUtils.clamp(doorFrontPos.z - 4.0, -18.5, 9.5);
-          const zMax = THREE.MathUtils.clamp(doorFrontPos.z + 4.0, -18.5, 9.5);
-          waypoints = [
-            new THREE.Vector3(21.9, fy, doorFrontPos.z),
-            new THREE.Vector3(21.6, fy, zMin),
-            new THREE.Vector3(22.2, fy, zMax),
-          ];
-        }
-      } else {
-        waypoints = makeWanderLoop(def, idx, recessPos);
-      }
-
-      // Decide whether this student goes outside during recess (max 2 per class, plus 7/D-7/A trio!)
-      let recessOutdoorEligible = true;
-      if (classPos) {
-        if (ALWAYS_OUTDOOR_RECESS.has(def.id)) {
-          recessOutdoorEligible = true;
-        } else {
-          const curCnt = perClassOutdoorCount.get(def.className) ?? 0;
-          if (curCnt < MAX_OUTDOOR_PER_CLASS) {
-            perClassOutdoorCount.set(def.className, curCnt + 1);
-            recessOutdoorEligible = true;
-          } else {
-            recessOutdoorEligible = false;
-          }
-        }
-      }
+      // Outdoor yard recess waypoints for everyone (upper-floor students take the elevator down to 0. Kat -> main entrance -> yard!)
+      const waypoints = makeWanderLoop(def, idx, recessPos);
 
       this.root.add(model.root);
       this.list.push({
         def,
         pos,
-        recessPos: roomFloor >= 1 && doorFrontPos ? waypoints[0].clone() : recessPos,
+        recessPos,
         recessYaw: def.yaw,
         pePos,
         peWaypoints,
         classPos,
         classYaw,
+        roomFloor,
+        roomFacing,
         doorInsidePos,
         doorFrontPos,
         pathQueue: [],
         pathIdx: 0,
+        exitDelay: 0,
         baseYaw: startInClass ? classYaw : def.yaw,
         mode: startInClass ? 'class' : 'recess',
         inClass: startInClass,
-        recessOutdoorEligible,
         waypoints,
         wpIdx: idx % waypoints.length,
         walkSpeed: 1.15 + (idx % 6) * 0.14,
@@ -369,16 +332,21 @@ export class CommunityStudents {
   }
 
   /**
-   * Synchronizes every registered student across all 52 classes with `schedules.json`:
-   * - Regular lessons: seated inside their own door-signed classroom (`1. Kat` .. `5. Kat`).
-   * - `BED` (Beden Eğitimi ve Spor): automatically goes out to the schoolyard / concrete sports pitch!
-   * - Recess / Öğle Arası (12:10–13:00) / Outside school hours: roams across the corridor & schoolyard.
+   * Synchronizes every registered student with `schedules.json`:
+   * - Regular lessons: seated inside their own classroom (walking back through main entrance -> elevator -> doorway!).
+   * - Recess / Lunch / PE: EVERY student walks out their classroom doorway -> corridor -> elevator (for upper floors!) -> main entrance -> yard!
    */
   applySchedule(dayIndex: number, minutesOfDay: number): void {
     const modeCache = new Map<string, StudentActivityMode>();
     let anyOut = false;
 
-    for (const s of this.list) {
+    const elevExitGround = new THREE.Vector3(12.6, 0.6, -17.6);
+    const elevCabinGround = new THREE.Vector3(12.6, 0.6, -15.3);
+    const mainCorrGround = new THREE.Vector3(-10.0, 0.6, -18.5);
+    const mainDoorOut = new THREE.Vector3(-10.0, 0, -13.6);
+
+    for (let idx = 0; idx < this.list.length; idx++) {
+      const s = this.list[idx];
       if (!s.classPos) continue;
       let nextMode = modeCache.get(s.def.className);
       if (!nextMode) {
@@ -393,18 +361,28 @@ export class CommunityStudents {
         modeCache.set(s.def.className, nextMode);
       }
 
-      // Cap outdoor recess students to 2-3 per class so the schoolyard never lags!
-      const effectiveMode: StudentActivityMode =
-        nextMode === 'recess' && !s.recessOutdoorEligible ? 'class' : nextMode;
+      if (nextMode !== 'class') anyOut = true;
+      if (s.mode === nextMode) continue;
 
-      if (effectiveMode !== 'class') anyOut = true;
-      if (s.mode === effectiveMode) continue;
+      s.mode = nextMode;
+      s.exitDelay = (idx % 12) * 0.35;
 
-      s.mode = effectiveMode;
-      if (effectiveMode === 'class') {
-        // Walk cleanly back through the doorway -> seat (never teleport or walk through walls!)
-        if (!s.inClass && s.doorFrontPos && s.doorInsidePos && Math.abs(s.pos.y - s.classPos.y) < 1.5) {
-          s.pathQueue = [s.doorFrontPos, s.doorInsidePos, s.classPos];
+      if (nextMode === 'class') {
+        // Walk cleanly back from yard -> main entrance -> elevator (if upper floor) -> doorway -> desk seat!
+        if (!s.inClass && s.doorFrontPos && s.doorInsidePos) {
+          if (s.roomFloor >= 1) {
+            const fy = s.classPos.y;
+            const elevCabinUp = new THREE.Vector3(12.6, fy, -15.3);
+            const elevExitUp = new THREE.Vector3(12.6, fy, -17.6);
+            const path: THREE.Vector3[] = [];
+            if (s.pos.y < 0.3) path.push(mainDoorOut, mainCorrGround);
+            if (s.pos.y < 2.2) path.push(elevExitGround, elevCabinGround, elevCabinUp, elevExitUp);
+            if (s.roomFacing === 'east') path.push(new THREE.Vector3(21.9, fy, -18.5));
+            path.push(s.doorFrontPos, s.doorInsidePos, s.classPos);
+            s.pathQueue = path;
+          } else {
+            s.pathQueue = [s.doorFrontPos, s.doorInsidePos, s.classPos];
+          }
           s.pathIdx = 0;
         } else {
           s.pathQueue = [];
@@ -417,34 +395,32 @@ export class CommunityStudents {
           s.model.update(0.016, 0, { sit: true });
           s.tag.position.set(0, 1.84, 0);
         }
-      } else if (effectiveMode === 'pe') {
-        s.inClass = false;
-        s.pathQueue = [];
-        s.pathIdx = 0;
-        s.pos.copy(s.pePos);
-        s.baseYaw = s.recessYaw;
-        s.wpIdx = 0;
-        s.model.root.position.copy(s.pos);
-        s.model.root.rotation.y = s.baseYaw;
-        s.tag.position.set(0, 2.02, 0);
       } else {
-        // Exit classroom smoothly through open doorway (doorInside -> doorFront -> corridor/yard)!
-        if (s.inClass && s.doorInsidePos && s.doorFrontPos) {
-          s.inClass = false;
-          s.pathQueue = [s.doorInsidePos, s.doorFrontPos, s.waypoints[0] ?? s.recessPos];
+        // Exit classroom smoothly through open doorway -> corridor -> elevator (if upper floor) -> yard!
+        const dest = nextMode === 'pe' ? s.pePos : s.recessPos;
+        s.inClass = false;
+        s.wpIdx = 0;
+        s.tag.position.set(0, 2.02, 0);
+        if (s.doorInsidePos && s.doorFrontPos) {
+          if (s.roomFloor >= 1) {
+            const fy = s.classPos.y;
+            const elevEntryUp = new THREE.Vector3(12.6, fy, -17.6);
+            const elevCabinUp = new THREE.Vector3(12.6, fy, -15.3);
+            const path: THREE.Vector3[] = [s.doorInsidePos, s.doorFrontPos];
+            if (s.roomFacing === 'east') path.push(new THREE.Vector3(21.9, fy, -18.5));
+            path.push(elevEntryUp, elevCabinUp, elevCabinGround, elevExitGround, mainCorrGround, mainDoorOut, dest);
+            s.pathQueue = path;
+          } else {
+            s.pathQueue = [s.doorInsidePos, s.doorFrontPos, dest];
+          }
           s.pathIdx = 0;
-          s.wpIdx = 0;
-          s.tag.position.set(0, 2.02, 0);
         } else {
-          s.inClass = false;
           s.pathQueue = [];
           s.pathIdx = 0;
-          s.pos.copy(s.recessPos);
+          s.pos.copy(dest);
           s.baseYaw = s.recessYaw;
-          s.wpIdx = 0;
           s.model.root.position.copy(s.pos);
           s.model.root.rotation.y = s.baseYaw;
-          s.tag.position.set(0, 2.02, 0);
         }
       }
     }
@@ -534,10 +510,34 @@ export class CommunityStudents {
         s.tag.visible = false;
         continue;
       }
-      // Floor-based interior culling: indoor students (y >= 0.3) only render & update when player is on the same floor!
+      // Floor-based interior culling: still advance elevator/doorway transit even if student is on another floor!
+      const isTransiting = s.pathIdx < s.pathQueue.length;
       if (s.pos.y >= 0.3 && Math.abs(playerPos.y - s.pos.y) > 2.0) {
         s.model.root.visible = false;
         s.tag.visible = false;
+        if (!isTransiting || !allowDistantTick) continue;
+        // Advance off-floor elevator/corridor transit at 500ms step so upper-floor students arrive downstairs in the yard!
+        const tTarget = s.pathQueue[s.pathIdx];
+        const tdx = tTarget.x - s.pos.x;
+        const tdy = tTarget.y - s.pos.y;
+        const tdz = tTarget.z - s.pos.z;
+        const tDist = Math.hypot(tdx, tdy, tdz);
+        if (tDist < 0.35) {
+          s.pos.copy(tTarget);
+          s.pathIdx += 1;
+          if (s.pathIdx >= s.pathQueue.length && s.mode === 'class' && s.classPos) {
+            s.inClass = true;
+            s.baseYaw = s.classYaw;
+            s.model.root.rotation.y = s.classYaw;
+            s.model.update(0.016, 0, { sit: true });
+          }
+        } else {
+          const step = Math.min(tDist, 3.0 * 0.5);
+          s.pos.x += (tdx / tDist) * step;
+          s.pos.y += (tdy / tDist) * step;
+          s.pos.z += (tdz / tDist) * step;
+        }
+        s.model.root.position.copy(s.pos);
         continue;
       }
       const d = Math.hypot(playerPos.x - s.pos.x, playerPos.z - s.pos.z);
@@ -554,14 +554,21 @@ export class CommunityStudents {
       const tagDist = s.inClass ? 2.65 : 4.8;
       s.tag.visible = d < tagDist && d <= animDist && sameFloor;
 
-      // Follow door-entry / door-exit waypoint queue cleanly so students ALWAYS use open doorways!
+      if (s.exitDelay > 0) {
+        s.exitDelay -= d > animDist ? 0.5 : dt;
+        continue;
+      }
+
+      // Follow door-entry / elevator / door-exit waypoint queue cleanly so students ALWAYS use open doorways & elevator!
       if (s.pathIdx < s.pathQueue.length) {
         const target = s.pathQueue[s.pathIdx];
         const dx = target.x - s.pos.x;
+        const dy = target.y - s.pos.y;
         const dz = target.z - s.pos.z;
-        const dist = Math.hypot(dx, dz);
+        const dist = Math.hypot(dx, dy, dz);
         const stepDt = d > animDist ? 0.5 : dt;
-        const spd = 2.0;
+        const isVerticalRide = Math.abs(dy) > 0.4 && Math.hypot(dx, dz) < 0.35;
+        const spd = isVerticalRide ? 3.0 : 2.6;
         if (dist < 0.25) {
           s.pos.copy(target);
           s.model.root.position.copy(s.pos);
@@ -576,13 +583,15 @@ export class CommunityStudents {
         } else {
           const step = Math.min(dist, spd * stepDt);
           s.pos.x += (dx / dist) * step;
+          s.pos.y += (dy / dist) * step;
           s.pos.z += (dz / dist) * step;
-          s.pos.y = THREE.MathUtils.lerp(s.pos.y, target.y, Math.min(1, stepDt * 6));
           s.model.root.position.copy(s.pos);
-          const walkYaw = Math.atan2(-dx, -dz);
-          const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-          s.model.root.rotation.y += diff * (1 - Math.exp(-stepDt * 6.5));
-          if (d <= animDist) s.model.update(dt, spd, {});
+          if (!isVerticalRide && Math.hypot(dx, dz) > 0.05) {
+            const walkYaw = Math.atan2(-dx, -dz);
+            const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+            s.model.root.rotation.y += diff * (1 - Math.exp(-stepDt * 6.5));
+          }
+          if (d <= animDist) s.model.update(dt, isVerticalRide ? 0 : spd, {});
         }
         continue;
       }

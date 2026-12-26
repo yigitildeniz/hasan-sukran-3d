@@ -469,9 +469,7 @@ export class Classroom6G {
         const outHome = snap.isPE ? peYardSpot : s.recessHome;
 
         s.exitDelay = (idx % 8) * 0.24;
-        // During recess only 3 students from 6/G go outside to keep schoolyard FPS silky-smooth; during PE all go out!
-        const thisOut = outNow && (snap.isPE || idx < 3);
-        if (thisOut) {
+        if (outNow) {
           s.seated = false;
           s.recessTarget.copy(outHome);
           if (!snap.isPE && s.recessGroup === 'kantin') {
@@ -897,7 +895,7 @@ export class Classroom6G {
           s.model.root.rotation.y = s.heading;
           if (sd < 45) s.model.update(dt, walkSpd, {});
         }
-      } else if (this.isRecess) {
+      } else if (this.isRecess && !s.seated) {
         // Soft separation from other students so nobody stacks on top of each other
         for (let j = 0; j < this.students.length; j++) {
           if (i === j) continue;

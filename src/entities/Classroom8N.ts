@@ -316,11 +316,10 @@ export class Classroom8N {
     return best;
   }
 
-  /** Syncs 8/N students with 8/N's official schedule in `schedules.json` using real doorway pathing (max 3 outside during recess!). */
+  /** Syncs all 26 8/N students with 8/N's official schedule in `schedules.json` using real doorway pathing. */
   applySchedule(dayIndex: number, minutesOfDay: number): void {
     const info = getClassScheduleInfo('8/N', dayIndex, minutesOfDay);
     const shouldBeOut = !info || !info.isSchoolHours || info.isRecess || info.isPE;
-    const isPE = !!info?.isPE;
     const doorIn = new THREE.Vector3(-37.6, FLOOR_Y, -21.85);
     const doorOut = new THREE.Vector3(-37.6, FLOOR_Y, -19.6);
     const corrMid = new THREE.Vector3(-10.0, FLOOR_Y, -18.6);
@@ -328,8 +327,7 @@ export class Classroom8N {
 
     for (let i = 0; i < this.students.length; i++) {
       const s = this.students[i];
-      const studentOut = shouldBeOut && (isPE || i < 3);
-      if (studentOut && s.inClass) {
+      if (shouldBeOut && s.inClass) {
         s.inClass = false;
         const dest =
           info?.isPE && s.outWaypoints[0].y > 0.2
@@ -341,7 +339,7 @@ export class Classroom8N {
             : [doorIn, doorOut, dest];
         s.doorPathIdx = 0;
         s.tag.position.set(0, 1.98, 0);
-      } else if (!studentOut && !s.inClass) {
+      } else if (!shouldBeOut && !s.inClass) {
         s.doorPath =
           s.pos.y < 0.2
             ? [yardOut, corrMid, doorOut, doorIn, s.seatPos]
