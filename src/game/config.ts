@@ -10,7 +10,7 @@ export const CONFIG = {
     half: 230, // playable half-extent
   },
   player: {
-    radius: 0.34,
+    radius: 0.48,
     height: 1.72,
     crouchHeight: 1.1,
     eye: 1.6,

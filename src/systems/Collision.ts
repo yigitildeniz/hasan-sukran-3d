@@ -105,6 +105,20 @@ export class CollisionWorld {
     return h;
   }
 
+  /** Lowest overhead ceiling / floor-slab bottom above feetY (prevents jumping into upper-floor ceilings!). */
+  ceilingHeight(x: number, z: number, r: number, feetY: number, maxCheck = 6.0): number {
+    let ceil = feetY + maxCheck;
+    const minAbove = feetY + 0.65;
+    const list = this.query(x - r, x + r, z - r, z + r, this.tmp);
+    for (const b of list) {
+      if (b.minY < minAbove || b.minY >= ceil) continue;
+      if (CollisionWorld.circleOverlaps(b, x, z, r * 0.75)) {
+        ceil = b.minY;
+      }
+    }
+    return ceil;
+  }
+
   /** Pushes a circle (feet position) out of blocking boxes. Returns true if any collision happened. */
   resolveCircle(pos: THREE.Vector3, r: number, height: number, stepHeight: number): boolean {
     let hit = false;

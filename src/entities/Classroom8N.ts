@@ -23,6 +23,8 @@ interface Student8NEntry {
   seatPos: THREE.Vector3;
   pos: THREE.Vector3;
   outWaypoints: THREE.Vector3[];
+  doorPath: THREE.Vector3[];
+  doorPathIdx: number;
   wpIdx: number;
   walkSpeed: number;
   pauseTimer: number;
@@ -139,6 +141,7 @@ export class Classroom8N {
   private readonly playerDeskTag: THREE.Mesh;
   private bubbleTimer = 0;
   private lineCursor = 0;
+  private distantAccum = 0;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
@@ -198,6 +201,8 @@ export class Classroom8N {
         seatPos,
         pos: seatPos.clone(),
         outWaypoints,
+        doorPath: [],
+        doorPathIdx: 0,
         wpIdx: idx % outWaypoints.length,
         walkSpeed: 1.2 + (idx % 5) * 0.14,
         pauseTimer: (idx % 6) * 0.5,
@@ -311,31 +316,37 @@ export class Classroom8N {
     return best;
   }
 
-  /** Syncs 8/N students with 8/N's official schedule in `schedules.json` (max 3 outside during recess for high FPS!). */
+  /** Syncs 8/N students with 8/N's official schedule in `schedules.json` using real doorway pathing (max 3 outside during recess!). */
   applySchedule(dayIndex: number, minutesOfDay: number): void {
     const info = getClassScheduleInfo('8/N', dayIndex, minutesOfDay);
     const shouldBeOut = !info || !info.isSchoolHours || info.isRecess || info.isPE;
     const isPE = !!info?.isPE;
+    const doorIn = new THREE.Vector3(-37.6, FLOOR_Y, -21.85);
+    const doorOut = new THREE.Vector3(-37.6, FLOOR_Y, -19.6);
+    const corrMid = new THREE.Vector3(-10.0, FLOOR_Y, -18.6);
+    const yardOut = new THREE.Vector3(-10.0, 0, -14.2);
+
     for (let i = 0; i < this.students.length; i++) {
       const s = this.students[i];
       const studentOut = shouldBeOut && (isPE || i < 3);
       if (studentOut && s.inClass) {
         s.inClass = false;
-        // During BED8 (PE), even the 6 corridor students join the basketball/sports court in the yard!
         const dest =
           info?.isPE && s.outWaypoints[0].y > 0.2
             ? new THREE.Vector3(-38.0 + (i % 6) * 2.2, 0, 4.0)
             : s.outWaypoints[0];
-        s.pos.copy(dest);
-        s.model.root.position.copy(s.pos);
+        s.doorPath =
+          dest.y < 0.2
+            ? [doorIn, doorOut, corrMid, yardOut, dest]
+            : [doorIn, doorOut, dest];
+        s.doorPathIdx = 0;
         s.tag.position.set(0, 1.98, 0);
-      } else if (!shouldBeOut && !s.inClass) {
-        s.inClass = true;
-        s.pos.copy(s.seatPos);
-        s.model.root.position.copy(s.seatPos);
-        s.model.root.rotation.y = 0;
-        s.model.update(0.016, 0, { sit: true });
-        s.tag.position.set(0, 1.66, 0);
+      } else if (!studentOut && !s.inClass) {
+        s.doorPath =
+          s.pos.y < 0.2
+            ? [yardOut, corrMid, doorOut, doorIn, s.seatPos]
+            : [doorOut, doorIn, s.seatPos];
+        s.doorPathIdx = 0;
       }
     }
   }
@@ -388,6 +399,9 @@ export class Classroom8N {
     const cullDist = CONFIG.graphics.isMobile ? 55 : 95;
     const animDist = CONFIG.graphics.isMobile ? 22 : 34;
     const detailDist = CONFIG.graphics.isMobile ? 11 : 16;
+    this.distantAccum += dt;
+    const allowDistantTick = this.distantAccum >= 0.5;
+    if (allowDistantTick) this.distantAccum = 0;
     this.root.visible = true;
 
     for (const s of this.students) {
@@ -411,9 +425,42 @@ export class Classroom8N {
         continue;
       }
       s.model.setDetailVisible(sd < detailDist);
+      if (sd > animDist && !allowDistantTick) continue;
 
       const sameFloor = Math.abs(playerPos.y - s.pos.y) < 1.8;
       s.tag.visible = sd < 2.8 && sd <= animDist && sameFloor;
+
+      // Follow doorway waypoint queue cleanly so 8/N students NEVER walk through walls!
+      if (s.doorPathIdx < s.doorPath.length) {
+        const target = s.doorPath[s.doorPathIdx];
+        const dx = target.x - s.pos.x;
+        const dz = target.z - s.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const stepDt = sd > animDist ? 0.5 : dt;
+        const spd = 2.1;
+        if (dist < 0.25) {
+          s.pos.copy(target);
+          s.model.root.position.copy(s.pos);
+          s.doorPathIdx += 1;
+          if (s.doorPathIdx >= s.doorPath.length && target === s.seatPos) {
+            s.inClass = true;
+            s.model.root.rotation.y = 0;
+            s.model.update(0.016, 0, { sit: true });
+            s.tag.position.set(0, 1.66, 0);
+          }
+        } else {
+          const step = Math.min(dist, spd * stepDt);
+          s.pos.x += (dx / dist) * step;
+          s.pos.z += (dz / dist) * step;
+          s.pos.y = THREE.MathUtils.lerp(s.pos.y, target.y, Math.min(1, stepDt * 6));
+          s.model.root.position.copy(s.pos);
+          const walkYaw = Math.atan2(-dx, -dz);
+          const diff = THREE.MathUtils.euclideanModulo(walkYaw - s.model.root.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+          s.model.root.rotation.y += diff * (1 - Math.exp(-stepDt * 6.5));
+          if (sd <= animDist) s.model.update(dt, spd, {});
+        }
+        continue;
+      }
 
       if (s.inClass) {
         if (sd <= animDist) {

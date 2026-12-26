@@ -20,6 +20,7 @@ export class Environment {
   private readonly sunColor = new THREE.Color(0xfff1dc);
   private readonly hemiSky = new THREE.Color(0xcfe3ff);
   private readonly hemiGround = new THREE.Color(0x8a7a62);
+  private readonly tmpSkySun = new THREE.Vector3();
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene;
@@ -114,7 +115,7 @@ export class Environment {
     // Sky sun position (keep slightly above -3 deg at night so Sky shader stays deep twilight blue)
     const skyElevRad = THREE.MathUtils.degToRad(isNight ? -4.5 : Math.max(-2.5, rawElevDeg));
     const azimuthRad = THREE.MathUtils.degToRad(85 + THREE.MathUtils.clamp(sunT, 0, 1) * 185);
-    const skySun = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - skyElevRad, azimuthRad);
+    const skySun = this.tmpSkySun.setFromSphericalCoords(1, Math.PI / 2 - skyElevRad, azimuthRad);
     const u = this.sky.material.uniforms;
     u['sunPosition'].value.copy(skySun);
 

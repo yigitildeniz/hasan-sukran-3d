@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import studentsData from '../data/students.json';
 import { getClassScheduleInfo, normalizeClassKey } from '../systems/SchoolSchedule';
 import type { materials } from './materials';
 import { signTexture } from './textures';
@@ -163,6 +164,7 @@ export interface ClassroomRuntime {
   floorY: number;
   facing: 'north' | 'east';
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  doorInsidePos: THREE.Vector3;
   doorFrontPos: THREE.Vector3;
   teacherSpot: THREE.Vector3;
   seatPositions: THREE.Vector3[];
@@ -360,7 +362,8 @@ export function buildModular52Classrooms(
     floorY: SCHOOL_FLOOR_Y[0],
     facing: 'north',
     bounds: { minX: -4, maxX: 8, minZ: -30, maxZ: -21 },
-    doorFrontPos: new THREE.Vector3(5.6, SCHOOL_FLOOR_Y[0], -20.1),
+    doorInsidePos: new THREE.Vector3(5.6, SCHOOL_FLOOR_Y[0], -21.85),
+    doorFrontPos: new THREE.Vector3(5.6, SCHOOL_FLOOR_Y[0], -19.8),
     teacherSpot: new THREE.Vector3(-1.1, SCHOOL_FLOOR_Y[0], -28.5),
     seatPositions: opts.ground6GSeats,
     seatYaw: 0,
@@ -411,7 +414,8 @@ export function buildModular52Classrooms(
     floorY: SCHOOL_FLOOR_Y[0],
     facing: 'north',
     bounds: { minX: -40, maxX: -28, minZ: -30, maxZ: -21 },
-    doorFrontPos: new THREE.Vector3(-37.6, SCHOOL_FLOOR_Y[0], -20.1),
+    doorInsidePos: new THREE.Vector3(-37.6, SCHOOL_FLOOR_Y[0], -21.85),
+    doorFrontPos: new THREE.Vector3(-37.6, SCHOOL_FLOOR_Y[0], -19.8),
     teacherSpot: new THREE.Vector3(-30.0, SCHOOL_FLOOR_Y[0], -28.5),
     seatPositions: opts.ground8NSeats,
     seatYaw: 0,
@@ -425,7 +429,8 @@ export function buildModular52Classrooms(
     floorY: SCHOOL_FLOOR_Y[0],
     facing: 'east',
     bounds: { minX: 20, maxX: 34, minZ: -10, maxZ: 1 },
-    doorFrontPos: new THREE.Vector3(21.8, SCHOOL_FLOOR_Y[0], -4.9),
+    doorInsidePos: new THREE.Vector3(21.4, SCHOOL_FLOOR_Y[0], -4.9),
+    doorFrontPos: new THREE.Vector3(18.9, 0, -4.9),
     teacherSpot: new THREE.Vector3(32.0, SCHOOL_FLOOR_Y[0], -7.4),
     seatPositions: opts.ground7FSeats,
     seatYaw: -Math.PI / 2,
@@ -439,7 +444,8 @@ export function buildModular52Classrooms(
     floorY: SCHOOL_FLOOR_Y[0],
     facing: 'east',
     bounds: { minX: 20, maxX: 34, minZ: 1, maxZ: 12 },
-    doorFrontPos: new THREE.Vector3(21.8, SCHOOL_FLOOR_Y[0], 6.5),
+    doorInsidePos: new THREE.Vector3(21.4, SCHOOL_FLOOR_Y[0], 6.5),
+    doorFrontPos: new THREE.Vector3(18.9, 0, 6.5),
     teacherSpot: new THREE.Vector3(32.0, SCHOOL_FLOOR_Y[0], 3.6),
     seatPositions: opts.ground8ASeats,
     seatYaw: -Math.PI / 2,
@@ -447,12 +453,36 @@ export function buildModular52Classrooms(
     allocateSeat: makeSeatAllocator(opts.ground8ASeats, -Math.PI / 2),
   });
 
-  // ---------------------------------------------------------------- 2..5. KAT (48 Modular 6/G-Template Classrooms)
+  // Dynamic crowd counts per class so the most populated class on each floor appears RIGHT in front of the elevator!
+  const classStudentCounts = new Map<string, number>();
+  for (const st of studentsData as Array<{ className: string; id: string }>) {
+    if (st.id === '7c_zeynep' || st.className === 'Mezun' || st.className === 'Bahçe') continue;
+    const k = normalizeClassKey(st.className);
+    classStudentCounts.set(k, (classStudentCounts.get(k) ?? 0) + 1);
+  }
+  // 12 physical room slots ordered by proximity to the elevator exit (12.6, -17.5):
+  // Slot 6 (x: 5.0..12.5, door x≈11.1) is literally right in front of you when stepping out of the elevator!
+  const ELEV_SLOT_ORDER = [6, 7, 8, 5, 9, 4, 10, 3, 11, 2, 1, 0] as const;
+
+  // ---------------------------------------------------------------- 1..3. KAT (36 Modular 6/G-Template Classrooms)
   for (const fl of UPPER_FLOOR_CLASS_ROSTER) {
     const floorNum = fl.floor;
     const fy = SCHOOL_FLOOR_Y[floorNum];
     const ceilY = fy + 3.22; // leaves solid 18cm slab gap below next floor -> zero z-fighting!
     const fGroup = floorInteriorGroups[floorNum];
+
+    // Sort this floor's 12 classes by descending student count and place the busiest classes right at the elevator exit!
+    const allNamesOnFloor = [...fl.wingA, ...fl.wingB];
+    const sortedByCrowd = [...allNamesOnFloor].sort((a, b) => {
+      const ca = classStudentCounts.get(normalizeClassKey(a)) ?? 0;
+      const cb = classStudentCounts.get(normalizeClassKey(b)) ?? 0;
+      if (cb !== ca) return cb - ca;
+      return a.localeCompare(b, 'tr-TR');
+    });
+    const assignedSlotNames = new Array<string>(12);
+    for (let rank = 0; rank < 12; rank++) {
+      assignedSlotNames[ELEV_SLOT_ORDER[rank]] = sortedByCrowd[rank];
+    }
 
     // 1) Air-gapped walkable L-shaped floor slabs (Wing A + Wing B with 4mm seam gap so zero coplanar faces!)
     boxMM(ctx, A.x0 + W, A.x1, fy - 0.14, fy, A.z0 + W, A.z1 - W, M.floorTile, {
@@ -463,14 +493,15 @@ export function buildModular52Classrooms(
       cast: false,
       parent: fGroup,
     });
-    // Underside ceiling plane for this floor
-    boxMM(ctx, A.x0 + W, A.x1, ceilY, ceilY + 0.03, A.z0 + W, A.z1 - W, M.ceiling, {
-      collide: false,
+    // Underside ceiling plane (top floor 3 also gets a solid ceiling collider so jumping NEVER pierces the roof!)
+    const ceilCollide = floorNum === 3;
+    boxMM(ctx, A.x0 + W, A.x1, ceilY, ceilY + 0.08, A.z0 + W, A.z1 - W, M.ceiling, {
+      collide: ceilCollide,
       cast: false,
       parent: fGroup,
     });
-    boxMM(ctx, B.x0 + 0.004, B.x1 - W, ceilY, ceilY + 0.03, B.z0 + W, B.z1 - W, M.ceiling, {
-      collide: false,
+    boxMM(ctx, B.x0 + 0.004, B.x1 - W, ceilY, ceilY + 0.08, B.z0 + W, B.z1 - W, M.ceiling, {
+      collide: ceilCollide,
       cast: false,
       parent: fGroup,
     });
@@ -508,7 +539,7 @@ export function buildModular52Classrooms(
       const d1 = rx1 - 0.65;
       const d0 = d1 - 1.56;
       specs.push({
-        className: fl.wingA[i],
+        className: assignedSlotNames[i],
         floor: floorNum,
         facing: 'north',
         x0: rx0,
@@ -522,7 +553,7 @@ export function buildModular52Classrooms(
 
     // Wing B Room 0 (North-East corner: x 20.0..33.7, z -29.7..-21.0, door at south wall x 20.95..22.55)
     specs.push({
-      className: fl.wingB[0],
+      className: assignedSlotNames[8],
       floor: floorNum,
       facing: 'north',
       x0: B.x0,
@@ -542,7 +573,7 @@ export function buildModular52Classrooms(
       const d1 = rz1 - 0.85;
       const d0 = d1 - 1.6;
       specs.push({
-        className: fl.wingB[j + 1],
+        className: assignedSlotNames[9 + j],
         floor: floorNum,
         facing: 'east',
         x0: BX_CORR,
@@ -720,6 +751,7 @@ export function buildModular52Classrooms(
       const boardMesh = new THREE.Mesh(boardPlaneGeo, boardMat);
       const portraitMesh = new THREE.Mesh(portraitPlaneGeo, sharedPortraitMat);
 
+      let doorInsidePos: THREE.Vector3;
       let doorFrontPos: THREE.Vector3;
       let teacherSpot: THREE.Vector3;
       let seatYaw = 0;
@@ -739,7 +771,9 @@ export function buildModular52Classrooms(
         teacherDeskItems.push({ x: tdX, y: fy + 0.39, z: tdZ, rotY: 0 });
         ctx.collision.addBox(tdX - 0.76, tdX + 0.76, fy, fy + 0.78, tdZ - 0.33, tdZ + 0.33);
         teacherSpot = new THREE.Vector3(tdX + 0.95, fy, tdZ + 0.1);
-        doorFrontPos = new THREE.Vector3((sp.doorStart + sp.doorEnd) / 2, fy, CZ + 0.95);
+        const doorMidX = (sp.doorStart + sp.doorEnd) / 2;
+        doorInsidePos = new THREE.Vector3(doorMidX, fy, CZ - 0.85);
+        doorFrontPos = new THREE.Vector3(doorMidX, fy, CZ + 1.15);
         seatYaw = 0;
 
         // 3 columns x up to 5 rows of double desks (14 double desks = 28 seats, leaving doorway corner open!)
@@ -792,7 +826,9 @@ export function buildModular52Classrooms(
         teacherDeskItems.push({ x: tdX, y: fy + 0.39, z: tdZ, rotY: rot });
         ctx.collision.addBox(tdX - 0.33, tdX + 0.33, fy, fy + 0.78, tdZ - 0.76, tdZ + 0.76);
         teacherSpot = new THREE.Vector3(tdX - 0.2, fy, tdZ + 0.95);
-        doorFrontPos = new THREE.Vector3(BX_CORR - 0.95, fy, (sp.doorStart + sp.doorEnd) / 2);
+        const doorMidZ = (sp.doorStart + sp.doorEnd) / 2;
+        doorInsidePos = new THREE.Vector3(BX_CORR + 0.85, fy, doorMidZ);
+        doorFrontPos = new THREE.Vector3(BX_CORR - 1.15, fy, doorMidZ);
         seatYaw = -Math.PI / 2;
 
         // 3 columns along Z x up to 5 rows along X (facing +X, leaving doorway corner open!)
@@ -846,6 +882,7 @@ export function buildModular52Classrooms(
         floorY: fy,
         facing: sp.facing,
         bounds: { minX: sp.x0, maxX: sp.x1, minZ: sp.z0, maxZ: sp.z1 },
+        doorInsidePos,
         doorFrontPos,
         teacherSpot,
         seatPositions,

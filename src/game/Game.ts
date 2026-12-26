@@ -127,6 +127,7 @@ export class Game {
   private rafId = 0;
   private lastEnvMinute = -999;
   private shadowFrameTick = 0;
+  private readonly enesGatherPos = new THREE.Vector3(-9.5, 0, 4.5);
 
   constructor(canvasHost: HTMLElement, hudHost: HTMLElement) {
     // Renderer (direct hardware rendering — zero EffectComposer / Bloom multi-pass overhead!)
@@ -142,7 +143,8 @@ export class Game {
     canvasHost.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.35, 620);
+    // near = 0.08 prevents near-plane frustum from EVER clipping through walls when leaning against them!
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 620);
     // Layer 0 = world + vehicles + NPCs; layer 1 = first-person body (only seen by sun shadows & mirror)
     this.camera.layers.set(0);
 
@@ -2091,7 +2093,7 @@ export class Game {
         this.classroom6G.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
         this.campusBots.setConcertGatherTarget(concertActive ? this.manifestGroup.center : null, concertLive);
         this.classroom6G.setEnesEventTarget(
-          !concertActive && sharedClock.enesEventActive ? new THREE.Vector3(-9.5, 0, 4.5) : null,
+          !concertActive && sharedClock.enesEventActive ? this.enesGatherPos : null,
         );
         this.classroom6G.update(dt, this.player.pos);
         this.classroom8N.update(dt, this.player.pos);

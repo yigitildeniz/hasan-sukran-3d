@@ -42,6 +42,11 @@ export class Player {
   private vehicleCamSnap = false;
   private inThirdPerson = false;
   private shake = 0;
+  // Pre-allocated scratch vectors (zero per-frame GC allocations!)
+  private readonly tmpCamPivot = new THREE.Vector3();
+  private readonly tmpCamDesired = new THREE.Vector3();
+  private readonly tmpCamSafe = new THREE.Vector3();
+  private readonly tmpCamProbe = new THREE.Vector3();
 
   /** Short camera shake (collisions, hard braking). amount 0..1 */
   addShake(amount: number): void {
@@ -261,9 +266,18 @@ export class Player {
     collision.resolveCircle(this.pos, CONFIG.player.radius, h, CONFIG.player.stepHeight);
 
     const floorY = collision.groundHeight(this.pos.x, this.pos.z, CONFIG.player.radius, this.pos.y, CONFIG.player.stepHeight);
+    const ceilY = collision.ceilingHeight(this.pos.x, this.pos.z, CONFIG.player.radius, floorY, 6.0);
     this.groundY = floorY;
     this.currentFloor = resolveSchoolFloor(this.pos.y);
     this.pos.y += this.vel.y * dt;
+
+    // Ceiling clamp: head & camera can NEVER pierce upper-floor ceiling slabs while jumping!
+    const maxFeetY = Math.max(floorY, ceilY - h - 0.16);
+    if (this.pos.y > maxFeetY) {
+      this.pos.y = maxFeetY;
+      if (this.vel.y > 0) this.vel.y = 0;
+    }
+
     if (this.pos.y <= floorY) {
       this.pos.y = floorY;
       this.vel.y = 0;
@@ -315,11 +329,15 @@ export class Player {
     const bobY = Math.sin(this.bobPhase) * bobAmp;
     const bobX = Math.cos(this.bobPhase * 0.5) * bobAmp * 0.6;
 
-    camera.position.set(
+    // Wall-safe & ceiling-safe first-person camera position (never clips through walls or ceilings!)
+    this.tmpCamProbe.set(
       this.pos.x + cos * bobX,
-      this.pos.y + this.eyeY + bobY,
+      this.pos.y,
       this.pos.z - sin * bobX,
     );
+    collision.resolveCircle(this.tmpCamProbe, 0.34, h, CONFIG.player.stepHeight);
+    const camY = Math.min(this.pos.y + this.eyeY + bobY, ceilY - 0.26);
+    camera.position.set(this.tmpCamProbe.x, camY, this.tmpCamProbe.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = this.smoothYaw;
     camera.rotation.x = this.smoothPitch;
@@ -396,17 +414,17 @@ export class Player {
       const dist = cfg.dist + speedK * 1.8 + portraitExtra * 1.35;
       const height = cfg.height + speedK * 0.35 + portraitExtra * 0.45;
 
-      const pivot = new THREE.Vector3(v.pos.x, v.pos.y + 1.45, v.pos.z);
-      const desired = new THREE.Vector3(
+      const pivot = this.tmpCamPivot.set(v.pos.x, v.pos.y + 1.45, v.pos.z);
+      const desired = this.tmpCamDesired.set(
         v.pos.x + Math.sin(camYaw) * dist,
         Math.max(v.pos.y + 1.25, v.pos.y + height - clampedPitch * 1.6),
         v.pos.z + Math.cos(camYaw) * dist,
       );
 
-      // Collision-safe pullback so the chase camera never clips inside walls/buildings
-      const safeTarget = desired.clone();
+      // Collision-safe raycast pullback (0.28m wall offset + ceiling clamp) so 3PP camera NEVER clips!
+      const safeTarget = this.tmpCamSafe.copy(desired);
       if (collision.segmentBlocked(pivot.x, pivot.z, desired.x, desired.z, Math.min(desired.y, pivot.y + 0.4))) {
-        let lo = 0.22;
+        let lo = 0.18;
         let hi = 1.0;
         for (let i = 0; i < 6; i++) {
           const mid = (lo + hi) * 0.5;
@@ -418,10 +436,11 @@ export class Player {
             lo = mid;
           }
         }
-        const safeT = Math.max(0.22, lo - 0.08);
+        const safeT = Math.max(0.16, lo - 0.28 / Math.max(0.5, dist));
         safeTarget.lerpVectors(pivot, desired, safeT);
-        safeTarget.y = Math.max(v.pos.y + 1.5, safeTarget.y);
       }
+      const vehCeil = collision.ceilingHeight(safeTarget.x, safeTarget.z, 0.35, v.pos.y, 8.0);
+      safeTarget.y = Math.min(safeTarget.y, vehCeil - 0.3);
 
       if (this.vehicleCamSnap) {
         camera.position.copy(safeTarget);
